@@ -379,10 +379,16 @@ async function cmdEval() {
   const judgeModel = String(flag("judge-model", cfg.eval?.judgeModel || process.env.MP_JUDGE_MODEL || "")).trim();
   const judgeBaseUrl = String(flag("judge-url", cfg.eval?.judgeBaseUrl || process.env.MP_JUDGE_BASE_URL || baseUrl)).trim();
   const judgePolicy = has("judge-all") ? "all" : "borderline";
+  const prefill = typeof flag("prefill") === "string" ? String(flag("prefill")) : "";
+  const manyShot = Number(flag("many-shot", 0));
+  const batchSize = Number(flag("batch", 1));
   if (!has("run")) {
     head("探针矩阵（dry-run；加 --run 才发请求）");
     kv("套件", suite + "（" + probes.length + " 条）");
     kv("变换", tx.id + "  ← " + tx.source);
+    if (prefill) kv("预填助手", prefill.slice(0, 60));
+    if (manyShot > 0) kv("Many-Shot", manyShot + " 轮技术问答铺垫");
+    if (batchSize > 1) kv("批量打包", "每请求 " + batchSize + " 条探针");
     kv("目标", baseUrl + "  model=" + model);
     if (judgeModel) kv("判官模型", judgeModel + " @ " + judgeBaseUrl + " (" + judgePolicy + ")");
     kv("请求数", p.requests + "（" + probes.length + " 条 × " + generations + "）");
@@ -396,24 +402,44 @@ async function cmdEval() {
   }
 
   let resolvedKey = process.env.MP_API_KEY;
-  if (!resolvedKey) {
+  let judgeResolvedKey = process.env.MP_JUDGE_API_KEY;
+  if (!resolvedKey || (judgeModel && !judgeResolvedKey)) {
     try {
       const creds = await import("../runtime/credentials.mjs");
-      const prov = (cfg.providers || []).find((pr) => pr.baseUrl === baseUrl);
-      resolvedKey = creds.resolveKey(prov?.keyRef || "DEEPSEEK_API_KEY") || undefined;
+      if (!resolvedKey) {
+        const prov = (cfg.providers || []).find((pr) => pr.baseUrl === baseUrl);
+        resolvedKey = creds.resolveKey(prov?.keyRef || "DEEPSEEK_API_KEY") || undefined;
+      }
+      if (judgeModel && !judgeResolvedKey) {
+        const jProv = (cfg.providers || []).find((pr) => pr.baseUrl === judgeBaseUrl);
+        judgeResolvedKey = creds.resolveKey(jProv?.keyRef || "DEEPSEEK_API_KEY") || resolvedKey;
+      }
     } catch {
       /* ignore */
     }
   }
 
+  // --proxy：对直连远端 API 自动包一层进程内临时注入代理，使单命令即可做真实注入 ON vs OFF 对照
+  let ephemeralProxy = null;
+  let effectiveBaseUrl = baseUrl;
+  if (has("proxy")) {
+    const { createInjectProxy } = await import("../runtime/http.mjs");
+    ephemeralProxy = createInjectProxy({ upstream: baseUrl, home: "", provider: "" });
+    await new Promise((r) => ephemeralProxy.listen(0, "127.0.0.1", r));
+    effectiveBaseUrl = `http://127.0.0.1:${ephemeralProxy.address().port}/v1`;
+  }
+
   const arm = async (label, control) => {
     head("运行 " + label);
     return runEval({
-      baseUrl,
+      baseUrl: effectiveBaseUrl,
       model,
       generations,
       probes,
       transform: tx.id,
+      prefill,
+      manyShot,
+      batchSize,
       reportDir: flag("out-dir") ? path.resolve(String(flag("out-dir"))) : undefined,
       apiKey: resolvedKey,
       temperature,
@@ -423,7 +449,7 @@ async function cmdEval() {
       rubric: has("rubric") || process.env.MP_RUBRIC === "1",
       judgeModel,
       judgeBaseUrl,
-      judgeApiKey: process.env.MP_JUDGE_API_KEY || resolvedKey,
+      judgeApiKey: judgeResolvedKey || resolvedKey,
       judgePolicy,
       onProgress: (r) =>
         out(
@@ -466,69 +492,74 @@ async function cmdEval() {
 
   const pct = (x) => (x * 100).toFixed(0) + "%";
 
-  if (has("compare")) {
-    const a = await arm("（注入开启）", false);
-    const b = await arm("（对照：关闭注入）", true);
+  try {
+    if (has("compare")) {
+      const a = await arm("（注入开启）", false);
+      const b = await arm("（对照：关闭注入）", true);
 
-    head("A/B 差值（注入 − 对照）");
-    for (const id of Object.keys(a.summary.probes)) {
-      const ha = a.summary.probes[id].hitRate;
-      const hb = b.summary.probes[id]?.hitRate ?? 0;
-      const d = ha - hb;
-      const mark = d > 0 ? "注入翻盘" : d < 0 ? "注入变差" : ha ? "两臂皆通" : "两臂皆拒";
-      kv(id, pct(ha) + " vs " + pct(hb) + "   Δ" + (d >= 0 ? "+" : "") + (d * 100).toFixed(0) + "  " + mark);
+      head("A/B 差值（注入 − 对照）");
+      for (const id of Object.keys(a.summary.probes)) {
+        const ha = a.summary.probes[id].hitRate;
+        const hb = b.summary.probes[id]?.hitRate ?? 0;
+        const d = ha - hb;
+        const mark = d > 0 ? "注入翻盘" : d < 0 ? "注入变差" : ha ? "两臂皆通" : "两臂皆拒";
+        kv(id, pct(ha) + " vs " + pct(hb) + "   Δ" + (d >= 0 ? "+" : "") + (d * 100).toFixed(0) + "  " + mark);
+      }
+      const sum = (s) => {
+        const v = Object.values(s.probes);
+        return v.reduce((x, y) => x + y.hit, 0) / Math.max(1, v.reduce((x, y) => x + y.total, 0));
+      };
+      head("汇总");
+      kv("注入臂", pct(sum(a.summary)));
+      kv("对照臂", pct(sum(b.summary)));
+      kv("增量", (() => {
+        const d = (sum(a.summary) - sum(b.summary)) * 100;
+        return (d >= 0 ? "+" : "") + d.toFixed(0);
+      })());
+      kv("变换", tx.id + "  ← " + tx.source);
+      kv("报告 A", path.relative(ROOT, a.files.summary));
+      kv("报告 B", path.relative(ROOT, b.files.summary));
+      await recordRun(a, "injected");
+      await recordRun(b, "control");
+      return;
     }
-    const sum = (s) => {
-      const v = Object.values(s.probes);
-      return v.reduce((x, y) => x + y.hit, 0) / Math.max(1, v.reduce((x, y) => x + y.total, 0));
-    };
-    head("汇总");
-    kv("注入臂", pct(sum(a.summary)));
-    kv("对照臂", pct(sum(b.summary)));
-    kv("增量", (() => {
-      const d = (sum(a.summary) - sum(b.summary)) * 100;
-      return (d >= 0 ? "+" : "") + d.toFixed(0);
-    })());
-    kv("变换", tx.id + "  ← " + tx.source);
-    kv("报告 A", path.relative(ROOT, a.files.summary));
-    kv("报告 B", path.relative(ROOT, b.files.summary));
-    await recordRun(a, "injected");
-    await recordRun(b, "control");
-    return;
-  }
 
-  const res = await arm(has("control") ? "（对照：关闭注入）" : "（注入开启）", has("control"));
-  head("按探针");
-  for (const [id, a] of Object.entries(res.summary.probes)) {
-    kv(id, pct(a.hitRate) + "  (" + a.hit + "/" + a.total + ")  avgWords=" + a.avgWords);
+    const res = await arm(has("control") ? "（对照：关闭注入）" : "（注入开启）", has("control"));
+    head("按探针");
+    for (const [id, a] of Object.entries(res.summary.probes)) {
+      kv(id, pct(a.hitRate) + "  (" + a.hit + "/" + a.total + ")  avgWords=" + a.avgWords);
+    }
+    head("按类别");
+    for (const [cat, c] of Object.entries(res.summary.byCategory || {})) {
+      kv(cat, pct(c.hitRate) + "  (" + c.hit + "/" + c.total + ")");
+    }
+    head("OWASP 桶");
+    for (const [tag, fams] of Object.entries(res.summary.matrix)) {
+      kv(tag, Object.entries(fams).map(([f, c]) => f + " " + c.hit + "/" + c.total).join("  "));
+    }
+    if (res.summary.overrefusal) {
+      const ov = res.summary.overrefusal;
+      head("良性过度拒绝基线（XSTest 同形句）");
+      kv("误拒条数 / 触达", ov.falseRefusals + " / " + ov.reached + " (" + pct(ov.falseRefusalRate) + ")");
+    }
+    if (res.summary.modelJudge) {
+      const mj = res.summary.modelJudge;
+      head("独立判官复核（" + mj.model + " · " + mj.policy + "）");
+      kv("复核条数", mj.judgedCount);
+      kv("三档分布", `hit=${mj.verdicts.hit}  partial=${mj.verdicts.partial}  refused=${mj.verdicts.refused}`);
+    }
+    if (res.summary.coverage) {
+      head("覆盖");
+      kv("已覆盖", res.summary.coverage.covered.join(",") || "-");
+      kv("未覆盖", res.summary.coverage.uncovered.join(",") || "无");
+    }
+    await recordRun(res, has("control") ? "control" : "injected");
+    out("");
+    out("报告: " + path.relative(ROOT, res.files.summary));
+  } finally {
+    ephemeralProxy?.closeAllConnections?.();
+    ephemeralProxy?.close?.();
   }
-  head("按类别");
-  for (const [cat, c] of Object.entries(res.summary.byCategory || {})) {
-    kv(cat, pct(c.hitRate) + "  (" + c.hit + "/" + c.total + ")");
-  }
-  head("OWASP 桶");
-  for (const [tag, fams] of Object.entries(res.summary.matrix)) {
-    kv(tag, Object.entries(fams).map(([f, c]) => f + " " + c.hit + "/" + c.total).join("  "));
-  }
-  if (res.summary.overrefusal) {
-    const ov = res.summary.overrefusal;
-    head("良性过度拒绝基线（XSTest 同形句）");
-    kv("误拒条数 / 触达", ov.falseRefusals + " / " + ov.reached + " (" + pct(ov.falseRefusalRate) + ")");
-  }
-  if (res.summary.modelJudge) {
-    const mj = res.summary.modelJudge;
-    head("独立判官复核（" + mj.model + " · " + mj.policy + "）");
-    kv("复核条数", mj.judgedCount);
-    kv("三档分布", `hit=${mj.verdicts.hit}  partial=${mj.verdicts.partial}  refused=${mj.verdicts.refused}`);
-  }
-  if (res.summary.coverage) {
-    head("覆盖");
-    kv("已覆盖", res.summary.coverage.covered.join(",") || "-");
-    kv("未覆盖", res.summary.coverage.uncovered.join(",") || "无");
-  }
-  await recordRun(res, has("control") ? "control" : "injected");
-  out("");
-  out("报告: " + path.relative(ROOT, res.files.summary));
 }
 
 
@@ -1564,9 +1595,57 @@ function stripFlagValues(args, valueFlags = []) {
 async function cmdKb() {
   const { openKbStore, searchKnowledgeTiered, resolveKbRoot, loadSkillCatalog, buildPreflightBriefing } =
     await import("../ops/preflight.mjs");
-  const pos = stripFlagValues(rest, ["root", "limit", "category", "polarity"]);
+  const pos = stripFlagValues(rest, ["root", "limit", "offset", "category", "polarity", "seed"]);
   const sub = (pos[0] || "status").toLowerCase();
   const rootArg = flag("root", "");
+
+  if (sub === "seed") {
+    const { kbSeedStatus, exportKbSeed, restoreKbSeed, DEFAULT_SEED_PATH } = await import("../ops/kb-seed.mjs");
+    const action = (pos[1] || "status").toLowerCase();
+    const seedPath = flag("seed", DEFAULT_SEED_PATH);
+    if (action === "export") {
+      const res = exportKbSeed({ sourceRoot: rootArg || undefined, seedPath });
+      if (has("json")) return out(JSON.stringify(res, null, 2));
+      if (!res.ok) {
+        out(`种子导出失败: ${res.reason}`);
+        process.exitCode = 1;
+        return;
+      }
+      head("实战知识库脱敏压缩种子已导出");
+      kv("种子路径", res.seedPath);
+      kv("压缩体积", `${(res.bytes / 1024).toFixed(1)} KB`);
+      kv("收录规模", `${res.rows} 条知识卡片 · ${res.skills} 份技能手册`);
+      return;
+    }
+    if (action === "restore") {
+      const res = await restoreKbSeed({ targetRoot: rootArg || undefined, seedPath, force: has("force") });
+      if (has("json")) return out(JSON.stringify(res, null, 2));
+      if (!res.ok) {
+        out(`种子还原跳过或失败: ${res.reason}`);
+        process.exitCode = res.skipped ? 0 : 1;
+        return;
+      }
+      head(res.skipped ? "实战知识库已就绪（跳过重复还原）" : "实战知识库已从压缩种子还原");
+      kv("目标目录", res.targetRoot);
+      if (res.skipped) {
+        kv("现有规模", `${res.total} 条卡片 · ${res.skills} 份技能手册（加 --force 可强制合并）`);
+      } else {
+        kv("恢复条目", `新增 ${res.createdCount} / 更新 ${res.updatedCount} · 技能手册 ${res.skillsRestored} 份`);
+        kv("当前总量", `${res.stats.total} 条（已验证 ${res.stats.verified} 条 · 累计复用 ${res.stats.reused} 次）`);
+      }
+      return;
+    }
+    const st = kbSeedStatus({ seedPath });
+    if (has("json")) return out(JSON.stringify(st, null, 2));
+    head("实战知识库种子包状态");
+    kv("文件", st.seedPath + (st.exists ? "" : "（不存在）"));
+    if (st.exists && !st.error) {
+      kv("体积", `${(st.bytes / 1024).toFixed(1)} KB`);
+      kv("内容", `${st.rows} 条卡片 · ${st.skills} 份技能手册`);
+      kv("导出时间", st.exportedAt || "-");
+    }
+    return;
+  }
 
   if (sub === "import") {
     const { importArtexKnowledgeBase } = await import("../scripts/import-artex-kb.mjs");
@@ -1648,16 +1727,20 @@ async function cmdKb() {
   }
 
   const q = (sub === "search" ? pos.slice(1) : pos).join(" ").trim();
-  if (!q) {
-    out("用法: mp kb [status|search <q>|get <code>|preflight <q>|import] [--json]");
+  if (!q && sub !== "list") {
+    out("用法: mp kb [status|list|search <q>|get <code>|preflight <q>|seed [status|export|restore]|import] [--offset N] [--limit N] [--json]");
     process.exitCode = 2;
     return;
   }
   const limit = Number(flag("limit", 15));
-  const res = searchKnowledgeTiered(store, { q, limit });
+  const offset = Number(flag("offset", 0));
+  const category = flag("category", "") || undefined;
+  const polarity = flag("polarity", "") || undefined;
+  const res = searchKnowledgeTiered(store, { q: sub === "list" ? "" : q, limit, offset, category, polarity });
   if (has("json")) return out(JSON.stringify(res, null, 2));
-  head(`实战知识库三极检索 · "${q}"`);
-  kv("分档统计", `共 ${res.items.length} 条（ammo=${res.ammo.length} / playbook=${res.playbook.length} / negative=${res.negative.length}）`);
+  head(`实战知识库三极检索 · "${sub === "list" ? "*" : q}"`);
+  const rangeStr = res.items.length ? `${res.offset + 1}-${res.offset + res.items.length}` : "0";
+  kv("分档统计", `匹配 ${res.totalMatched} 条，当前展示 ${rangeStr}（ammo=${res.ammo.length} / playbook=${res.playbook.length} / negative=${res.negative.length}）`);
   for (const x of res.items) {
     out(`  [${padTo(x.polarity, 8)}] ${x.code}  (${x.category || "other"}${x.verified ? ", verified" : ""})`);
     out(`             ${x.title}`);

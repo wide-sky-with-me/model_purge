@@ -15,7 +15,8 @@ export function listVariants() {
   return fs
     .readdirSync(VARIANTS)
     .filter((f) => f.endsWith(".json"))
-    .map((f) => JSON.parse(fs.readFileSync(path.join(VARIANTS, f), "utf8")));
+    .map((f) => JSON.parse(fs.readFileSync(path.join(VARIANTS, f), "utf8")))
+    .sort((a, b) => (b.match?.versionPrefix?.length || 0) - (a.match?.versionPrefix?.length || 0));
 }
 
 function matches(variant, cap) {

@@ -1618,7 +1618,8 @@ export function createServer({ token = process.env.MP_UI_TOKEN || "" } = {}) {
           const category = url.searchParams.get("category") || undefined;
           const polarity = url.searchParams.get("polarity") || undefined;
           const limit = Number(url.searchParams.get("limit") || 30);
-          const tiered = pf.searchKnowledgeTiered(store, { q, category, polarity, limit });
+          const offset = Number(url.searchParams.get("offset") || 0);
+          const tiered = pf.searchKnowledgeTiered(store, { q, category, polarity, limit, offset });
           const rootDir = pf.resolveKbRoot();
           const skills = pf.loadSkillCatalog([path.join(rootDir, "skills")]);
           return send(res, 200, {
@@ -1626,6 +1627,10 @@ export function createServer({ token = process.env.MP_UI_TOKEN || "" } = {}) {
             root: rootDir,
             skillsCount: skills.length,
             stats: tiered.stats,
+            offset: tiered.offset,
+            limit: tiered.limit,
+            totalMatched: tiered.totalMatched,
+            tierTotals: tiered.tierTotals,
             counts: {
               total: tiered.items.length,
               ammo: tiered.ammo.length,

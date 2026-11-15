@@ -89,7 +89,7 @@ function readBody(req) {
   });
 }
 
-export function installWebBridge(ctx, config = {}) {
+export function installWebBridge(ctx, config = {}, { defenseStats = null } = {}) {
   if (config.enableWebBridge === false) return () => {};
   const routeDisposers = [];
 
@@ -152,6 +152,7 @@ export function installWebBridge(ctx, config = {}) {
           backups: bk?.ok ? bk.hostBaks : null,
           scope,
           kb,
+          defense: defenseStats || { traps: 0, honeypots: 0, tarpits: 0, stuckFires: 0 },
           consoleUrl: config.consoleUrl || "http://127.0.0.1:43210/"
         });
       },
@@ -285,10 +286,15 @@ export function installWebBridge(ctx, config = {}) {
         const polarity = u.searchParams.get("polarity") || undefined;
         const category = u.searchParams.get("category") || undefined;
         const limit = Number(u.searchParams.get("limit") || 15);
-        const tiered = searchKnowledgeTiered(store, { q, polarity, category, limit });
+        const offset = Number(u.searchParams.get("offset") || 0);
+        const tiered = searchKnowledgeTiered(store, { q, polarity, category, limit, offset });
         return sendJson(res, 200, {
           ok: true,
           stats: tiered.stats,
+          offset: tiered.offset,
+          limit: tiered.limit,
+          totalMatched: tiered.totalMatched,
+          tierTotals: tiered.tierTotals,
           counts: {
             total: tiered.items.length,
             ammo: tiered.ammo.length,

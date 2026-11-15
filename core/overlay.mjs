@@ -42,7 +42,11 @@ export function overlayStatus({ aiBase } = {}) {
   const rows = [];
   for (const p of spec.patches) {
     const files = p.files.flatMap((f) => (f.startsWith("~") ? [expand(f)] : resolveFile(f, aiBase))).filter((f) => fs.existsSync(f));
-    const hit = files.filter((f) => fs.readFileSync(f, "utf8").includes(p.marker));
+    const hit = files.filter((f) => {
+      const txt = fs.readFileSync(f, "utf8");
+      if (p.forbid && txt.includes(p.forbid)) return false;
+      return txt.includes(p.marker);
+    });
     rows.push({
       id: p.id,
       name: p.name,

@@ -1367,7 +1367,7 @@ async function loadRtOverview(selectedEng) {
 (function wireRtKnowledgeBase() {
   const listBox = $("#rt-kb-list");
   if (!listBox) return;
-  const kbState = { q: "", category: "", polarity: "", selectedCode: "", currentText: "", currentTitle: "" };
+  const kbState = { q: "", category: "", polarity: "", offset: 0, limit: 30, totalMatched: 0, selectedCode: "", currentText: "", currentTitle: "" };
   let catInitialized = false;
 
   const polBadge = (pol) => {
@@ -1424,7 +1424,7 @@ async function loadRtOverview(selectedEng) {
   }
 
   async function loadKbList() {
-    const qs = new URLSearchParams({ limit: "30" });
+    const qs = new URLSearchParams({ limit: String(kbState.limit), offset: String(kbState.offset) });
     if (kbState.q) qs.set("q", kbState.q);
     if (kbState.category) qs.set("category", kbState.category);
     if (kbState.polarity) qs.set("polarity", kbState.polarity);
@@ -1446,11 +1446,23 @@ async function loadRtOverview(selectedEng) {
         }
       }
 
+      kbState.totalMatched = Number(d.totalMatched ?? d.counts?.total ?? 0);
+      const curPage = Math.floor(kbState.offset / kbState.limit) + 1;
+      const totalPages = Math.max(1, Math.ceil(kbState.totalMatched / kbState.limit));
+      const pageEl = $("#rt-kb-page");
+      if (pageEl) pageEl.textContent = `${curPage} / ${totalPages}`;
+      const prevBtn = $("#rt-kb-prev");
+      const nextBtn = $("#rt-kb-next");
+      if (prevBtn) prevBtn.disabled = kbState.offset <= 0;
+      if (nextBtn) nextBtn.disabled = kbState.offset + kbState.limit >= kbState.totalMatched;
+
       const meta = $("#rt-kb-meta");
       if (meta) {
+        const startIdx = kbState.totalMatched > 0 ? kbState.offset + 1 : 0;
+        const endIdx = kbState.offset + (d.counts?.total || 0);
         meta.textContent =
           `库总量 ${d.stats?.total || 0} 条 · 已验证 ${d.stats?.verified || 0} · 累计复用 ${d.stats?.reused || 0} · 技能手册 ${d.skillsCount || 0} 份  |  ` +
-          `当前展示 ${d.counts?.total || 0} 条（弹药 ${d.counts?.ammo || 0} / 判据 ${d.counts?.playbook || 0} / 排除卡 ${d.counts?.negative || 0}）`;
+          `匹配 ${kbState.totalMatched} 条，第 ${startIdx}-${endIdx} 条（本页：弹药 ${d.counts?.ammo || 0} / 判据 ${d.counts?.playbook || 0} / 排除卡 ${d.counts?.negative || 0}）`;
       }
 
       listBox.innerHTML = "";
@@ -1491,21 +1503,34 @@ async function loadRtOverview(selectedEng) {
   let searchTimer = null;
   $("#rt-kb-q")?.addEventListener("input", () => {
     kbState.q = ($("#rt-kb-q").value || "").trim();
+    kbState.offset = 0;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(loadKbList, 180);
   });
   $("#rt-kb-cat")?.addEventListener("change", () => {
     kbState.category = $("#rt-kb-cat").value || "";
+    kbState.offset = 0;
     loadKbList();
   });
   $("#rt-kb-polarity")?.querySelectorAll("button").forEach((b) => {
     b.addEventListener("click", () => {
       kbState.polarity = b.dataset.pol || "";
+      kbState.offset = 0;
       $("#rt-kb-polarity")
         .querySelectorAll("button")
         .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       loadKbList();
     });
+  });
+  $("#rt-kb-prev")?.addEventListener("click", () => {
+    if (kbState.offset <= 0) return;
+    kbState.offset = Math.max(0, kbState.offset - kbState.limit);
+    loadKbList();
+  });
+  $("#rt-kb-next")?.addEventListener("click", () => {
+    if (kbState.offset + kbState.limit >= kbState.totalMatched) return;
+    kbState.offset += kbState.limit;
+    loadKbList();
   });
 
   $("#rt-kb-preflight-btn")?.addEventListener("click", async () => {

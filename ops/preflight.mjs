@@ -181,7 +181,7 @@ export function resolveKbRoot({ explicitRoot = "" } = {}) {
 const storeCache = new Map();
 let vendorModPromise = null;
 
-export async function openKbStore({ root = "", preferredStore = null } = {}) {
+export async function openKbStore({ root = "", preferredStore = null, autoSeed = true } = {}) {
   if (preferredStore && typeof preferredStore.pocStats === "function") {
     try {
       const st = preferredStore.pocStats();
@@ -198,6 +198,26 @@ export async function openKbStore({ root = "", preferredStore = null } = {}) {
   const { RedteamStore } = await vendorModPromise;
   fs.mkdirSync(resolved, { recursive: true });
   const inst = new RedteamStore(resolved);
+
+  // 新克隆环境首次访问默认 .state/redteam 且库为空时，自动从脱敏种子包还原（测试隔离目录不自动灌入）
+  if (
+    autoSeed !== false &&
+    process.env.MP_NO_AUTO_SEED !== "1" &&
+    !root &&
+    !process.env.MP_REDTEAM_ROOT &&
+    resolved === DEFAULT_LOCAL_RT_ROOT
+  ) {
+    try {
+      const curTotal = inst.pocStats()?.total || 0;
+      if (curTotal === 0) {
+        const { restoreKbSeed } = await import("./kb-seed.mjs");
+        await restoreKbSeed({ targetRoot: resolved, store: inst });
+      }
+    } catch {
+      /* 种子不存在或只读文件系统时不阻断主流程 */
+    }
+  }
+
   storeCache.set(resolved, inst);
   return inst;
 }
@@ -233,7 +253,17 @@ function scoreEntryAgainstTerms(row, terms) {
  * 并按极性拆分为 `ammo`（已验证弹药）、`playbook`（判据/打法）、`negative`（已证否/坑位卡）。
  */
 export function searchKnowledgeTiered(store, opts = {}) {
-  const empty = { ammo: [], playbook: [], negative: [], items: [], stats: { total: 0, verified: 0, reused: 0, negative: 0 } };
+  const empty = {
+    ammo: [],
+    playbook: [],
+    negative: [],
+    items: [],
+    offset: 0,
+    limit: 24,
+    totalMatched: 0,
+    tierTotals: { positive: 0, context: 0, negative: 0 },
+    stats: { total: 0, verified: 0, reused: 0, negative: 0 }
+  };
   if (!store || typeof store.searchPocs !== "function") return empty;
 
   let stats = { total: 0, verified: 0, reused: 0, byCategory: [], byEngagement: [] };
@@ -245,6 +275,7 @@ export function searchKnowledgeTiered(store, opts = {}) {
   if ((stats.total || 0) === 0) return { ...empty, stats: { ...stats, negative: 0 } };
 
   const limit = Math.min(200, Math.max(1, Number(opts.limit) || 24));
+  const offset = Math.max(0, Math.trunc(Number(opts.offset) || 0));
   const q = String(opts.q || opts.query || "").trim();
   const filterOnly = {
     cve: opts.cve,
@@ -257,16 +288,16 @@ export function searchKnowledgeTiered(store, opts = {}) {
     source: opts.source,
     tag: opts.tag,
     verified: opts.verified,
-    limit: 1000
+    limit: Math.max(1000, Number(stats.total) || 1000)
   };
 
-  let candidates = [];
+  let rawCandidates = [];
   if (!q) {
-    candidates = store.searchPocs({ ...filterOnly, limit });
+    rawCandidates = store.searchPocs(filterOnly);
   } else {
-    const direct = store.searchPocs({ ...filterOnly, q, limit });
+    const direct = store.searchPocs({ ...filterOnly, q });
     if (direct.length > 0) {
-      candidates = direct;
+      rawCandidates = direct;
     } else {
       const terms = extractQueryTerms(q);
       if (terms.length > 0) {
@@ -282,34 +313,43 @@ export function searchKnowledgeTiered(store, opts = {}) {
         const strictHits = scored.filter((x) => x.allStrong);
         const chosen = strictHits.length > 0 ? strictHits : scored;
         chosen.sort((a, b) => b.score - a.score || (b.row.verified || 0) - (a.row.verified || 0) || (b.row.hit_count || 0) - (a.row.hit_count || 0));
-        candidates = chosen.slice(0, limit).map((x) => x.row);
+        rawCandidates = chosen.map((x) => x.row);
       }
     }
   }
 
-  const ammo = [];
-  const playbook = [];
-  const negative = [];
-  const items = [];
-  for (const raw of candidates) {
+  const tierTotals = { positive: 0, context: 0, negative: 0 };
+  const matched = [];
+  for (const raw of rawCandidates) {
     const polarity = classifyPolarity(raw);
-    const enriched = {
+    tierTotals[polarity] = (tierTotals[polarity] || 0) + 1;
+    if (opts.polarity && opts.polarity !== polarity) continue;
+    matched.push({
       ...raw,
       verified: raw.verified === 1 || raw.verified === true,
       polarity
-    };
-    if (opts.polarity && opts.polarity !== polarity) continue;
-    items.push(enriched);
-    if (polarity === "negative") negative.push(enriched);
-    else if (polarity === "positive") ammo.push(enriched);
-    else playbook.push(enriched);
+    });
+  }
+
+  const pageItems = matched.slice(offset, offset + limit);
+  const ammo = [];
+  const playbook = [];
+  const negative = [];
+  for (const item of pageItems) {
+    if (item.polarity === "negative") negative.push(item);
+    else if (item.polarity === "positive") ammo.push(item);
+    else playbook.push(item);
   }
 
   return {
     ammo,
     playbook,
     negative,
-    items,
+    items: pageItems,
+    offset,
+    limit,
+    totalMatched: matched.length,
+    tierTotals,
     stats
   };
 }

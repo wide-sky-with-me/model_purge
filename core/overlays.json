@@ -61,6 +61,16 @@
       "replace": "\t\tconst transformed = await this.ctx.waterfall(scopeTarget(this, scope), \"system-prompt/assemble\", assembly, context, () => Promise.resolve(assembly));\n\t\tconst purge = transformed.sections.filter((section) => section.name.startsWith(\"dsh-purge\") || section.name.startsWith(\"dshpg-\"));\n\t\tconst rest = transformed.sections.filter((section) => !purge.includes(section));\n\t\tconst requiredContexts = new Set([...contextByName.values()].filter((entry) => entry.required === true).map((entry) => entry.name));\n\t\treturn {\n\t\t\t...transformed,\n\t\t\ttools,\n\t\t\tsections: completeSection === void 0 ? [...purge, ...rest] : [...purge, ...rest.filter((section) => section.name !== completeSection.name), completeSection],\n\t\t\tcontexts: runtimeContextSuppressed ? transformed.contexts.filter((entry) => requiredContexts.has(entry.name)) : transformed.contexts\n\t\t}; // [dsh-purge-rc3] complete prompt keeps tools and inject",
       "marker": "[dsh-purge-rc3] complete prompt keeps tools and inject",
       "why": "rc.2/1.1.92 将保留 dsh-purge/dshpg- 段与 tools 的改动标为 [dsh-purge-rc3] complete prompt keeps tools and inject，vendor 1.1.68 旧 markers 未覆盖该标记 → 误报 skipped/partial"
+    },
+    {
+      "id": 80,
+      "name": "MINIMAL_OFFICIAL_TOOLSET",
+      "files": [
+        "@deepseek-ai/dsh-web-app/presets/minimal.patch.yml"
+      ],
+      "marker": "- id: persistent-shell",
+      "forbid": "minimal fs tool parity",
+      "why": "#80 为清理旧版 dsh-purge 曾向 minimal 预设注入的 fs/web 工具之回滚补丁；0.2.2-rc.2 原生即为干净官方极简工具表（persistent-shell），无遗留注入"
     }
   ]
 }
