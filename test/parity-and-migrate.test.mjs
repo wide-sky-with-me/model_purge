@@ -521,6 +521,27 @@ test(
       const st = await (await fetch(`http://127.0.0.1:${port}/model-purge/status`)).json();
       assert.equal(st.ok, true);
       assert.equal(typeof st.injectEnabled, "boolean");
+      assert.equal(st.set, "core");
+      assert.ok(Array.isArray(st.rows), "status 接口应返回逐项补丁修改明细 rows");
+
+      const stFull = await (await fetch(`http://127.0.0.1:${port}/model-purge/status?set=full`)).json();
+      assert.equal(stFull.ok, true);
+      assert.equal(stFull.set, "full");
+      assert.ok(Array.isArray(stFull.sets) && stFull.sets.length >= 3);
+
+      const prGet = await (await fetch(`http://127.0.0.1:${port}/model-purge/prompt`)).json();
+      assert.equal(prGet.ok, true);
+      assert.equal(typeof prGet.defaultContent, "string");
+      assert.ok(prGet.defaultContent.length > 50);
+
+      const prSave = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/prompt`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ op: "save", content: "Custom override test\n" })
+        })
+      ).json();
+      assert.equal(prSave.ok, true);
 
       const tg = await (
         await fetch(`http://127.0.0.1:${port}/model-purge/toggle-inject`, {
