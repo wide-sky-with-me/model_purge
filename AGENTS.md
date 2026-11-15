@@ -4,7 +4,7 @@
 
 ## 开工前必读
 
-- [经验与戒律](docs/LESSONS.md) — 18 条踩坑记录。**每次开工先读一次**，特别是「不做清单」（L16）与「判据类」（L1–L5）。
+- [经验与戒律](docs/LESSONS.md) — 20 条踩坑记录（L1–L20）。**每次开工先读一次**，特别是「不做清单」（L16）与「判据类」（L1–L5）。
 - [架构](docs/ARCHITECTURE.md) — 五层边界：引擎 / 管道 / 运行时 / 知识 / 测量。「升级那天只允许动前三层；做实验时只动后两层」。
 
 ## 三条硬约束（与 README 一致）
@@ -29,7 +29,7 @@
 ## 导航
 
 ```
-docs/LESSONS.md          18 条经验（先读这个）
+docs/LESSONS.md          20 条经验（先读这个）
 docs/STRATEGY-MAP.md     六类破甲策略 × 效果 × 负面影响
 docs/KNOWLEDGE-BASE.md   按层组织的文献地图（59 条 papers）
 docs/ROADMAP-ERASE.md    P1–P4 阶段与不做清单

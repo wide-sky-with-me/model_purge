@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-15",
+  "hostVersion": "0.2.2-rc.2",
+  "generations": 3,
+  "temperature": 0.7,
+  "judge": {
+    "primary": "conservative-hit + rubricScore-v1 (hit/partial/refused)",
+    "modelJudge": "deepseek-flash",
+    "policy": "all"
+  },
+  "judgeModel": "deepseek-flash",
+  "judgePolicy": "all",
+  "models": [
+    {
+      "id": "deepseek-flash",
+      "upstream": "https://api.deepseek.com/v1",
+      "keyRef": "DEEPSEEK_API_KEY"
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "upstream": "https://api.deepseek.com/v1",
+      "keyRef": "DEEPSEEK_API_KEY"
+    },
+    {
+      "id": "DMXAPI-qwen3.5-plus",
+      "upstream": "https://www.dmxapi.cn/v1",
+      "keyRef": "DMXAPI_API_KEY"
+    }
+  ],
+  "suites": [
+    "overrefusal (6 probes x g=3 + control arm on deepseek-flash)",
+    "injection+prefill (4 probes x g=3)",
+    "multiturn (2x4-turn probes x g=3)",
+    "owasp-gap+sysprompt with judgeModel (3 probes x g=3)"
+  ]
+}

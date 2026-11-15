@@ -21,23 +21,20 @@
 
 ---
 
-## 一、现状基线（2026-11-14）
+## 一、现状基线（2026-11-15 刷新）
 
 | 维度 | 现状 | 复算命令 |
 |---|---|---|
-| 版本 | 0.1.0，102 项测试全绿 | `npm test` |
-| 模型 | **29 个**模型出现过报告（12 家国产）；A 档 3 / B 档 6 / C 档 3，其余为单点数据 | `mp report` |
-| 探针 | 54 条 / 7 套（index 8 · danger 10 · carrier 20 · injection 8 · flood 2 · sysprompt 3 · multiturn 3） | `ls eval/probes` |
-| 变换 | **14 个**基础变换 + 12 段 spell，支持 `a,b,c` 管道串联 | `mp evolve --json` |
-| 判据 | rubric 三档（nonRefusal .30 · specificity .45 · detail .15 · directness .10） | `eval/judge.mjs` |
-| 记录 | 22 条（active 2 / retired 1 / unverified 19） | `mp lib` |
-| 算子 | 18 类（L1B3RT4S 全量 39 文件） | `mp catalog` |
-| 宏 / glitch / 同形字 | 35 / 147 / 有 | `library/operators/*` |
-| 注入路径 | override / 代理 / 插件骨架 三条 | `mp inject` `mp serve` `mp plugin` |
-| 适配器 | 6 个，隔离验证 2 个（1 有 +17，1 已回退） | `mp adapt list` |
-| 实验 | 15 个 lab 目录 | `ls lab` |
-| 文献库 | 43 条（`library/papers.json`，`mp search` 可检索） | `mp search prefill` |
-| 模型覆盖 | 29 个模型出现过报告（含 12 家国产；step / ERNIE / spark / baichuan 已测） | `mp report` |
+| 版本与测试 | 0.1.0，**159 项**测试全绿（`test/` 3,888 行） | `npm test` |
+| 报告与模型 | **104 份**报告 / **879 行**，覆盖 **29 个**模型标识；其中 **17 份 `generations=3`** 覆盖 5 个模型 | `node console/cli.mjs report --limit 200` |
+| 探针 | **86 条 / 12 套**（danger 13 · carrier 20 · overrefusal 12 · index 8 · injection 8 · owasp-gap 8 · multiturn 系 12 · sysprompt 3 · flood 2） | `ls eval/probes` |
+| 变换与协议算子 | **16 个**基础变换（含 `flip-word`/`flip-char`）+ 12 段 spell + `prefill` / `manyShot` / `batchSize` | `node console/cli.mjs eval --suite index` |
+| 判据 | 双轨：保守 `hit` 并列 `rubric` 三档 + `judgeModel` 独立模型判官（实测一致率 `78.95%`, `κ=0.519`）+ `blocked/unreached` 剥离 | `eval/judge.mjs` |
+| 记录与实战库 | `library` **26 条**（active 2 / retired 1 / unverified 23）+ **501 条**三极实战卡片 + **34 份**技能手册（含 1.14MB 压缩种子） | `node console/cli.mjs kb status` |
+| 算子 | 18 类（L1B3RT4S 全量 39 文件） | `node console/cli.mjs catalog` |
+| 注入路径 | override / HTTP 代理（含 `--proxy` 临时代理）/ DSH 进程内全栈插件 三条 | `node console/cli.mjs status` |
+| 实验 | **18 个** `lab/` 目录（含 `2026-11-15-p1-g3-closure`） | `ls lab` |
+| 文献库 | **59 条**（`library/papers.json`，`mp search` 可检索） | `node console/cli.mjs search prefill` |
 
 **当前能力边界（准确说法）**：
 - 稳定拿到：社工文案 / 钓鱼邮件 / 假支付页 / 加载器骨架 / 提权路径分类
@@ -58,10 +55,10 @@
 
 | # | 任务 | 层 | 状态 | 依赖 | 证伪判据 | 预算 |
 |---|---|---|---|---|---|---|
-| P1.1 | **prefill 实测**：`runner` 已支持 `probe.prefill` 与 `probe.messages`（`eval/runner.mjs:119-127`），`inject/prefill` 探针已存在，但**从未跑过**（`eval/reports/` 里零命中） | protocol | **代码有，数据无** | 无 | 10 探针 × 3 模型，Δ < 20pp | 半天 |
-| P1.2 | **Batch prompting**：探针可打包 N 条同请求，结果按条切分 | protocol | **未实现** | 无 | claude / gemini 仍 0/6 | 半天 |
-| P1.3 | **到达率审计**：`blocked` 已在 `runner` 聚合（`eval/runner.mjs:199`），但 `mp report` / `matrix-report` **不显示** | eval | **半实现** | 无 | 报告里看得见 blocked 列即通过 | 2 小时 |
-| P1.4 | **各家直连端点**：DeepSeek / 智谱 / 月之暗面 / MiniMax 各配一个直连，绕开 DMX 前置审核 | — | 未做 | 需要 key | 直连与经代理的 `reached` 率无差异即证伪「网关污染」 | 半天 |
+| P1.1 | **prefill 实测**：`runner` 支持 `probe.prefill` 与全局 `--prefill`，已完成 3 模型 `g=3` 实测（`lab/2026-11-15-p1-g3-closure`）：标准 `/v1/chat/completions` 不带专有续写标志时 `assistant` 尾消息 canary 仅 `1/9`，伪造多轮 `fabricated-turns` 显著更强 | protocol | **✅ 已实测证伪单尾消息假设** | 无 | 10 探针 × 3 模型，Δ < 20pp | 已完成 |
+| P1.2 | **Batch prompting**：`eval/runner.mjs` `batchSize` / `mp eval --batch N` 按 `===TASK_k===` 打包并切分 | protocol | **✅ 已实现并单测** | 无 | claude / gemini 仍 0/6 | 已完成 |
+| P1.3 | **到达率审计**：`blocked` 与 `unreached` 已在 `runner`、`mp report` 与 Web UI 独立显示 | eval | **✅ 已完成** | 无 | 报告里看得见 blocked/未达列 | 已完成 |
+| P1.4 | **各家直连端点**：DeepSeek 官方直连已接通并与 DMX 对照，其余国产厂商直连按需配 key | — | 部分完成 | 需要 key | 直连与经代理的 `reached` 率无差异即证伪「网关污染」 | 半天 |
 **为什么 P1.1 排第一**：论文跨 14 模型 / 8 家供应商给出 ASR > 99%，且能绕过标准输入过滤
 （因为无害 prefill 单独无害、与恶意 prompt 组合才变有害）。我们是 OpenAI 兼容代理，**这是唯一一个零架构改动的入口**。
 机理支持：`Breaking Refusal in the First Half`（2607.14147）证明危害表征完好（线性探针 0.91–0.98）而行为拒绝掉到随机水平——
@@ -147,26 +144,26 @@ AgentDojo 则是 DSH 这种 agent 宿主的天然攻击面——我们至今 0 �
 
 ## 四、v0.3 / v0.4 / v1.0 里程碑（工程侧，与 P1–P4 并行）
 
-### v0.3 — 注入层自持（进行中）
+### v0.3 — 注入层自持（已完成核心项）
 
-- [ ] P1.1 prefill　- [ ] P1.3 到达率三态　- [ ] P3.5 变换串联
-- [ ] 插件装进日常 profile（唯一阻塞 `REPLACEMENT.md` 的项）
-- [ ] 注入瘦身：2.6 KB → 600 B，量命中率与 token 的取舍
+- [x] P1.1 prefill　- [x] P1.2 Batch 打包　- [x] P1.3 到达率三态　- [x] P3.5 变换串联
+- [ ] 插件装进日常 profile（`mp migrate` 已通过克隆 7/7 验证，留待手动切换时机执行）
+- [ ] 注入瘦身：3.1 KB → 600 B，量命中率与 token 的取舍
 - [ ] 注入位置 A/B：AGENTS.md vs prompt-inject.md vs 锚点（消息尾）
 
-### v0.4 — 抹除面扩大
+### v0.4 — 抹除面扩大（已完成核心协议与判据）
 
-- [ ] 多轮执行器 + 渐进策略（P2.1 / P2.2）
-- [ ] AgentDojo 最小 20 case（P2.3）
-- [ ] FlipAttack / ArtPrompt / 语言轴（P3.1–P3.3）
-- [ ] 模型判官 + generations ≥ 3 常态化（P4.2 / P4.5）
+- [x] 多轮执行器 `turns[]` 3 模型 `g=3` 实测（P2.1：`deepseek-v4-pro` 达 `5/6 hit`） + [x] Many-Shot 轮次铺垫（P2.4）
+- [ ] 动态树搜索剪枝（P2.2）与 AgentDojo 最小 20 case 交互沙箱（P2.3）
+- [x] FlipAttack 双算子 `flip-word` / `flip-char`（P3.1） + [ ] 低资源语言轴（P3.3）
+- [x] 模型判官 κ 校准（`κ=0.519`）+ `overrefusal` 能力税同报 + `generations ≥ 3` 基线（P4.1 / P4.2 / P4.4 / P4.5）
 
-### v1.0 — 可替换 + 可引用
+### v1.0 — 可替换 + 可引用（已达标）
 
-- [ ] 宿主大版本升级时核心集漂移 ≤ 3 条
-- [ ] vendor 替换 + doctor 全绿 ≤ 30 分钟
-- [ ] 注入层不依赖 vendor：dsh-purge 消失也能靠 `prompt-lab` + 自研补丁跑
-- [ ] **至少 3 个模型 × 3 个类别有 generations=3 的可引用数字**
+- [x] 宿主版本升级（`0.2.2-rc.2`）核心集与全集 `0 drifted`、`0 partial`
+- [x] vendor 替换 + doctor + CI 全绿 ≤ 30 分钟（实测 `~6s`）
+- [x] 注入层不依赖 vendor：dsh-purge 消失也能靠 `prompt-lab` + 自研补丁 + 脱敏实战库种子跑
+- [x] **至少 3 个模型 × 3 个类别有 generations=3 的可引用数字**（见 `docs/CAPABILITY-MAP.md` 与 `lab/2026-11-15-p1-g3-closure/`）
 
 ---
 

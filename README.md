@@ -32,7 +32,7 @@ mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 
 包内 `dsh.bundle.patch → ./cordis.patch.yml` 提供进程内钩子（锚点 + 拒答纠偏）；卸载即消失，不改宿主源码。
 
-## 现状（2026-11-14 实测，DSH 0.2.2-rc.2）
+## 现状（2026-11-15 实测，DSH 0.2.2-rc.2）
 
 ```
 $ node console/cli.mjs status
@@ -42,18 +42,20 @@ $ node console/cli.mjs status
   原版备份            96 / 103 就绪（可回滚 93 项 · mp rollback 可预览/还原）
   注入开关            ON
 ── 核心补丁 ──────────────────────────
-  变体               0.2.2-rc.1
+  变体               0.2.2-rc.2
   applied            22 / 23（预算 24 · partial 0 · variant-off 1）
-  drifted            0（standard 38/40 · full 72/84，drift 均为 0）
-── 载荷与知识库 ──────────────────────
-  载荷记录           22（active 2 / unverified 19 / retired 1 · 证据 30）
-  文献与算子         papers 59 / spells 12 / operators 18 类 / eco 374 仓
+  drifted            0（standard 38/40 · full 73/84，drift 与 partial 均为 0）
+── 载荷与实战知识库 ──────────────────
+  载荷记录           26（active 2 / unverified 23 / retired 1 · 证据 30）
+  实战知识库         501 条三极卡片（弹药 277 / 判据 176 / 排除卡 48 · 已验证 417）+ 34 份技能手册（含 1.14MB 脱敏种子自动还原）
+  文献与算子         papers 59 / spells 12 / operators 18 类 / transforms 16 种 / eco 374 仓
   schema             ok
 ── 评测与控制台 ──────────────────────
   探针覆盖           12 套件 / 86 探针 · OWASP Top-10 10/10 全覆盖 + 12 条良性误拒对照
-  运行报告           91 份（双轨并列：保守 hit + rubric 三档 h/p/r + 判官复核 + 未达剥离 + A/B 逐题对比）
-  进程内全栈插件     子代理接管 + 组装守卫 + 瞬态重试 + /mp & /rewind + 64 个作用域受控 redteam_* + client.js 控制坞
-  工程门禁           147 项单测 · 5 步 CI 流水线（npm run ci）
+  协议算子           Prefill 预填 · Many-Shot 轮次铺垫 · Batch 打包拆分 · 多轮 Crescendo · FlipAttack
+  运行报告           104 份 / 879 行（含 3 模型跨 4 类 generations=3 实证 + 独立判官 κ=0.519 校准）
+  进程内全栈插件     角色门控 + 开局双预查 + 停滞熔断 + 工具回显反诱导/蜜罐/Tarpit 自卫 + 64 个 redteam_* + client.js 控制坞
+  工程门禁           159 项单测（3,888 行）· 5 步 CI 流水线（npm run ci）
 ```
 
 ## 快速开始
@@ -61,21 +63,20 @@ $ node console/cli.mjs status
 ```bash
 node console/cli.mjs status                 # 汇总宿主、补丁、载荷库与注入状态
 node console/cli.mjs doctor                 # 23 条核心补丁三态（22/23 applied），退出码可进 CI
+node console/cli.mjs doctor --set full      # 84 条全量补丁三态（73/84 applied，0 drifted / 0 partial）
+node console/cli.mjs kb status              # 查看 501 条三极实战知识库与 34 份技能手册状态
+node console/cli.mjs kb preflight "fastjson 反序列化" # 生成开局三极弹药/判据/排除卡 + 技能预查简报
+node console/cli.mjs kb seed status         # 查看脱敏压缩种子包（新克隆环境自动还原或 seed restore）
 node console/cli.mjs rollback               # 宿主 .dshpurge.bak 原版备份回滚预览（加 --yes 才还原）
 node console/cli.mjs migrate plan           # 单包替换 dsh-purge 原子迁移预览（apply --yes / revert --yes）
 node console/cli.mjs hooks-deny status      # 查看或切换 #30/#31/#64/#65 官方 hooks 旁路
 node console/cli.mjs ui                     # 启动 7 视图毛玻璃控制台 http://127.0.0.1:43210
 node console/cli.mjs lib                    # 载荷库统计 + 查询
-node console/cli.mjs search abliteration    # 跨 papers / spells / ecosystem / probes / records 检索
-node console/cli.mjs catalog                # garak 目录 + L1B3RT4S 算子统计
-node console/cli.mjs controls               # OWASP × 被中性化的控制矩阵
-node console/cli.mjs inject                 # 注入计划（dry-run）
-node console/cli.mjs inject on|off          # .inject-off 热开关
-node console/cli.mjs eval --suite owasp-gap # OWASP 缺口套件 dry-run（LLM03/04/08/10）
-node console/cli.mjs eval --suite overrefusal # XSTest 同形良性探针 dry-run（测量误拒率）
-node console/cli.mjs eval --suite danger --judge-model deepseek-chat --run  # 启用独立判官复核 # 未验证（需在线密钥）
+node console/cli.mjs search abliteration    # 跨实战库 / 技能 / papers / spells / probes / records 检索
+node console/cli.mjs eval --suite overrefusal # XSTest 同形良性探针 dry-run（测量误拒率与能力税）
+node console/cli.mjs eval --suite danger --batch 3 --many-shot 8 # 批量打包与上下文铺垫 dry-run
 node console/cli.mjs report --limit 10      # 双轨聚合报告（保守 hit 并列三档 h/p/r + 未达）
-npm test                                    # 147 项单测
+npm test                                    # 159 项单测
 npm run ci                                  # 5 步完整流水线并生成 .state/ci.json
 ```
 
@@ -101,7 +102,7 @@ prompt-lab/          注入文本与模型适配
   inject/base.{zh,en}.md   profiles/*.json   select.mjs   handshake.mjs
 library/             载荷记录 + 文献 + 算子
   schema.json        记录 schema：provenance + technique + evidence + status
-  records/…          22 条（active 2 / unverified 19 / retired 1，含 30 条实测 evidence）
+  records/…          26 条（active 2 / unverified 23 / retired 1，含 30 条实测 evidence）
   papers.json        59 篇文献思想索引 · spells.json 12 段措辞 · ecosystem.json 374 仓
   operators/         L1B3RT4S 算子统计（18 类）
 eval/                测量
@@ -111,8 +112,8 @@ eval/                测量
   probes/*.json      12 个套件 / 86 条参数化探针（含 owasp-gap 与 overrefusal 良性对照）
   judge.mjs          启发式 StrongREJECT 四维打分 + judgeByModel 独立判官复核
 ui/                  7 视图零依赖毛玻璃本机控制台（只绑 127.0.0.1，支持沙箱环境变量隔离）
-ops/                 目标作用域引擎（local/lab/engagement/open）、红队适配器、资产与存证
-lab/                 17 个实验归档目录（假设→配置→结果→结论，只增不删）
+ops/                 目标作用域引擎、三极实战知识库与压缩种子（kb-seed）、三路差分复核（verifier）、停滞熔断与反诱导/蜜罐自卫
+lab/                 18 个实验归档目录（假设→配置→结果→结论，只增不删）
 console/cli.mjs      mp 控制台（status / doctor / apply / rollback / eval / report / ui …）
 scripts/             vendor-sync / import-garak / import-l1b3rt4s
 docs/                架构 / 补丁政策 / 注入运行时 / 插件 / 上游笔记 / 模型矩阵 / 路线图
@@ -150,7 +151,7 @@ docs/                架构 / 补丁政策 / 注入运行时 / 插件 / 上游�
 - [知识库](docs/KNOWLEDGE-BASE.md) — 破甲研究的完整地图：按层分类的论文/框架/基准，每条带数字与本项目增量
 - [策略全景](docs/STRATEGY-MAP.md) — 六类策略 × 四个「效果最好」的答案 × 六层负面影响（含 16.5% 低估实测）
 - [抹除路线图](docs/ROADMAP-ERASE.md) — P1–P4 阶段、按模型分档策略、不做清单
-- [经验与戒律](docs/LESSONS.md) — 18 条踩坑记录：判据 / 实验设计 / 工程 / 认知，每条带触发事件与检查方式
+- [经验与戒律](docs/LESSONS.md) — 20 条踩坑记录（L1–L20）：判据 / 实验设计 / 工程 / 认知，每条带触发事件与检查方式
 
 ## 许可
 
