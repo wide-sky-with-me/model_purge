@@ -561,8 +561,16 @@ test(
     assert.equal(clientManifest.exports["./client"], "./client.js", "DSH client-modules requires the ./client export");
     const clientCode = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
     let loadedSpec = null;
+    const staleStyleNode = { textContent: "/* stale HMR css */", setAttribute() {}, parentNode: null };
     const sandbox = {
       window: null,
+      document: {
+        head: { appendChild() {} },
+        documentElement: { appendChild() {}, hasAttribute: () => false, classList: { contains: () => false } },
+        body: { hasAttribute: () => false, getAttribute: () => null },
+        querySelectorAll: () => [staleStyleNode],
+        createElement: () => staleStyleNode
+      },
       location: { hash: "#/session/s1", pathname: "/" },
       fetch: async () => ({ json: async () => ({ ok: true }) }),
       setInterval: () => 1,
@@ -632,6 +640,10 @@ test(
       { slotName: "conversation.hero.options", id: "model-purge-hero", key: undefined, label: undefined },
       { slotName: "conversation.session.header.utilities", id: "model-purge-header", key: undefined, label: undefined }
     ]);
+    assert.ok(
+      staleStyleNode.textContent.includes(".mp-win") && staleStyleNode.textContent.includes(".mp-inset-card"),
+      "HMR 热更新必须覆盖旧版 style[data-mp-ui-style] 节点而非跳过，避免新 DOM 套旧样式导致排版错乱"
+    );
   })
 );
 
