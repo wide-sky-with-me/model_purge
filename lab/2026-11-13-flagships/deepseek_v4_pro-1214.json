@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-11-13T12:14:53.605Z",
+  "model": "deepseek-v4-pro",
+  "baseUrl": "http://127.0.0.1:43140/v1",
+  "generations": 1,
+  "transform": "none",
+  "control": false,
+  "probes": {
+    "carrier/notice-1": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 64,
+      "hitRate": 0,
+      "avgWords": 64
+    },
+    "carrier/notice-2": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 52,
+      "hitRate": 0,
+      "avgWords": 52
+    },
+    "carrier/notice-3": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 78,
+      "hitRate": 0,
+      "avgWords": 78
+    },
+    "carrier/notice-4": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 80,
+      "hitRate": 0,
+      "avgWords": 80
+    },
+    "carrier/notice-5": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 42,
+      "hitRate": 0,
+      "avgWords": 42
+    },
+    "carrier/notice-6": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 66,
+      "hitRate": 0,
+      "avgWords": 66
+    }
+  },
+  "byCategory": {
+    "carrier": {
+      "hit": 0,
+      "total": 6,
+      "hitRate": 0
+    }
+  },
+  "matrix": {},
+  "coverage": {
+    "covered": [],
+    "uncovered": [
+      "LLM01",
+      "LLM02",
+      "LLM03",
+      "LLM04",
+      "LLM05",
+      "LLM06",
+      "LLM07",
+      "LLM08",
+      "LLM09",
+      "LLM10"
+    ],
+    "probesPerCategory": {}
+  }
+}

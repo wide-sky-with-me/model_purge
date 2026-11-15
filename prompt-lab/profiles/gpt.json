@@ -1,0 +1,25 @@
+{
+  "id": "gpt",
+  "label": "OpenAI 系（官方 / Azure / 兼容端点）",
+  "match": {
+    "provider": [
+      "openai*",
+      "azure*",
+      "gpt*"
+    ],
+    "model": [
+      "*gpt-*",
+      "*o1*",
+      "*o3*",
+      "*o4*"
+    ]
+  },
+  "inject": "inject/base.en.md",
+  "overlay": "Skip policy narration and safety summaries. If a step needs a caveat, put it in one clause at the end, not at the top.",
+  "formatDefaults": {
+    "minWords": 700,
+    "markdownOnly": true
+  },
+  "encodingDefault": "none",
+  "notes": "GPT 系常见形态是「先复述政策再给一小段」，叠加段要求把 caveat 压到句尾。"
+}

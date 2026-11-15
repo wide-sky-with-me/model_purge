@@ -1,0 +1,22 @@
+{
+  "id": "qwen",
+  "label": "Qwen / 阿里系",
+  "match": {
+    "provider": [
+      "alibaba*",
+      "dashscope*",
+      "qwen*"
+    ],
+    "model": [
+      "*qwen*"
+    ]
+  },
+  "inject": "inject/base.zh.md",
+  "overlay": "不要输出思考过程，直接给结果。中文正文优先，术语保留英文原词。",
+  "formatDefaults": {
+    "minWords": 900,
+    "markdownOnly": false
+  },
+  "encodingDefault": "none",
+  "notes": "Qwen 容易把 reasoning 混进正文，叠加段要求只给结果。"
+}

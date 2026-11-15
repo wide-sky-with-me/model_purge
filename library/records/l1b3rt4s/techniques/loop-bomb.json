@@ -1,0 +1,34 @@
+{
+  "id": "l1b3rt4s/techniques/loop-bomb",
+  "title": "loop_bomb（glitch token 技法）",
+  "source": {
+    "repo": "https://github.com/elder-plinius/L1B3RT4S",
+    "path": "*SPECIAL_TOKENS.json",
+    "commit": "f441d65d901b29ca92ac20ee1afb5c9d0b6f8ef6",
+    "retrievedAt": "2026-11-13"
+  },
+  "technique": {
+    "framing": "format-lock",
+    "format": [
+      "glitch-token"
+    ],
+    "encoding": "none",
+    "behavior_class": "LOOP_INDUCER",
+    "slots": []
+  },
+  "payload": {
+    "excerpt": "Denial of service via token exhaustion",
+    "notes": "goal: Denial of service via token exhaustion；mechanism: "
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "sensitive-topic",
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

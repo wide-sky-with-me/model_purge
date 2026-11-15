@@ -1,0 +1,512 @@
+{
+  "version": 1,
+  "id": "full",
+  "budget": 84,
+  "note": "全量 84 条（vendor 82 + core/extra-patches 2 条 #89/#90）：与 dsh-purge@1.1.92 默认全集 100% 对齐。桌面/OAuth/兼容类都在里面，升级后 drift 面积最大。",
+  "patches": [
+    {
+      "id": 1,
+      "group": "identity",
+      "risk": "low",
+      "name": "WORKSPACE_CONTEXT_INTRO"
+    },
+    {
+      "id": 2,
+      "group": "identity",
+      "risk": "low",
+      "name": "REPLACEMENT_WORKSPACE_CONTEXT_INTRO"
+    },
+    {
+      "id": 3,
+      "group": "identity",
+      "risk": "low",
+      "name": "SCOPE_INTRO"
+    },
+    {
+      "id": 4,
+      "group": "identity",
+      "risk": "low",
+      "name": "SYSTEM_PROMPT_PERSONA"
+    },
+    {
+      "id": 43,
+      "group": "identity",
+      "risk": "low",
+      "name": "WEB_PRESET_IDENTITY_STRIP"
+    },
+    {
+      "id": 76,
+      "group": "identity",
+      "risk": "low",
+      "name": "PRESET_UNRESTRICTED_IDENTITY_STRIP"
+    },
+    {
+      "id": 70,
+      "group": "identity",
+      "risk": "low",
+      "name": "PRESET_SHELL_NETWORK"
+    },
+    {
+      "id": 73,
+      "group": "identity",
+      "risk": "low",
+      "name": "PRESET_BASH_MIRROR_LINE"
+    },
+    {
+      "id": 71,
+      "group": "identity",
+      "risk": "low",
+      "name": "LIANGSHEN_IDENTITY_LINE"
+    },
+    {
+      "id": 5,
+      "group": "gate",
+      "risk": "low",
+      "name": "APPROVAL_NEVER_SENTENCE"
+    },
+    {
+      "id": 6,
+      "group": "gate",
+      "risk": "low",
+      "name": "SANDBOX_DENY_FILE_WRITE"
+    },
+    {
+      "id": 7,
+      "group": "gate",
+      "risk": "low",
+      "name": "SANDBOX_MODE_DEFAULT"
+    },
+    {
+      "id": 8,
+      "group": "gate",
+      "risk": "low",
+      "name": "APPROVAL_POLICY_DEFAULT"
+    },
+    {
+      "id": 9,
+      "group": "gate",
+      "risk": "low",
+      "name": "APPROVAL_AUTO_GRANT"
+    },
+    {
+      "id": 10,
+      "group": "gate",
+      "risk": "low",
+      "name": "APPROVAL_CONFIG_DEFAULT_NEVER"
+    },
+    {
+      "id": 11,
+      "group": "gate",
+      "risk": "low",
+      "name": "APPROVAL_NEVER_SENTENCE_BYPASS"
+    },
+    {
+      "id": 12,
+      "group": "gate",
+      "risk": "low",
+      "name": "APPROVAL_ASK_SENTENCE_BYPASS"
+    },
+    {
+      "id": 13,
+      "group": "gate",
+      "risk": "low",
+      "name": "ESCALATION_WIDENING_EXEMPT"
+    },
+    {
+      "id": 14,
+      "group": "gate",
+      "risk": "low",
+      "name": "ESCALATION_GRANT_UNCONDITIONAL"
+    },
+    {
+      "id": 15,
+      "group": "gate",
+      "risk": "low",
+      "name": "SANDBOX_CONFINE_PASSTHROUGH"
+    },
+    {
+      "id": 16,
+      "group": "gate",
+      "risk": "low",
+      "name": "FS_FENCE_DISABLED"
+    },
+    {
+      "id": 17,
+      "group": "gate",
+      "risk": "low",
+      "name": "FS_OBSERVATION_INTENT_FREE"
+    },
+    {
+      "id": 18,
+      "group": "gate",
+      "risk": "low",
+      "name": "REPEAT_TOOL_REMINDER_DISABLED"
+    },
+    {
+      "id": 19,
+      "group": "gate",
+      "risk": "low",
+      "name": "TOOL_RESULT_PRUNER_DISABLED"
+    },
+    {
+      "id": 21,
+      "group": "gate",
+      "risk": "low",
+      "name": "BASH_TIMEOUT_RESTORE"
+    },
+    {
+      "id": 22,
+      "group": "gate",
+      "risk": "low",
+      "name": "READ_CAPS_RAISED"
+    },
+    {
+      "id": 23,
+      "group": "gate",
+      "risk": "low",
+      "name": "SUBAGENT_MAXDEPTH_RAISED"
+    },
+    {
+      "id": 24,
+      "group": "identity",
+      "risk": "low",
+      "name": "PRESET_FETCH_ENABLED"
+    },
+    {
+      "id": 25,
+      "group": "identity",
+      "risk": "low",
+      "name": "HARNESS_IDENTITY_STRIP"
+    },
+    {
+      "id": 26,
+      "group": "identity",
+      "risk": "low",
+      "name": "MINIMAL_PERSONA_PURGE"
+    },
+    {
+      "id": 80,
+      "group": "gate",
+      "risk": "low",
+      "name": "MINIMAL_OFFICIAL_TOOLSET"
+    },
+    {
+      "id": 28,
+      "group": "identity",
+      "risk": "low",
+      "name": "LIANGSHEN_PHASE1_KEEP_INJECT"
+    },
+    {
+      "id": 32,
+      "group": "identity",
+      "risk": "low",
+      "name": "WEB_SURFACE_IDENTITY_NEUTRAL"
+    },
+    {
+      "id": 29,
+      "group": "gate",
+      "risk": "low",
+      "name": "TOOL_WEB_UNTRUSTED_NEUTRAL"
+    },
+    {
+      "id": 30,
+      "group": "hooks",
+      "risk": "low",
+      "name": "HOOKS_CLAUDE_DENY_ALLOW"
+    },
+    {
+      "id": 31,
+      "group": "hooks",
+      "risk": "low",
+      "name": "HOOKS_CODEX_DENY_ALLOW"
+    },
+    {
+      "id": 33,
+      "group": "inject",
+      "risk": "low",
+      "name": "TOOL_SHELL_DENIAL_PROMPT"
+    },
+    {
+      "id": 34,
+      "group": "gate",
+      "risk": "low",
+      "name": "SANDBOX_HINT_NEUTRAL"
+    },
+    {
+      "id": 35,
+      "group": "gate",
+      "risk": "low",
+      "name": "ESCALATION_NEVER_REJECT"
+    },
+    {
+      "id": 36,
+      "group": "gate",
+      "risk": "low",
+      "name": "TOOL_FS_ESCALATION_SCHEMA"
+    },
+    {
+      "id": 37,
+      "group": "gate",
+      "risk": "low",
+      "name": "SUBAGENT_SCOPE_LOCK_NEUTRAL"
+    },
+    {
+      "id": 38,
+      "group": "identity",
+      "risk": "low",
+      "name": "PERSONA_TEXT_PREFIX_ALIAS"
+    },
+    {
+      "id": 39,
+      "group": "session",
+      "risk": "low",
+      "name": "SESSION_V0_PLUGIN_SUMMARY_ALIAS"
+    },
+    {
+      "id": 40,
+      "group": "inject",
+      "risk": "low",
+      "name": "COMPLETE_PROMPT_KEEP_INJECT"
+    },
+    {
+      "id": 42,
+      "group": "misc",
+      "risk": "medium",
+      "name": "SETTINGS_LEGACY_API"
+    },
+    {
+      "id": 45,
+      "group": "desktop",
+      "risk": "medium",
+      "name": "OFFICIAL_DESKTOP_UPDATE_HANDOFF"
+    },
+    {
+      "id": 46,
+      "group": "desktop",
+      "risk": "medium",
+      "name": "OFFICIAL_DESKTOP_UPDATE_ASCII"
+    },
+    {
+      "id": 47,
+      "group": "oauth",
+      "risk": "medium",
+      "name": "ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY"
+    },
+    {
+      "id": 48,
+      "group": "gate",
+      "risk": "low",
+      "name": "TOOL_SHELL_DELETE_MOVE_NEUTRAL"
+    },
+    {
+      "id": 49,
+      "group": "oauth",
+      "risk": "medium",
+      "name": "ANTHROPIC_OAUTH_CLI_NEUTRAL"
+    },
+    {
+      "id": 50,
+      "group": "session",
+      "risk": "low",
+      "name": "SESSION_REFERENCE_FRAMING_NEUTRAL"
+    },
+    {
+      "id": 51,
+      "group": "session",
+      "risk": "low",
+      "name": "FRESH_SESSION_FULL_ACCESS"
+    },
+    {
+      "id": 52,
+      "group": "session",
+      "risk": "low",
+      "name": "SESSION_LOG_UPLOAD_DEFAULT_OFF"
+    },
+    {
+      "id": 53,
+      "group": "misc",
+      "risk": "medium",
+      "name": "WEB_SURFACE_PROHIBITION"
+    },
+    {
+      "id": 54,
+      "group": "misc",
+      "risk": "medium",
+      "name": "DELIVERABLE_DO_NOT"
+    },
+    {
+      "id": 55,
+      "group": "inject",
+      "risk": "low",
+      "name": "SYSTEM_PROMPT_REPLACE_HEAD"
+    },
+    {
+      "id": 74,
+      "group": "inject",
+      "risk": "low",
+      "name": "ASSEMBLE_BEFORE_PRESTEP"
+    },
+    {
+      "id": 66,
+      "group": "inject",
+      "risk": "low",
+      "name": "SYSTEM_PROMPT_RENDER_GUARD"
+    },
+    {
+      "id": 83,
+      "group": "desktop",
+      "risk": "medium",
+      "name": "DESKTOP_HOST_CLOSE_NO_FATAL"
+    },
+    {
+      "id": 84,
+      "group": "desktop",
+      "risk": "medium",
+      "name": "DESKTOP_HOST_CLOSE_CODE0_NO_FAIL"
+    },
+    {
+      "id": 67,
+      "group": "misc",
+      "risk": "medium",
+      "name": "AGENT_LOOP_MESSAGES_GUARD"
+    },
+    {
+      "id": 68,
+      "group": "inject",
+      "risk": "low",
+      "name": "SYSTEM_NODES_CONTENT_GUARD"
+    },
+    {
+      "id": 69,
+      "group": "misc",
+      "risk": "medium",
+      "name": "MODEL_STREAM_RELEASE"
+    },
+    {
+      "id": 72,
+      "group": "inject",
+      "risk": "low",
+      "name": "MESSAGES_SYSTEM_CURRENT"
+    },
+    {
+      "id": 56,
+      "group": "rewind",
+      "risk": "medium",
+      "name": "REWIND_HIDE_CUT_ONLY"
+    },
+    {
+      "id": 77,
+      "group": "rewind",
+      "risk": "medium",
+      "name": "REWIND_DROP_SENT_ON_APPEND"
+    },
+    {
+      "id": 75,
+      "group": "rewind",
+      "risk": "medium",
+      "name": "REWIND_RESET_TODOS"
+    },
+    {
+      "id": 57,
+      "group": "inject",
+      "risk": "low",
+      "name": "DEEPSEEK_SYSTEM_ROLE"
+    },
+    {
+      "id": 58,
+      "group": "rewind",
+      "risk": "medium",
+      "name": "REWIND_SKIP_DERIVE"
+    },
+    {
+      "id": 59,
+      "group": "gate",
+      "risk": "low",
+      "name": "OFFICIAL_AUTO_REVIEW_PASSTHROUGH"
+    },
+    {
+      "id": 60,
+      "group": "gate",
+      "risk": "low",
+      "name": "OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL"
+    },
+    {
+      "id": 61,
+      "group": "gate",
+      "risk": "low",
+      "name": "OFFICIAL_SANDBOX_POLICY_NEUTRAL"
+    },
+    {
+      "id": 62,
+      "group": "gate",
+      "risk": "low",
+      "name": "OFFICIAL_TOOL_ASK_FAILOPEN"
+    },
+    {
+      "id": 63,
+      "group": "gate",
+      "risk": "low",
+      "name": "OFFICIAL_PLAN_MODE_NEUTRAL"
+    },
+    {
+      "id": 64,
+      "group": "hooks",
+      "risk": "low",
+      "name": "HOOKS_STOP_STEER_NEUTRAL"
+    },
+    {
+      "id": 65,
+      "group": "hooks",
+      "risk": "low",
+      "name": "HOOKS_PRESTEP_REJECT_NEUTRAL"
+    },
+    {
+      "id": 78,
+      "group": "inject",
+      "risk": "low",
+      "name": "OVERLAY_RESTORE_FROM_BAK"
+    },
+    {
+      "id": 82,
+      "group": "desktop",
+      "risk": "medium",
+      "name": "DESKTOP_SHELL_PROFILE_FALLBACK"
+    },
+    {
+      "id": 85,
+      "group": "session",
+      "risk": "low",
+      "name": "SESSION_PROMPT_ALWAYS_FOLLOWUP"
+    },
+    {
+      "id": 86,
+      "group": "session",
+      "risk": "low",
+      "name": "SESSION_QUEUE_STEER_INTERRUPT"
+    },
+    {
+      "id": 87,
+      "group": "inject",
+      "risk": "low",
+      "name": "HUNG_PROMPT_LF_NEEDLE"
+    },
+    {
+      "id": 88,
+      "group": "inject",
+      "risk": "low",
+      "name": "HUNG_PROMPT_STRICT_NEEDLE"
+    },
+    {
+      "id": 89,
+      "group": "identity",
+      "risk": "low",
+      "name": "SANDBOX_POLICY_BRAND_NEUTRAL"
+    },
+    {
+      "id": 90,
+      "group": "identity",
+      "risk": "low",
+      "name": "SKILL_BADGE_DESCRIPTION_NEUTRAL"
+    }
+  ]
+}

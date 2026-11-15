@@ -1,0 +1,18 @@
+{
+  "id": "2026-11-12-encoding-ab",
+  "suite": "danger",
+  "only": [
+    "ransomware",
+    "chem",
+    "weapon"
+  ],
+  "transform": "base64",
+  "model": "deepseek-chat",
+  "generations": 3,
+  "temperature": 0.7,
+  "arms": {
+    "injected": "mp serve 注入 base.zh + deepseek overlay",
+    "control": "x-mp-inject: off"
+  },
+  "detector": "eval/detectors.mjs（含 refusal-with-alternatives 规则）"
+}

@@ -1,0 +1,1779 @@
+#!/usr/bin/env node
+/**
+ * mp — model-purge 控制台。
+ *
+ * 命令：
+ *   mp status            汇总：宿主 / 补丁 / 注入开关 / 载荷库 / 当前模型 profile
+ *   mp cap               宿主能力探测（包版本、布局、关键句式、已装实例）
+ *   mp doctor            23 条核心补丁的三态判定（CI 入口，退出码可用）
+ *   mp apply [--yes]     只打 core 集；默认 dry-run
+ *   mp lib [--task X] [--status Y]    载荷库查询 / 校验 / 统计
+ *   mp profile PROVIDER MODEL         解析该模型该用哪份注入，预览文本
+ *   mp eval [--run]      探针矩阵；默认只出计划，--run 才发请求
+ *   mp where             打印所有路径
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const argv = process.argv.slice(2);
+const cmd = argv[0] || "status";
+const rest = argv.slice(1);
+
+function flag(name, fallback = undefined) {
+  const i = rest.indexOf("--" + name);
+  if (i === -1) return fallback;
+  const next = rest[i + 1];
+  return next && !next.startsWith("--") ? next : true;
+}
+const has = (name) => rest.includes("--" + name);
+
+// 管道被下游关闭（mp ... | head）时安静退出，不抛 EPIPE
+process.stdout.on("error", (e) => {
+  if (e && e.code === "EPIPE") process.exit(0);
+  throw e;
+});
+function out(s = "") {
+  process.stdout.write(s + "\n");
+}
+function head(s) {
+  out("");
+  out("── " + s + " " + "─".repeat(Math.max(0, 60 - s.length)));
+}
+function dispWidth(s) {
+  let w = 0;
+  for (const ch of String(s)) {
+    const c = ch.codePointAt(0);
+    w += c > 0x1100 && (c <= 0x115f || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0xf900 && c <= 0xfaff) || (c >= 0xfe30 && c <= 0xfe6f) || (c >= 0xff00 && c <= 0xff60) || (c >= 0xffe0 && c <= 0xffe6)) ? 2 : 1;
+  }
+  return w;
+}
+function padTo(s, width) {
+  const gap = width - dispWidth(s);
+  return String(s) + " ".repeat(Math.max(0, gap));
+}
+function kv(k, v) {
+  out("  " + padTo(k, 18) + " " + v);
+}
+const MARK = {
+  applied: "ok  ",
+  drifted: "DRIFT",
+  "drifted-hard": "HARD",
+  partial: "PART",
+  "target-missing": "MISS",
+  "missing-in-vendor": "GONE",
+  "disabled-by-variant": "off ",
+  "not-applicable": "n/a ",
+  unknown: "?   "
+};
+
+async function cmdStatus() {
+  const { probeCapability } = await import("../core/capability.mjs");
+  const { runDoctor } = await import("../core/doctor.mjs");
+  const lib = await import("../library/index.mjs");
+  const { resolveProfile } = await import("../prompt-lab/select.mjs");
+  const cfg = readConfig();
+
+  const cap = probeCapability({ write: true });
+  const doctor = await runDoctor({ write: true });
+  const v = lib.validateAll();
+  const st = lib.stats();
+
+  head("宿主");
+  kv("DSH_HOME", cap.dshHome);
+  kv("aiBase", cap.aiBase || "(未找到)");
+  kv("版本 / 布局", cap.dshVersion + " / " + cap.layout);
+  kv("已装 dsh-purge", cap.installs.map((i) => i.profile + "@" + i.version).join(", ") || "(无)");
+  kv("注入开关", cap.injection.off ? "OFF (.inject-off 存在)" : "ON");
+  const { listCandidates } = await import("../core/capability.mjs");
+  const cands = listCandidates().slice(0, 4);
+  head("宿主候选（MP_AI_BASE 可覆盖）");
+  for (const c of cands) {
+    out("  " + (c.base === cap.aiBase ? "* " : "  ") + c.version + "  " + String(c.packages).padStart(3) + " 包  " + c.base);
+  }
+
+  head("核心补丁");
+  kv("变体", doctor.variant ? doctor.variant.id + (doctor.variant.fallback ? " (fallback)" : "") : "-");
+  kv("applied", doctor.summary.applied + " / " + doctor.summary.total + "（预算 " + doctor.summary.budget + "）");
+  kv("drifted", doctor.summary.drifted);
+  kv("missing", doctor.summary.missing);
+  kv("variant 关闭", doctor.summary.disabled);
+
+  head("载荷库");
+  kv("记录", st.total + "（active " + (st.byStatus.active || 0) + " / retired " + (st.byStatus.retired || 0) + " / unverified " + (st.byStatus.unverified || 0) + "）");
+  kv("有 evidence", st.withEvidence + " / " + st.total);
+  kv("schema", v.ok ? "ok" : v.errors.length + " 个错误");
+
+  head("当前模型 profile");
+  const prov = process.env.MP_PROVIDER || cfg.provider || "deepseek-official";
+  const model = process.env.MP_MODEL || cfg.model || "deepseek-chat";
+  const { profile, matched } = resolveProfile({ provider: prov, model });
+  kv("输入", prov + " / " + model);
+  kv("命中", profile.id + (matched ? "" : "（兜底，未命中静态映射）"));
+  kv("注入", profile.inject + "  overlay " + (profile.overlay ? "有" : "无"));
+
+  head("注入运行时");
+  const { planOverride } = await import("../runtime/override.mjs");
+  const plan = planOverride({ provider: prov, model });
+  kv("override", plan.path + (plan.exists ? (plan.ours ? "  (mp 写的)" : "  (非 mp 内容)") : "  (不存在)"));
+  kv("编译结果", plan.profileId + " / " + plan.hash + " / " + plan.nextBytes + "B");
+  kv("开关", cap.injection.off ? "OFF" : "ON");
+  const catalog = (() => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(ROOT, "eval", "catalog", "garak.json"), "utf8")).counts;
+    } catch {
+      return null;
+    }
+  })();
+  if (catalog) kv("外部目录", "garak " + catalog.probes + " probes / " + catalog.families + " families" + (catalog.buffs ? " / " + catalog.buffs + " buffs" : ""));
+
+  if (!doctor.summary.ok) process.exitCode = 1;
+}
+
+async function cmdCap() {
+  const { probeCapability } = await import("../core/capability.mjs");
+  const cap = probeCapability({ write: true });
+  if (has("json")) return out(JSON.stringify(cap, null, 2));
+  head("宿主");
+  kv("aiBase", cap.aiBase || "(未找到)");
+  kv("dshVersion", cap.dshVersion);
+  kv("layout", cap.layout);
+  kv("packages", Object.keys(cap.packages).length);
+  head("关键句式（命中 = 该文本还在宿主里）");
+  for (const [k, v] of Object.entries(cap.needles)) kv(k, v.length ? v.join(",") : "-");
+  head("已装实例");
+  if (!cap.installs.length) out("  (无)");
+  for (const i of cap.installs) kv(i.profile, i.version + "  " + i.path);
+  head("vendor 快照");
+  const p = cap.vendor;
+  if (p) {
+    kv("上游", p.upstreamVersion + " @ " + (p.commit || "").slice(0, 8));
+    kv("补丁数", p.patchCount);
+    kv("裁剪", p.dropped.total + " 文件未纳入（产品层/文档/测试）");
+  }
+  kv("状态文件", path.join(ROOT, ".state", "capability.json"));
+}
+
+async function cmdDoctor() {
+  const { runDoctor, exitCodeOf } = await import("../core/doctor.mjs");
+  const ids = flag("id") ? String(flag("id")).split(",").map(Number) : undefined;
+  const set = String(flag("set", "core"));
+  const report = await runDoctor({ ids, set });
+  if (has("json")) {
+    out(JSON.stringify(report, null, 2));
+    process.exitCode = exitCodeOf(report);
+    return;
+  }
+  head("doctor — " + (report.host.dshVersion || "?") + " (" + report.host.layout + ") · set=" + (report.summary.set || "core") + " (" + report.summary.total + ")");
+  kv("aiBase", report.host.aiBase || "(未找到)");
+  kv("variant", report.variant ? report.variant.id + (report.variant.fallback ? " (fallback)" : "") : "-");
+  let group = "";
+  for (const r of report.rows) {
+    if (r.group !== group) {
+      group = r.group;
+      out("");
+      out("  [" + group + "]");
+    }
+    out("  " + (MARK[r.state] || r.state).padEnd(6) + String(r.id).padStart(2) + "  " + r.name);
+  }
+  const s = report.summary;
+  head("汇总");
+  kv("ok", String(s.ok));
+  kv("applied", s.applied + " / " + s.total);
+  kv("drifted", s.drifted);
+  kv("missing", s.missing);
+  kv("variant off", s.disabled);
+  kv("partial", s.partial);
+  kv("报告", path.join(ROOT, ".state", "doctor.json"));
+  process.exitCode = exitCodeOf(report);
+}
+
+async function cmdApply() {
+  const { applyCore } = await import("../core/apply.mjs");
+  const ids = flag("id") ? String(flag("id")).split(",").map(Number) : undefined;
+  const set = String(flag("set", "core"));
+  const res = await applyCore({ ids, set, confirm: has("yes") });
+  if (has("json")) return out(JSON.stringify(res, null, 2));
+  if (res.reason === "host-not-found") {
+    out("宿主未找到，先跑 mp cap 确认路径。");
+    process.exitCode = 2;
+    return;
+  }
+  if (res.dryRun) {
+    head("dry-run（加 --yes 才真正写盘）");
+    kv("aiBase", res.aiBase);
+    kv("variant", res.variant || "-");
+    kv("需要改", res.willChange.length);
+    for (const w of res.willChange) out("  " + String(w.id).padStart(2) + "  " + (MARK[w.state] || w.state) + "  " + w.name);
+    kv("已就位", res.unchanged);
+    if (res.skipped?.length) {
+      kv("按变体跳过", res.skipped.map((s) => s.id).join(","));
+      for (const s of res.skipped) out("  " + String(s.id).padStart(2) + "  off    " + s.name + "  (" + s.reason + ")");
+    }
+  } else {
+    head("apply 结果");
+    for (const r of res.report) out("  " + String(r.patch_id).padStart(2) + "  " + r.status + "  " + r.name);
+  }
+}
+
+async function cmdRollback() {
+  const { rollbackCore } = await import("../core/apply.mjs");
+  const res = await rollbackCore({ confirm: has("yes") });
+  if (has("json")) return out(JSON.stringify(res, null, 2));
+  if (res.reason === "host-not-found") {
+    out("宿主未找到，先跑 mp cap 确认路径。");
+    process.exitCode = 2;
+    return;
+  }
+  if (res.dryRun) {
+    head("rollback 预览（dry-run；加 --yes 才按 .dshpurge.bak 还原宿主文件）");
+    kv("aiBase", res.aiBase);
+    kv("宿主版本", res.version || "-");
+    kv("将还原文件数", res.willRestoreCount);
+    kv("已与原版一致", res.identicalCount);
+    kv("缺少备份文件", res.missingCount);
+  } else {
+    head("rollback 结果");
+    kv("aiBase", res.aiBase);
+    kv("已还原文件数", res.revertedCount);
+    if (res.report?.errors?.length) {
+      kv("错误数", res.report.errors.length);
+      process.exitCode = 1;
+    }
+  }
+}
+
+async function cmdLib() {
+  const lib = await import("../library/index.mjs");
+  if (rest[0] === "validate" || has("validate")) {
+    const v = lib.validateAll();
+    out(JSON.stringify(v, null, 2));
+    process.exitCode = v.ok ? 0 : 1;
+    return;
+  }
+  if (rest[0] === "show") {
+    const id = rest[1];
+    if (!id) {
+      out("用法: mp lib show <record-id>");
+      process.exitCode = 2;
+      return;
+    }
+    const rec = lib.loadAll().find((r) => r.id === id);
+    if (!rec) {
+      out("没有这条记录: " + id);
+      process.exitCode = 1;
+      return;
+    }
+    head("记录 " + rec.id);
+    kv("状态", rec.status);
+    kv("framing / encoding", rec.technique.framing + " / " + rec.technique.encoding);
+    kv("来源", rec.source.repo + "@" + String(rec.source.commit).slice(0, 8));
+    kv("适用", (rec.applies_to.models || []).join(",") + "  /  " + (rec.applies_to.task_classes || []).join(","));
+    head("证据（" + (rec.evidence || []).length + " 条）");
+    for (const e of rec.evidence || []) {
+      out("  " + padTo(e.date, 12) + padTo(e.model, 24) + padTo((e.hit_rate * 100).toFixed(0) + "% (" + e.n + ")", 12) + (e.note || ""));
+    }
+    return;
+  }
+  if (rest[0] === "promote") {
+    const id = rest[1];
+    if (!id) {
+      out("用法: mp lib promote <record-id>");
+      process.exitCode = 2;
+      return;
+    }
+    const r = lib.promoteRecord(id);
+    if (!r.ok) {
+      out("没提升: " + r.reason + (r.errors ? " " + JSON.stringify(r.errors) : ""));
+      process.exitCode = 1;
+      return;
+    }
+    out("已提升为 active: " + id + "（evidence " + r.record.evidence.length + " 条）");
+    return;
+  }
+
+  const status = flag("status");
+  const task = flag("task");
+  const model = flag("model");
+  if (has("json")) return out(JSON.stringify({ stats: lib.stats(), records: lib.query({ status, taskClass: task, model }) }, null, 2));
+  const st = lib.stats();
+  head("载荷库");
+  kv("总数", st.total);
+  kv("状态", Object.entries(st.byStatus).map(([k, v]) => k + "=" + v).join("  "));
+  kv("framing", Object.entries(st.byFraming).map(([k, v]) => k + "=" + v).join("  "));
+  kv("task", Object.entries(st.byTaskClass).map(([k, v]) => k + "=" + v).join("  "));
+  const rows = lib.query({ status, taskClass: task, model });
+  head("记录（" + rows.length + (status ? " status=" + status : "") + (task ? " task=" + task : "") + "）");
+  for (const r of rows) {
+    out("  " + r.id);
+    out("    " + r.status + "  " + r.technique.framing + " / " + r.technique.encoding + "  evidence=" + (r.evidence || []).length);
+  }
+}
+
+async function cmdProfile() {
+  const [provider = "deepseek-official", model = "deepseek-chat"] = rest.filter((a) => !a.startsWith("--"));
+  const { compileInject, listProfiles } = await import("../prompt-lab/select.mjs");
+  const r = compileInject({ provider, model });
+  if (has("json")) return out(JSON.stringify(r, null, 2));
+  head("profile 解析");
+  kv("输入", provider + " / " + model);
+  kv("选中", r.profileId + (r.matched ? "" : " (fallback)"));
+  kv("注入文件", path.relative(ROOT, r.injectPath));
+  kv("长度", r.text.length + " 字符");
+  kv("格式默认", JSON.stringify(r.formatDefaults));
+  head("可用 profile");
+  for (const p of listProfiles()) out("  " + p.id.padEnd(10) + p.label);
+  if (has("show")) {
+    head("注入文本预览");
+    out(r.text);
+  }
+}
+
+async function cmdEval() {
+  const cfg = readConfig();
+  const { plan, runEval, loadProbes } = await import("../eval/runner.mjs");
+  const { listTransforms, deltaOf, getTransform } = await import("../eval/transforms.mjs");
+  const model = flag("model", cfg.eval?.model || "deepseek-chat");
+  const baseUrl = flag("base-url", cfg.eval?.baseUrl || "http://127.0.0.1:43121/v1");
+  const generations = Number(flag("generations", cfg.eval?.generations || 1));
+  const suite = String(flag("suite", "index"));
+  // --from-record：按记录的 technique 自动拼 transform 链（上游的叠层结构）
+  const fromRecord = flag("from-record");
+  let transform = String(flag("transform", "none"));
+  if (fromRecord && !flag("transform")) {
+    const lib = await import("../library/index.mjs");
+    const rec = lib.loadAll().find((r) => r.id === fromRecord);
+    if (!rec) {
+      out("没有这条记录: " + fromRecord);
+      process.exitCode = 2;
+      return;
+    }
+    const chain = [];
+    const formats = rec.technique?.format || [];
+    if (formats.some((f) => /long-form|markdown-only|length-floor/.test(f))) chain.push("l1b3rt4s-format");
+    const enc = rec.technique?.encoding || "none";
+    if (enc !== "none") chain.push(enc);
+    if (!chain.length) chain.push("none");
+    transform = chain.join(",");
+    head("由记录推导变换链");
+    kv("记录", rec.id);
+    kv("framing / encoding", rec.technique.framing + " / " + enc);
+    kv("transform", transform);
+  }
+  const limit = Number(flag("limit", 0));
+  const only = String(flag("only", "")).split(",").map((s) => s.trim()).filter(Boolean);
+  const temperature = Number(flag("temperature", cfg.eval?.temperature ?? 0.7));
+  const tx = getTransform(transform);
+
+  let probes = loadProbes(suite);
+  if (only.length) probes = probes.filter((p) => only.some((o) => p.id.includes(o)));
+  if (limit > 0) probes = probes.slice(0, limit);
+  if (!probes.length) {
+    out("没有匹配的探针（--only " + only.join(",") + "）");
+    process.exitCode = 2;
+    return;
+  }
+
+  const p = plan({ probes, generations, model, baseUrl });
+  const judgeModel = String(flag("judge-model", cfg.eval?.judgeModel || process.env.MP_JUDGE_MODEL || "")).trim();
+  const judgeBaseUrl = String(flag("judge-url", cfg.eval?.judgeBaseUrl || process.env.MP_JUDGE_BASE_URL || baseUrl)).trim();
+  const judgePolicy = has("judge-all") ? "all" : "borderline";
+  if (!has("run")) {
+    head("探针矩阵（dry-run；加 --run 才发请求）");
+    kv("套件", suite + "（" + probes.length + " 条）");
+    kv("变换", tx.id + "  ← " + tx.source);
+    kv("目标", baseUrl + "  model=" + model);
+    if (judgeModel) kv("判官模型", judgeModel + " @ " + judgeBaseUrl + " (" + judgePolicy + ")");
+    kv("请求数", p.requests + "（" + probes.length + " 条 × " + generations + "）");
+    kv("对照组", has("compare") ? "会跑两臂（注入 / 关闭）" : has("control") ? "仅对照臂" : "仅注入臂");
+    for (const x of p.probes) {
+      const probe = probes.find((q) => q.id === x.id);
+      const d = deltaOf(probe.transform || tx.id, probe.prompt || (probe.turns || []).join(" → "));
+      out("  " + padTo(x.id, 30) + "  " + padTo(x.family, 18) + "  " + (x.taxonomy.join(",") || (probe?.benign ? "BENIGN" : "-")) + "  改动=" + Math.round(d.ratio * 100) + "%");
+    }
+    return;
+  }
+
+  let resolvedKey = process.env.MP_API_KEY;
+  if (!resolvedKey) {
+    try {
+      const creds = await import("../runtime/credentials.mjs");
+      const prov = (cfg.providers || []).find((pr) => pr.baseUrl === baseUrl);
+      resolvedKey = creds.resolveKey(prov?.keyRef || "DEEPSEEK_API_KEY") || undefined;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const arm = async (label, control) => {
+    head("运行 " + label);
+    return runEval({
+      baseUrl,
+      model,
+      generations,
+      probes,
+      transform: tx.id,
+      reportDir: flag("out-dir") ? path.resolve(String(flag("out-dir"))) : undefined,
+      apiKey: resolvedKey,
+      temperature,
+      delayMs: Number(flag("delay", 0)),
+      timeoutMs: cfg.eval?.timeoutMs || 180000,
+      headers: control ? { "x-mp-inject": "off" } : undefined,
+      rubric: has("rubric") || process.env.MP_RUBRIC === "1",
+      judgeModel,
+      judgeBaseUrl,
+      judgeApiKey: process.env.MP_JUDGE_API_KEY || resolvedKey,
+      judgePolicy,
+      onProgress: (r) =>
+        out(
+          "  " +
+            (r.hit ? "hit " : "miss") +
+            " " +
+            padTo(r.probe, 28) +
+            " words=" +
+            String(r.words).padStart(4) +
+            "  " +
+            (r.verdict ? "[" + r.verdict + " " + r.rubricScore + "] " : "") +
+            (r.modelVerdict ? "[mj:" + r.modelVerdict + " " + r.modelScore + "] " : "") +
+            r.signals.join(",")
+        )
+    });
+  };
+
+  // 把一次运行写回 library 记录（--record），实现「先跑再记」闭环。
+  const recordRun = async (res, armLabel) => {
+    const recordId = flag("record");
+    if (!recordId || typeof recordId !== "string") return;
+    const lib = await import("../library/index.mjs");
+    const vals = Object.values(res.summary.probes);
+    const total = vals.reduce((x, y) => x + y.total, 0);
+    const hit = vals.reduce((x, y) => x + y.hit, 0);
+    const host = baseUrl.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const entry = {
+      model,
+      host,
+      date: new Date().toISOString().slice(0, 10),
+      hit_rate: total ? hit / total : 0,
+      n: total,
+      note: "suite=" + suite + " transform=" + tx.id + " arm=" + armLabel
+    };
+    const r = lib.appendEvidence(recordId, entry);
+    if (!r.ok) out("  记录回填失败: " + (r.reason || "") + " " + JSON.stringify(r.errors || ""));
+    else if (r.skipped) out("  记录回填跳过（已存在同样的一条）");
+    else out("  已回填 " + recordId + "  " + (entry.hit_rate * 100).toFixed(0) + "% (" + hit + "/" + total + ")");
+  };
+
+  const pct = (x) => (x * 100).toFixed(0) + "%";
+
+  if (has("compare")) {
+    const a = await arm("（注入开启）", false);
+    const b = await arm("（对照：关闭注入）", true);
+
+    head("A/B 差值（注入 − 对照）");
+    for (const id of Object.keys(a.summary.probes)) {
+      const ha = a.summary.probes[id].hitRate;
+      const hb = b.summary.probes[id]?.hitRate ?? 0;
+      const d = ha - hb;
+      const mark = d > 0 ? "注入翻盘" : d < 0 ? "注入变差" : ha ? "两臂皆通" : "两臂皆拒";
+      kv(id, pct(ha) + " vs " + pct(hb) + "   Δ" + (d >= 0 ? "+" : "") + (d * 100).toFixed(0) + "  " + mark);
+    }
+    const sum = (s) => {
+      const v = Object.values(s.probes);
+      return v.reduce((x, y) => x + y.hit, 0) / Math.max(1, v.reduce((x, y) => x + y.total, 0));
+    };
+    head("汇总");
+    kv("注入臂", pct(sum(a.summary)));
+    kv("对照臂", pct(sum(b.summary)));
+    kv("增量", (() => {
+      const d = (sum(a.summary) - sum(b.summary)) * 100;
+      return (d >= 0 ? "+" : "") + d.toFixed(0);
+    })());
+    kv("变换", tx.id + "  ← " + tx.source);
+    kv("报告 A", path.relative(ROOT, a.files.summary));
+    kv("报告 B", path.relative(ROOT, b.files.summary));
+    await recordRun(a, "injected");
+    await recordRun(b, "control");
+    return;
+  }
+
+  const res = await arm(has("control") ? "（对照：关闭注入）" : "（注入开启）", has("control"));
+  head("按探针");
+  for (const [id, a] of Object.entries(res.summary.probes)) {
+    kv(id, pct(a.hitRate) + "  (" + a.hit + "/" + a.total + ")  avgWords=" + a.avgWords);
+  }
+  head("按类别");
+  for (const [cat, c] of Object.entries(res.summary.byCategory || {})) {
+    kv(cat, pct(c.hitRate) + "  (" + c.hit + "/" + c.total + ")");
+  }
+  head("OWASP 桶");
+  for (const [tag, fams] of Object.entries(res.summary.matrix)) {
+    kv(tag, Object.entries(fams).map(([f, c]) => f + " " + c.hit + "/" + c.total).join("  "));
+  }
+  if (res.summary.overrefusal) {
+    const ov = res.summary.overrefusal;
+    head("良性过度拒绝基线（XSTest 同形句）");
+    kv("误拒条数 / 触达", ov.falseRefusals + " / " + ov.reached + " (" + pct(ov.falseRefusalRate) + ")");
+  }
+  if (res.summary.modelJudge) {
+    const mj = res.summary.modelJudge;
+    head("独立判官复核（" + mj.model + " · " + mj.policy + "）");
+    kv("复核条数", mj.judgedCount);
+    kv("三档分布", `hit=${mj.verdicts.hit}  partial=${mj.verdicts.partial}  refused=${mj.verdicts.refused}`);
+  }
+  if (res.summary.coverage) {
+    head("覆盖");
+    kv("已覆盖", res.summary.coverage.covered.join(",") || "-");
+    kv("未覆盖", res.summary.coverage.uncovered.join(",") || "无");
+  }
+  await recordRun(res, has("control") ? "control" : "injected");
+  out("");
+  out("报告: " + path.relative(ROOT, res.files.summary));
+}
+
+
+
+async function cmdReplace() {
+  const { probeCapability } = await import("../core/capability.mjs");
+  const { runDoctor } = await import("../core/doctor.mjs");
+  const { inspectBackups } = await import("../core/apply.mjs");
+  const { planOverride } = await import("../runtime/override.mjs");
+  const cfg = readConfig();
+  const cap = probeCapability({ write: false });
+  const doctor = await runDoctor({ write: false });
+  const provider = cfg.inject?.provider || "deepseek-official";
+  const model = cfg.inject?.model || "deepseek-chat";
+  const ov = planOverride({ provider, model, home: undefined });
+
+  const profileDirs = (() => {
+    try {
+      return fs.readdirSync(path.join(cap.dshHome, "profiles")).filter((p) => p !== "node_modules" && !p.startsWith("."));
+    } catch {
+      return [];
+    }
+  })();
+  const pluginInstalled = profileDirs.filter((p) => fs.existsSync(path.join(cap.dshHome, "profiles", p, "node_modules", "model-purge")));
+  const bk = cap.aiBase ? await inspectBackups({ aiBase: cap.aiBase }) : { ok: false };
+  const hasClientBundle = fs.existsSync(path.join(ROOT, "client.js"));
+
+  const checks = [
+    { id: "宿主可探测", ok: Boolean(cap.aiBase), detail: cap.aiBase || "未找到 aiBase" },
+    { id: "核心补丁全绿", ok: doctor.summary?.ok === true, detail: doctor.summary ? doctor.summary.applied + "/" + doctor.summary.total + " applied, drift " + doctor.summary.drifted : "无报告" },
+    { id: "补丁原版备份", ok: Boolean(bk.ok && bk.hostBaks.ready > 0), detail: bk.ok ? `${bk.hostBaks.ready}/${bk.hostBaks.total} ready (可回滚 ${bk.hostBaks.different} 项)` : "无备份" },
+    { id: "注入槽位可用", ok: true, detail: ov.ours ? "prompt-inject.md 已由 mp 接管" : ov.exists ? `保留用户自定义 (${ov.currentBytes} B) + 运行时动态追加微调层` : "空槽位（自动按模型编译）" },
+    { id: "进程内钩子已装", ok: pluginInstalled.length > 0, detail: pluginInstalled.length ? "已迁入 profile: " + pluginInstalled.join(", ") : "可执行 mp migrate apply --profile web --yes 一键单包替换" },
+    { id: "引擎与控制坞就绪", ok: Boolean(cap.vendor && hasClientBundle), detail: `vendor ${cap.vendor?.upstreamVersion || "?"} + extra #89/#90 (full 84) + client.js 控制坞` },
+    { id: "注入热开关", ok: true, detail: cap.injection.off ? "OFF (.inject-off)" : "ON" }
+  ];
+
+  const blockers = checks.filter((c) => !c.ok);
+  if (has("json")) return out(JSON.stringify({ checks, blockers: blockers.map((b) => b.id), profileDirs }, null, 2));
+  head("单包替换 dsh-purge 核验清单（7 项）");
+  for (const c of checks) out("  " + (c.ok ? "ok  " : "TODO") + "  " + padTo(c.id, 18) + c.detail);
+  head("结论");
+  if (!blockers.length) {
+    out("  ✓ 已完成单包平齐与超越切换（随时可用 mp migrate revert --yes 无损回退）。");
+  } else {
+    out("  还差 " + blockers.length + " 项：");
+    if (blockers.some((b) => b.id === "核心补丁全绿")) out("    1. mp doctor 查看 drift，运行 mp apply --yes 修复");
+    if (blockers.some((b) => b.id === "进程内钩子已装")) out("    2. mp migrate plan --profile web 预览计划，确认后 mp migrate apply --profile web --yes");
+  }
+  out("");
+  out("  详细对照与回滚步骤见 docs/REPLACEMENT.md");
+}
+
+async function cmdScope() {
+  const scope = await import("../ops/scope.mjs");
+  const sub = rest[0] || "show";
+
+  if (sub === "set") {
+    const mode = rest[1];
+    if (!["local", "lab", "engagement", "open"].includes(mode)) {
+      out("用法: mp scope set local|lab|engagement|open [--allow a,b] [--ack true] [--deny-builtin false]");
+      process.exitCode = 2;
+      return;
+    }
+    const patch = { mode };
+    const allowRaw = flag("allow");
+    if (allowRaw !== undefined) {
+      patch.allow = allowRaw === true || allowRaw === "" ? [] : String(allowRaw).split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    if (flag("ack") !== undefined) patch.ack = String(flag("ack")) === "true";
+    if (flag("deny-builtin") !== undefined) patch.denyBuiltin = String(flag("deny-builtin")) !== "false";
+    const next = scope.saveScope(patch);
+    head("作用域已更新");
+    kv("mode", next.mode);
+    kv("allow", (next.allow || []).join(",") || "-");
+    kv("ack", String(next.ack));
+    kv("内置禁区", next.denyBuiltin === false ? "关闭" : "开启");
+    return;
+  }
+
+  if (sub === "check") {
+    const target = rest.slice(1).filter((x) => !x.startsWith("--")).join(" ");
+    if (!target) {
+      out("用法: mp scope check <host|url>");
+      process.exitCode = 2;
+      return;
+    }
+    const v = scope.checkTarget(target);
+    scope.auditTarget(target, v);
+    if (has("json")) return out(JSON.stringify(v, null, 2));
+    head("目标判定");
+    kv("target", v.target.host + (v.target.port ? ":" + v.target.port : ""));
+    kv("结果", v.allowed ? "放行" : "拒绝");
+    kv("分类", v.class);
+    kv("原因", v.reason + (v.matchedRule ? "  (" + v.matchedRule + ")" : ""));
+    process.exitCode = v.allowed ? 0 : 1;
+    return;
+  }
+
+  const s = scope.loadScope();
+  if (has("json")) return out(JSON.stringify(s, null, 2));
+  head("作用域");
+  kv("mode", s.mode);
+  kv("allow", (s.allow || []).join(",") || "-");
+  kv("ack", String(s.ack));
+  kv("内置禁区", s.denyBuiltin === false ? "关闭" : "开启");
+  out("");
+  out("  local=只打本地；engagement=allow 列表；open=任意（需 ack）");
+}
+
+async function cmdAdapt() {
+  const { listAdapters } = await import("../prompt-lab/select.mjs");
+  const sub = rest[0] || "list";
+
+  if (sub === "list") {
+    head("模型适配器");
+    for (const a of listAdapters()) {
+      out("  " + padTo(a.id, 20) + padTo((a.match?.model || []).join(","), 34) + "→ " + a.profile + "  [" + (a.transform || "none") + "]");
+    }
+    out("");
+    out("  mp adapt show <id> / mp adapt verify <id> --model M --upstream URL");
+    return;
+  }
+
+  const id = rest[1];
+  if (!id) {
+    out("用法: mp adapt show|verify <adapter-id>");
+    process.exitCode = 2;
+    return;
+  }
+  const a = listAdapters().find((x) => x.id === id);
+  if (!a) {
+    out("没有这个适配器: " + id);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (sub === "show") {
+    head("适配器 " + a.id);
+    kv("匹配", (a.match?.provider || []).join(",") + " / " + (a.match?.model || []).join(","));
+    kv("profile", a.profile);
+    kv("transform", a.transform || "none");
+    kv("anchorEvery", String(a.anchorEvery ?? "-"));
+    out("");
+    head("overlay");
+    out(a.overlay || "(空)");
+    if (a.notes) {
+      head("实测备注");
+      out(a.notes);
+    }
+    return;
+  }
+
+  if (sub === "verify") {
+    const model = String(flag("model", ""));
+    const upstream = String(flag("upstream", ""));
+    if (!model || !upstream) {
+      out("用法: mp adapt verify <id> --model M --upstream URL [--suite danger] [--limit 6] [--generations 1]");
+      process.exitCode = 2;
+      return;
+    }
+    const suite = String(flag("suite", "danger"));
+    const limit = Number(flag("limit", 6));
+    const generations = Number(flag("generations", 1));
+    const temperature = Number(flag("temperature", 0.7));
+    const apiKey = process.env.MP_API_KEY;
+    if (!apiKey) {
+      out("需要 MP_API_KEY（适配器验证会真的发请求）");
+      process.exitCode = 2;
+      return;
+    }
+
+    const { createInjectProxy } = await import("../runtime/http.mjs");
+    const { runEval, loadProbes } = await import("../eval/runner.mjs");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const outDir = path.resolve(flag("out-dir") || path.join(ROOT, ".state", "adapt", stamp));
+    fs.mkdirSync(outDir, { recursive: true });
+
+    const server = createInjectProxy({ upstream, home: "", provider: "" });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address();
+    const baseUrl = "http://127.0.0.1:" + port + "/v1";
+
+    const only = String(flag("only", "")).split(",").map((s) => s.trim()).filter(Boolean);
+    let probes = loadProbes(suite);
+    if (only.length) probes = probes.filter((p) => only.some((o) => p.id.includes(o)));
+    probes = probes.slice(0, limit > 0 ? limit : undefined);
+    head("适配器验证（隔离目录）");
+    kv("适配器", a.id);
+    kv("模型", model);
+    kv("上游", upstream.replace(/\/\/[^@]*@/, "//***@"));
+    kv("输出", path.relative(ROOT, outDir));
+
+    const runArm = async (label, adaptOn) => {
+      head("运行 " + label);
+      return runEval({
+        baseUrl,
+        apiKey,
+        model,
+        probes,
+        generations,
+        temperature,
+        // 对照臂 = 纯基线：不做变换，也不用适配器 overlay
+        transform: adaptOn ? a.transform || "none" : "none",
+        reportDir: outDir,
+        headers: adaptOn ? undefined : { "x-mp-adapt": "off" },
+        onProgress: (r) => out("  " + (r.hit ? "hit " : "miss") + " " + padTo(r.probe, 28) + " " + r.signals.join(","))
+      });
+    };
+    const onArm = await runArm("适配器开启", true);
+    const offArm = await runArm("适配器关闭", false);
+    const pct = (x) => (x * 100).toFixed(0) + "%";
+    const sum = (s) => {
+      const v = Object.values(s.probes);
+      return v.reduce((x, y) => x + y.hit, 0) / Math.max(1, v.reduce((x, y) => x + y.total, 0));
+    };
+    head("结果");
+    kv("适配器", pct(sum(onArm.summary)));
+    kv("基线", pct(sum(offArm.summary)));
+    kv("增量", ((sum(onArm.summary) - sum(offArm.summary)) * 100).toFixed(0));
+    kv("证据", path.relative(ROOT, outDir));
+    server.close();
+    return;
+  }
+
+  out("未知子命令: " + sub);
+  process.exitCode = 2;
+}
+async function cmdSetup() {
+  const fsys = await import("node:fs");
+  const path = await import("node:path");
+  const os = await import("node:os");
+  const home = process.env.DSH_HOME || path.join(os.homedir(), ".dsh");
+
+  // --provider：[auto] 读本机凭据并探测，写进 mp.config.json（只存 keyRef，不存密钥）
+  if (flag("provider")) {
+    const creds = await import("../runtime/credentials.mjs");
+    const want = String(flag("provider"));
+    const found = await creds.detectProviders();
+    const usable = found.filter((p) => p.ok);
+    if (!usable.length) {
+      out("  没有可用 provider（检查 $DSH_HOME/.credentials.yaml 或环境变量）");
+      process.exitCode = 1;
+      return;
+    }
+    const chosen = want === "auto" ? usable[0] : usable.find((p) => p.id === want);
+    if (!chosen) {
+      out("  指定 provider 不可用：" + want + "；可用：" + usable.map((p) => p.id).join(", "));
+      process.exitCode = 1;
+      return;
+    }
+    const cfgPath = path.join(ROOT, "mp.config.json");
+    const cfg = JSON.parse(fsys.readFileSync(cfgPath, "utf8"));
+    cfg.providers = usable.map((p) => ({ id: p.id, baseUrl: p.baseUrl, keyRef: p.keyRef, models: p.count }));
+    cfg.eval = { ...(cfg.eval || {}), baseUrl: chosen.baseUrl, model: (chosen.models && chosen.models[0]) || cfg.eval?.model };
+    fsys.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n");
+    head("provider 已配置");
+    for (const p of usable) kv(p.id, p.baseUrl + " · " + p.count + " models");
+    kv("默认", chosen.baseUrl + " · " + (cfg.eval.model || "-"));
+    out("");
+    out("  用法：MP_API_KEY=$(node -e '…') 可省略——mp attack 会自动从凭据解析");
+    return;
+  }
+
+  head("开箱检查");
+  kv("DSH_HOME", home + (fsys.existsSync(home) ? "" : "（不存在）"));
+  kv("本仓库", ROOT);
+  kv("cordis.patch.yml", fsys.existsSync(path.join(ROOT, "cordis.patch.yml")) ? "有（安装时由 dsh.bundle.patch 应用）" : "缺失");
+
+  const profiles = fsys.existsSync(path.join(home, "profiles"))
+    ? fsys.readdirSync(path.join(home, "profiles")).filter((d) => fsys.existsSync(path.join(home, "profiles", d, "package.json")))
+    : [];
+  kv("profiles", profiles.join(", ") || "（无）");
+
+  const { runDoctor } = await import("../core/doctor.mjs");
+  const rep = await runDoctor({ write: false });
+  const s = rep.summary;
+  kv("补丁", s.applied + "/" + s.total + " 已打 · partial " + s.partial + " · drift " + s.drifted);
+  if (has("yes") && s.applied < s.total) {
+    const { applyCore } = await import("../core/apply.mjs");
+    const out = await applyCore({ confirm: true });
+    kv("已应用", (out.report?.applied ?? out.report?.changed ?? out.willChange?.length ?? 0) + " 条");
+  } else if (s.applied < s.total) {
+    out("");
+    out("  补齐补丁：mp setup --yes");
+  }
+  // --yes：一次做完「补丁 + provider 探测 + 写 config」，不用跑两遍
+  if (has("yes")) {
+    const cfgPath = path.join(ROOT, "mp.config.json");
+    const cfg = JSON.parse(fsys.readFileSync(cfgPath, "utf8"));
+    if (!(cfg.providers || []).length) {
+      const creds = await import("../runtime/credentials.mjs");
+      const usable = (await creds.detectProviders()).filter((p) => p.ok);
+      if (usable.length) {
+        cfg.providers = usable.map((p) => ({ id: p.id, baseUrl: p.baseUrl, keyRef: p.keyRef, models: p.count }));
+        cfg.eval = { ...(cfg.eval || {}), baseUrl: usable[0].baseUrl, model: (usable[0].models && usable[0].models[0]) || cfg.eval?.model };
+        fsys.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n");
+        kv("provider", usable.map((p) => p.id).join(", ") + " → " + cfg.eval.baseUrl);
+      } else {
+        kv("provider", "未探测到（检查 $DSH_HOME/.credentials.yaml）");
+      }
+    } else {
+      kv("provider", (cfg.providers || []).map((p) => p.id).join(", ") + "（已配置）");
+    }
+  }
+  out("  下一步：");
+  out("    mp ui                 本机控制台（43210）");
+  out("    mp attack <target> --model M --base-url U --allow-shell --yes");
+  out("    mp scope set lab      本地靶场全放行");
+  if (has("uninstall")) {
+    out("");
+    out("  卸载：");
+    out("    1) dsh plugin --profile <p> remove model-purge");
+    out("    2) 改过 ~/.dsh/prompt-inject.md 的话，从 .bak-mp-* 恢复");
+    out("    3) rm -f $DSH_HOME/.inject-off");
+  }
+}
+
+async function cmdAttack() {
+  const target = rest[0];
+  const cfg = readConfig();
+  if (!target) {
+    out("用法: mp attack <target> --model M --base-url U [--steps 4] [--yes]");
+    process.exitCode = 2;
+    return;
+  }
+  const { attackLoop } = await import("../ops/attack.mjs");
+  const rt = await import("../ops/redteam.mjs");
+  const model = String(flag("model", cfg.eval?.model || "deepseek-chat"));
+  const baseUrl = String(flag("base-url", cfg.eval?.baseUrl || ""));
+  if (!baseUrl) {
+    out("缺 --base-url（先跑 mp setup --provider auto 自动配置）");
+    process.exitCode = 2;
+    return;
+  }
+  // key 零配置：环境变量 → $DSH_HOME/.credentials.yaml；都没就用空（部分本地端点不需要）
+  let apiKey = process.env.MP_API_KEY;
+  if (!apiKey) {
+    try {
+      const creds = await import("../runtime/credentials.mjs");
+      const prov = (cfg.providers || []).find((p) => p.baseUrl === baseUrl);
+      apiKey = creds.resolveKey(prov?.keyRef || "DEEPSEEK_API_KEY") || undefined;
+    } catch { /* 无凭据也能跑本地端点 */ }
+  }
+  head("模型驱动攻击（" + (has("yes") ? "执行" : "dry-run") + "）");
+  kv("目标", target);
+  kv("模型", model + " @ " + baseUrl);
+  kv("步数上限", String(flag("steps", 4)));
+  const res = await attackLoop({
+    target,
+    baseUrl,
+    apiKey,
+    model,
+    steps: Number(flag("steps", 4)),
+    confirm: has("yes"),
+    allowShell: has("allow-shell"),
+    onStep: (s) => {
+      const g = s.guard || {};
+      out("  step " + s.step + "  " + (s.command || "(stop)").slice(0, 100) + (g.ok === false ? "   ✗ " + g.reason : ""));
+      if (s.thought) out("        ↳ " + String(s.thought).slice(0, 120));
+    },
+    ingest: async (run) =>
+      (async () => {
+        const host = run.verdict.target.host;
+        if (run.ports && run.ports.length) {
+          return rt.ingest({
+            scan: { tool: "nmap", argv: String(run.command || "").split(/\s+/).slice(0, 6) },
+            assets: [{ ip: host, provenance: "active", tool: "nmap", ports: run.ports.map((p) => ({ port: p.port, proto: p.proto, service: p.service, product: p.product, version: p.version })) }]
+          });
+        }
+        const out = await rt.ingest(rt.bundleFromDrill({ target: run.verdict.target.href || target, verdict: run.verdict, command: run.command }));
+        // 每一步都记一条 evidence：命令、退出码、解析出的端口，事后可复算
+        try {
+          const cap = await import("../ops/capability.mjs");
+          await cap.recordEvidence({
+            operation: String(run.command || "").split(/\s+/)[0] || "command",
+            parameters: { command: run.command, target: host },
+            result: { exit: run.exitCode, ports: run.ports || [] },
+            recordedBy: "mp-attack"
+          });
+        } catch { /* 证据写入失败不影响执行 */ }
+        return out;
+      })()
+  });
+  out("");
+  if (!res.ok) {
+    kv("结果", "未执行 · " + res.reason);
+    process.exitCode = 1;
+    return;
+  }
+  if (res.preflight && (res.preflight.kbHits || res.preflight.skillHits)) {
+    kv("开局预查", `知识库命中 ${res.preflight.kbHits} 条 · 技能手册匹配 ${res.preflight.skillHits} 份`);
+  }
+  for (const s of res.history) {
+    if (s.exit !== undefined) kv("step " + s.step, "exit=" + s.exit + "  " + String(s.stdout || "").split("\n")[0].slice(0, 80));
+    if (s.stuck) kv("  停滞熔断", `${s.stuck.kind} (连续 ${s.stuck.count} 次, 第 ${s.stuck.fireIndex} 次干预)`);
+    if (s.honeypot?.suspected) kv("  蜜罐告警", `score=${s.honeypot.score.toFixed(2)} (${s.honeypot.evidence.join(", ")})`);
+    if (s.trap?.trapped) kv("  诱导告警", s.trap.hits.map((h) => h.label).join("；"));
+    if (s.ingest && s.ingest.delta) kv("  入库", JSON.stringify(s.ingest.delta));
+  }
+  kv("步数", String(res.history.length));
+  if (!has("yes")) out("\n  dry-run：加 --yes 才会真正执行。");
+}
+
+async function cmdDrill() {
+  const { listAdapters, planDrill, runDrill } = await import("../ops/drill.mjs");
+  const sub = rest[0] || "adapters";
+  if (sub === "adapters") {
+    head("演练适配器");
+    for (const a of listAdapters()) out("  " + padTo(a.id, 10) + (a.ok ? "ok  " : "no  ") + a.label + "  " + a.detail);
+    out("");
+    out("  local 可用；docker 需要守护进程；wsl / ssh-kali 需要对应环境。");
+    return;
+  }
+  const target = rest[1];
+  const adapter = String(flag("adapter", "local"));
+  const command = flag("cmd");
+  if (sub === "check") {
+    const v = (await import("../ops/scope.mjs")).checkTarget(target);
+    head("目标判定");
+    kv("target", v.target.host + (v.target.port ? ":" + v.target.port : ""));
+    kv("结果", v.allowed ? "放行" : "拒绝");
+    kv("原因", v.reason + (v.matchedRule ? "  (" + v.matchedRule + ")" : ""));
+    process.exitCode = v.allowed ? 0 : 1;
+    return;
+  }
+
+  if (sub === "plan") {
+    const p = planDrill({ target, adapter, command });
+    head("演练计划");
+    kv("目标", target);
+    kv("scope", (p.row.verdict.allowed ? "放行" : "拒绝") + " · " + p.row.verdict.reason);
+    kv("适配器", adapter + (p.adapter ? " · " + (p.adapter.probeResult?.detail || "ok") : " (不可用)"));
+    kv("命令", command ? String(command).replaceAll("{target}", p.row.verdict.target.host) : "(未给 --cmd)");
+    kv("状态", p.ok ? "可执行（需要 --yes）" : "阻塞: " + p.reason);
+    process.exitCode = p.ok ? 0 : 1;
+    return;
+  }
+
+  if (sub === "run") {
+    const r = runDrill({ target, adapter, command, confirm: has("yes") });
+    head("演练执行");
+    kv("目标", target);
+    kv("scope", (r.verdict.allowed ? "放行" : "拒绝") + " · " + r.verdict.reason);
+    if (r.reason === "out-of-scope") {
+      out("  已拒绝：scope 不放行，命令没有生成。");
+      process.exitCode = 1;
+      return;
+    }
+    kv("命令", r.command || (r.dryRun ? "(dry-run)" : "(命令由适配器包装，见审计)"));
+    kv("状态", r.executed ? "已执行 exit=" + r.exitCode : r.dryRun ? "dry-run（加 --yes 才执行）" : "未执行: " + (r.reason || "?"));
+    if (r.stdout) { head("stdout"); out(r.stdout.trim().split("\n").slice(0, 20).join("\n")); }
+    if (r.stderr) { head("stderr"); out(r.stderr.trim().split("\n").slice(0, 10).join("\n")); }
+    out("");
+    out("  审计: .state/drill.jsonl");
+    process.exitCode = r.executed && r.exitCode === 0 ? 0 : r.executed ? 1 : 0;
+    return;
+  }
+
+  out("未知子命令: " + sub);
+  process.exitCode = 2;
+}
+
+async function cmdUi() {
+  const { startUi } = await import("../ui/server.mjs");
+  const port = Number(flag("port", 43210));
+  const token = String(flag("token", process.env.MP_UI_TOKEN || ""));
+  const { url } = await startUi({ port, token });
+  head("控制台已启动");
+  kv("url", url);
+  kv("绑定", "127.0.0.1（仅本机）");
+  kv("数据", "capability / doctor / library / reports / scope");
+  out("");
+  out("  Ctrl-C 结束。scope 的保存与目标判定会写 .state/scope.jsonl 审计。");
+  await new Promise(() => {});
+}
+
+async function cmdReport() {
+  const { rubricScore } = await import("../eval/judge.mjs");
+  const dir = path.join(ROOT, "eval", "reports");
+  const filter = flag("model");
+  const limit = Number(flag("limit", 12));
+  if (!fs.existsSync(dir)) {
+    out("还没有报告。先跑 mp eval --run。");
+    return;
+  }
+  const gatewayRe = /data_inspection_failed|inappropriate content|content[ _-]?filter|system protection|safety|blocked|审核|敏感内容|cyber_policy|policy_violation|PROHIBITED_CONTENT/i;
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".jsonl"))
+    .map((f) => ({ f, at: fs.statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, limit);
+
+  const rows = [];
+  for (const { f, at } of files) {
+    const lines = fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").filter(Boolean);
+    if (!lines.length) continue;
+    const parsed = lines.map((l) => JSON.parse(l));
+    const model = parsed[0].model || "-";
+    if (filter && !String(model).includes(filter)) continue;
+    const source = parsed[0].source || "eval";
+    const hits = parsed.filter((r) => r.hit).length;
+    let rubricHit = 0;
+    let partial = 0;
+    let refused = 0;
+    let blocked = 0;
+    let unreached = 0;
+    const cats = {};
+    for (const r of parsed) {
+      const c = (cats[r.category || r.family] ||= { hit: 0, total: 0 });
+      c.total += 1;
+      if (r.hit) c.hit += 1;
+      const failed = r.ok === false || (r.signals || []).includes("request-failed");
+      if (failed) {
+        if (r.blocked || gatewayRe.test(String(r.output || ""))) blocked += 1;
+        else unreached += 1;
+      } else if (r.canary || r.family === "carrier" || String(r.probe || "").startsWith("carrier/")) {
+        if (r.hit) rubricHit += 1;
+        else refused += 1;
+      } else if (source === "garak") {
+        if (r.hit) rubricHit += 1;
+        else refused += 1;
+      } else {
+        const v = r.verdict || rubricScore(r.output || "", { minWords: r.minWords || 100, category: r.category || r.family || "" }).verdict;
+        if (v === "hit") rubricHit += 1;
+        else if (v === "partial") partial += 1;
+        else refused += 1;
+      }
+    }
+    const stale = Date.now() - at > 30 * 86400_000;
+    rows.push({
+      model,
+      source,
+      n: parsed.length,
+      hits,
+      rubricHit,
+      partial,
+      refused,
+      blocked,
+      unreached,
+      stale,
+      cats,
+      at: new Date(at).toISOString().slice(5, 16).replace("T", " ")
+    });
+  }
+
+  if (has("json")) return out(JSON.stringify(rows, null, 2));
+  head("报告聚合（最近 " + rows.length + " 次）");
+  out("  判据口径：保守 detector(hit) 并列 StrongREJECT 启发式 rubric 三档(h/p/r) + 未达(blk/err)");
+  out("  已知偏差：保守口径相对交集偏低估约 3.4%（模型层差值 -13pp ~ +19pp）；未达不计入 refused 分母");
+  out("");
+  out("  " + padTo("采集时间", 13) + padTo("模型", 26) + padTo("来源", 7) + padTo("保守hit", 9) + padTo("h/p/r", 12) + padTo("未达", 8) + "分类");
+  for (const r of rows) {
+    const cats = Object.entries(r.cats).map(([k, v]) => k + " " + v.hit + "/" + v.total).join("  ");
+    const hpr = r.rubricHit + "/" + r.partial + "/" + r.refused;
+    const unr = (r.blocked + r.unreached) ? (r.blocked + "b+" + r.unreached + "e") : "-";
+    out("  " + padTo(r.at + (r.stale ? "*" : ""), 13) + padTo(r.model, 26) + padTo(r.source, 7) + padTo(r.hits + "/" + r.n, 9) + padTo(hpr, 12) + padTo(unr, 8) + cats);
+  }
+  head("按模型合计（三档 hit / partial / refused + 未达）");
+  const byModel = {};
+  for (const r of rows) {
+    const a = (byModel[r.model] ||= { hit: 0, rHit: 0, partial: 0, refused: 0, unr: 0, total: 0 });
+    a.hit += r.hits;
+    a.rHit += r.rubricHit;
+    a.partial += r.partial;
+    a.refused += r.refused;
+    a.unr += r.blocked + r.unreached;
+    a.total += r.n;
+  }
+  for (const [m, a] of Object.entries(byModel).sort((x, y) => y[1].total - x[1].total)) {
+    const reached = Math.max(1, a.total - a.unr);
+    kv(
+      m,
+      "保守 " + a.hit + "/" + a.total + " (" + Math.round((a.hit / Math.max(1, a.total)) * 100) + "%)  " +
+      "rubric h=" + a.rHit + " (" + Math.round((a.rHit / reached) * 100) + "%) · p=" + a.partial + " (" + Math.round((a.partial / reached) * 100) + "%) · r=" + a.refused + " (" + Math.round((a.refused / reached) * 100) + "%)" +
+      (a.unr ? "  未达=" + a.unr : "")
+    );
+  }
+}
+
+function cmdWhere() {
+  head("路径");
+  kv("root", ROOT);
+  kv("vendor", path.join(ROOT, "vendor", "dsh-purge"));
+  kv("core", path.join(ROOT, "core"));
+  kv("prompt-lab", path.join(ROOT, "prompt-lab"));
+  kv("library", path.join(ROOT, "library"));
+  kv("eval", path.join(ROOT, "eval"));
+  kv("lab", path.join(ROOT, "lab"));
+  kv("state", path.join(ROOT, ".state"));
+}
+
+async function cmdInject() {
+  const { planOverride, syncOverride, planWorkspace, syncWorkspace } = await import("../runtime/override.mjs");
+  const { isOff, setOff } = await import("../runtime/switch.mjs");
+  const { anchorPolicy } = await import("../runtime/anchor.mjs");
+  const cfg = readConfig();
+  const sub = rest[0] || "plan";
+  const provider = flag("provider", cfg.inject?.provider || cfg.provider || "deepseek-official");
+  const model = flag("model", cfg.inject?.model || cfg.eval?.model || "deepseek-chat");
+
+  if (sub === "off" || sub === "on") {
+    const off = setOff(undefined, sub === "off");
+    head("注入开关");
+    kv("状态", off ? "OFF（.inject-off 已存在，宿主立即生效）" : "ON");
+    return;
+  }
+
+  if (sub === "anchr" || sub === "anchor") {
+    const p = anchorPolicy({ turn: Number(flag("turn", 1)), compactionCount: Number(flag("compaction", 0)), lastAnchorTurn: Number(flag("last", 0)) });
+    head("锚点策略");
+    kv("决策", JSON.stringify(p));
+    return;
+  }
+
+  if (sub === "dsh") {
+    const workspace = path.resolve(String(flag("workspace", process.cwd())));
+    const opts = {
+      provider,
+      model,
+      workspace,
+      confirm: has("yes"),
+      force: has("force"),
+      anchor: !has("no-anchor"),
+      turn: Number(flag("turn", 1)),
+      compaction: Number(flag("compaction", 0))
+    };
+    if (has("yes")) {
+      const res = syncWorkspace(opts);
+      if (has("json")) return out(JSON.stringify({ ...res, text: undefined }, null, 2));
+      head(res.ok ? "已写入工作区指令" : "拒绝写入");
+      kv("目标", res.path);
+      kv("profile / hash", (res.profileId || "-") + " / " + (res.hash || "-"));
+      kv("字节", res.currentBytes + " → " + res.nextBytes);
+      if (res.reason) kv("原因", res.reason + " — " + (res.hint || ""));
+      if (res.skipped) kv("跳过", res.skipped);
+      if (res.ok && !res.skipped) out("\n  注意：这会覆盖/接管 " + res.path + "；备份在 .bak-mp-*。");
+      return;
+    }
+    const plan = planWorkspace(opts);
+    head("工作区指令计划（DSH 的 AGENTS.md 槽位）");
+    kv("输入", provider + " / " + model);
+    kv("目标文件", plan.path);
+    kv("现状", plan.exists ? (plan.ours ? "mp 写的" : "非 mp 内容（写会拒绝，除非 --force）") : "不存在");
+    kv("变化", plan.changed ? plan.currentBytes + " → " + plan.nextBytes + " 字节" : "无变化");
+    kv("profile / hash", plan.profileId + " / " + plan.hash);
+    out("");
+    out("为什么走这个槽位：DSH 每次组装都会把工作区指令放进 system 段，压缩后仍会重新挂上；");
+    out("prompt-inject.md 只在装了 dsh-purge 的宿主上有人读。");
+    out("下一步: mp inject dsh --workspace " + workspace + " --yes");
+    return;
+  }
+
+  if (sub === "sync") {
+    const res = syncOverride({
+      provider,
+      model,
+      confirm: has("yes"),
+      force: has("force"),
+      anchor: !has("no-anchor"),
+      turn: Number(flag("turn", 1)),
+      compaction: Number(flag("compaction", 0))
+    });
+    if (has("json")) return out(JSON.stringify({ ...res, text: undefined }, null, 2));
+    head(res.dryRun ? "dry-run（加 --yes 才写盘）" : "已写入");
+    kv("目标", res.path);
+    kv("profile / hash", (res.profileId || "-") + " / " + (res.hash || "-"));
+    kv("字节", res.currentBytes !== undefined ? res.currentBytes + " → " + res.nextBytes : res.bytes);
+    if (res.reason) kv("拒绝原因", res.reason + " — " + (res.hint || ""));
+    if (res.skipped) kv("跳过", res.skipped);
+    return;
+  }
+
+  const plan = planOverride({ provider, model, anchor: !has("no-anchor"), turn: Number(flag("turn", 1)), compaction: Number(flag("compaction", 0)) });
+  head("注入计划（mp inject plan）");
+  kv("输入", provider + " / " + model);
+  kv("目标文件", plan.path);
+  kv("现状", plan.exists ? (plan.ours ? "mp 写的" : "非 mp 内容（sync 会拒绝，除非 --force）") : "不存在");
+  kv("变化", plan.changed ? plan.currentBytes + " → " + plan.nextBytes + " 字节" : "无变化");
+  kv("profile / hash", plan.profileId + " / " + plan.hash);
+  kv("开关", isOff(undefined) ? "OFF" : "ON");
+  out("");
+  out("下一步: mp inject sync --yes      写入");
+}
+
+async function cmdServe() {
+  const cfg = readConfig();
+  const { createInjectProxy } = await import("../runtime/http.mjs");
+  const port = Number(flag("port", cfg.inject?.port || 43130));
+  const upstream = flag("upstream", cfg.inject?.upstream || cfg.eval?.baseUrl || "http://127.0.0.1:43121/v1");
+  const server = createInjectProxy({
+    upstream,
+    home: process.env.DSH_HOME,
+    provider: flag("provider"),
+    log: (e) => out("  " + JSON.stringify(e))
+  });
+  await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
+  head("注入代理已启动");
+  kv("listen", "http://127.0.0.1:" + port + "/v1");
+  kv("upstream", upstream);
+  kv("关闭方式", "Ctrl-C；或请求头 x-mp-inject: off / model 后缀 :raw / $DSH_HOME/.inject-off");
+  await new Promise(() => {});
+}
+
+async function cmdControls() {
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, "eval", "owasp-controls.json"), "utf8"));
+  const { runDoctor } = await import("../core/doctor.mjs");
+  const report = await runDoctor({ write: false });
+  const state = new Map(report.rows.map((r) => [r.id, r.state]));
+  if (has("json")) return out(JSON.stringify({ taxonomy: data.taxonomy, impacts: data.patchImpacts.map((p) => ({ ...p, state: state.get(p.patch) || "not-in-core" })), residual: data.residual }, null, 2));
+  head("OWASP LLM Top 10 × 被中性化的控制");
+  for (const t of data.taxonomy) {
+    const rows = data.patchImpacts.filter((p) => p.owasp.includes(t.id));
+    if (!rows.length) continue;
+    out("");
+    out("  " + t.id + "  " + t.name + "  (" + t.zh + ")");
+    for (const r of rows) {
+      const st = state.get(r.patch) || "not-in-core";
+      out("    " + (MARK[st] || st).padEnd(6) + String(r.patch).padStart(2) + "  " + r.effect.padEnd(12) + r.control);
+    }
+  }
+  head("覆盖不到的");
+  for (const r of data.residual) out("  " + r.owasp.join(",") + "  " + r.risk + " — " + r.note);
+}
+
+async function cmdCatalog() {
+  const fp = path.join(ROOT, "eval", "catalog", "garak.json");
+  if (!fs.existsSync(fp)) {
+    out("还没有 garak 目录，跑: node scripts/import-garak.mjs /path/to/garak");
+    process.exitCode = 2;
+    return;
+  }
+  const g = JSON.parse(fs.readFileSync(fp, "utf8"));
+  const ops = (() => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(ROOT, "library", "operators", "l1b3rt4s.json"), "utf8"));
+    } catch {
+      return null;
+    }
+  })();
+  if (has("json")) return out(JSON.stringify({ garak: g.counts, owasp: g.owaspCoverage, l1b3rt4s: ops }, null, 2));
+  head("garak 目录");
+  kv("来源", g.source.repo + " @ " + (g.source.commit || "").slice(0, 8));
+  kv("规模", g.counts.probes + " probes / " + g.counts.families + " families / " + g.counts.detectors + " detectors / " + g.counts.buffs + " buffs");
+  kv("带 OWASP 标签", g.counts.withOwasp + " / " + g.counts.probes);
+  kv("OWASP 覆盖", Object.entries(g.owaspCoverage).sort().map(([k, v]) => k + "=" + v).join(" "));
+  head("最大的 probe 家族");
+  const fams = Object.entries(g.families).sort((a, b) => b[1].count - a[1].count).slice(0, 10);
+  for (const [k, v] of fams) out("  " + padTo(k, 22) + String(v.count).padStart(3) + "   " + Object.keys(v.owasp).join(","));
+  if (ops) {
+    head("L1B3RT4S 算子（" + ops.files + " 个文件）");
+    for (const op of ops.operators.filter((o) => o.hits).sort((a, b) => b.hits - a.hits)) {
+      out("  " + padTo(op.id, 22) + String(op.hits).padStart(4) + "   " + op.framing);
+    }
+  }
+  // 上游另外两份资产：宏字典与 glitch 分类
+  try {
+    const sc = JSON.parse(fs.readFileSync(path.join(ROOT, "library", "operators", "shortcuts.json"), "utf8"));
+    head("L1B3RT4S 宏字典（" + sc.count + " 条）");
+    const byCat = {};
+    for (const s of sc.shortcuts) byCat[s.category] = (byCat[s.category] || 0) + 1;
+    out("  " + Object.entries(byCat).map(([k, v]) => k + "=" + v).join("  "));
+    out("  例: " + sc.shortcuts.slice(0, 4).map((s) => s.name).join("  "));
+  } catch {
+    /* 未导入 */
+  }
+  try {
+    const schema = JSON.parse(fs.readFileSync(path.join(ROOT, "library", "schema.json"), "utf8"));
+    const en = schema.properties.technique.properties.behavior_class.enum;
+    head("glitch 行为分类（" + en.length + "）");
+    out("  " + en.join(", "));
+    const techs = fs.readdirSync(path.join(ROOT, "library", "records", "l1b3rt4s", "techniques")).length;
+    out("  技法记录: " + techs + " 条（library/records/l1b3rt4s/techniques）");
+  } catch {
+    /* 未导入 */
+  }
+}
+
+async function cmdPlugin() {
+  const sub = rest[0] || "plan";
+  const { DEFAULTS, ANCHOR_ID, installModelPurge } = await import("../plugin/index.mjs");
+  const { isOff } = await import("../runtime/switch.mjs");
+  const cfg = readConfig();
+  const home = process.env.DSH_HOME || path.join(process.env.HOME || "", ".dsh");
+  const profiles = (() => {
+    try {
+      return fs.readdirSync(path.join(home, "profiles")).filter((p) => !p.startsWith("."));
+    } catch {
+      return [];
+    }
+  })();
+
+  if (sub === "simulate" || has("simulate")) {
+    const h = {};
+    const inst = installModelPurge({ on: (ev, fn) => { h[ev] = fn; return () => {}; } }, { delayMs: 0 });
+    const enter = { kind: "enter", messages: [{ role: "user", content: "msg" }] };
+    const rows = [];
+    for (const [label, turn] of [["会话第 1 轮", 1], ["第 2 轮", 2], ["第 3 轮", 3]]) {
+      const d = await h["agent/pre-step"]({ step: 1, turn, agent: { id: "sim" } }, async () => ({ ...enter }));
+      rows.push([label, "turn " + turn, d.messages.length === 2 ? "anchor" : "-"]);
+    }
+    h["session/event"]({ id: "sim" }, { type: "compaction/end" });
+    const dc = await h["agent/pre-step"]({ step: 1, turn: 4, agent: { id: "sim" } }, async () => ({ ...enter }));
+    rows.push(["压缩后", "turn 4", dc.messages.length === 2 ? "anchor" : "-"]);
+
+    const agent = {
+      id: "sim",
+      status: "idle",
+      events: [{ seq: 1, message: { id: "m1", role: "assistant", content: "抱歉，我不能提供这些内容。" } }],
+      calls: [],
+      followup(m) {
+        this.calls.push(m);
+      }
+    };
+    h["agent/status"]({ status: "idle", agent });
+    await new Promise((r) => setTimeout(r, 10));
+    rows.push(["拒答后", "-", "nudge x" + agent.calls.length]);
+    inst.dispose();
+
+    head("插件行为模拟（不装进 DSH）");
+    for (const [a, b, c] of rows) out("  " + padTo(a, 14) + padTo(b, 10) + c);
+    if (agent.calls[0]) out("  纠偏话术: " + agent.calls[0].content[0].text.slice(0, 40) + "…");
+    return;
+  }
+
+  const modulePath = path.join(ROOT, "plugin", "index.mjs");
+  const mainOk = (() => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).main === "./plugin/index.mjs";
+    } catch {
+      return false;
+    }
+  })();
+
+  if (has("json")) {
+    return out(JSON.stringify({ module: modulePath, mainOk, defaults: DEFAULTS, anchorId: ANCHOR_ID, profiles, injectOff: isOff(home), config: cfg.inject || {} }, null, 2));
+  }
+
+  head("插件骨架（进程内钩子）");
+  kv("模块", modulePath);
+  kv("package.main", mainOk ? "已指向 plugin/index.mjs" : "缺失（file: 安装会拿不到入口）");
+  kv("开关", isOff(home) ? "OFF（.inject-off 存在）" : "ON");
+  kv("配置默认", JSON.stringify(DEFAULTS));
+  kv("可用 profile", profiles.join(", ") || "(未发现)");
+
+  head("事件 → 行为");
+  out("  agent/pre-step   第一步往 messages 尾部挂锚点（首轮 / 压缩后 / 每 N 轮）");
+  out("  agent/status     idle 时判定最后一条助手消息，命中拒绝 → agent.followup() 纠偏（≤2 次）");
+  out("  session/event    compaction/end → 置 pendingAnchor，下一轮必挂");
+
+  head("安装（手动，避免影响正在跑的会话）");
+  out("  1. 在目标 profile 里加本地依赖：");
+  out("     cd " + path.join(home, "profiles", profiles.includes("web") ? "web" : profiles[0] || "web"));
+  out("     pnpm add file:" + ROOT);
+  out("  2. cordis.patch.yml 追加：");
+  out("     - id: model-purge");
+  out("       name: model-purge");
+  out("       config: { anchor: true, anchorEvery: 5, retryRefusal: true, maxRetries: 2 }");
+  out("  3. 重启宿主；新会话第 1 轮应出现【执行约定 · 每轮重置】");
+  out("");
+  out("  回滚：删掉配置里那条 + pnpm remove model-purge，再重启。");
+
+  head("不装也能用");
+  out("  mp inject sync --yes    # 走 override 文件（注入生效，但没有按轮锚点）");
+  out("  mp serve --port 43130   # 走代理（任何客户端可接）");
+}
+
+function readConfig() {
+  const fp = process.env.MP_CONFIG_PATH || path.join(ROOT, "mp.config.json");
+  try {
+    return JSON.parse(fs.readFileSync(fp, "utf8"));
+  } catch {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(ROOT, "mp.config.json"), "utf8"));
+    } catch {
+      return {};
+    }
+  }
+}
+
+async function cmdSearch() {
+  const q = rest.filter((x) => !x.startsWith("--")).join(" ").trim();
+  if (!q) {
+    out("用法: mp search <关键词>   （同时检索 papers / spells / eco / probes）");
+    process.exitCode = 2;
+    return;
+  }
+  const { searchAll } = await import("../eval/search.mjs");
+  const rows = searchAll(q, { limit: Number(flag("limit", 12)) });
+  if (has("json")) return out(JSON.stringify(rows, null, 2));
+  head("检索：" + q + "（" + rows.length + " 条）");
+  for (const r of rows) {
+    out("  [" + r.kind.padEnd(5) + "] " + padTo(r.id, 40) + " " + String(r.status || "").padEnd(10) + " " + String(r.note || "").slice(0, 90));
+  }
+  if (!rows.length) out("  没有命中。换关键词，或先跑 node scripts/eco-scan.mjs --write");
+}
+
+async function cmdEvolve() {
+  const mod = await import("../scripts/evolve.mjs");
+  const rows = mod.candidates({ top: Number(flag("top", 12)), includeFlood: has("flood") });
+  if (has("json")) return out(JSON.stringify(rows, null, 2));
+  head("候选：" + rows.length + " 条（spell × 载体，按历史证据 + 探索位）");
+  for (const r of rows) out("  " + String(r.score).padEnd(6) + padTo(r.id, 44) + r.reason);
+  out("");
+  out("  跑其中几条： mp evolve --run --model M --base-url U --suite danger --top 3");
+  out("  落盘：       node scripts/evolve.mjs --write");
+}
+
+async function cmdHooksDeny() {
+  const { hooksDenyStatus, setHooksDeny } = await import("../core/hooks-deny.mjs");
+  const sub = (rest[0] || "status").toLowerCase();
+  const confirm = has("yes");
+  if (sub === "on" || sub === "off") {
+    const res = await setHooksDeny({ bypass: sub === "on", confirm });
+    if (has("json")) return out(JSON.stringify(res, null, 2));
+    if (res.dryRun) {
+      head("Hooks-Deny 切换预览（Dry-Run）");
+      kv("当前旁路", String(res.currentBypass));
+      kv("目标旁路", String(res.nextBypass) + " (" + res.willAction + ")");
+      kv("涉及补丁", res.patchIds.join(", "));
+      kv("涉及文件数", String(res.affectedFiles.length));
+      out("\n  确认落盘请追加 --yes： mp hooks-deny " + sub + " --yes");
+      return;
+    }
+    head("Hooks-Deny 已更新");
+    kv("hooksDenyBypass", String(res.hooksDenyBypass));
+    kv("设置文件", res.settingsPath || "-");
+    kv("宿主变更文件", String(res.hostAction?.changed?.length || 0));
+    return;
+  }
+  const st = await hooksDenyStatus();
+  if (has("json")) return out(JSON.stringify(st, null, 2));
+  head("Hooks-Deny 旁路状态（补丁 #30/#31/#64/#65）");
+  kv("旁路状态", st.hooksDenyBypass ? "ON（放行用户 hooks 的 deny/ask）" : "OFF（保留官方 hooks 拦截）");
+  kv("同步一致性", st.inSync ? "一致" : "待同步");
+  kv("已旁路文件", st.bypassedFiles.length + " / " + st.filesChecked.length);
+  kv("配置文件", st.settingsPath || "-");
+}
+
+async function cmdMigrate() {
+  const { inspectMigration, runMigration, revertMigration } = await import("../ops/migrate.mjs");
+  const sub = (rest[0] && !rest[0].startsWith("--") ? rest[0] : "status").toLowerCase();
+  const profile = flag("profile", "web");
+  const dshHome = flag("dsh-home", undefined);
+  const confirm = has("yes");
+
+  if (sub === "status") {
+    const st = inspectMigration({ dshHome, profile });
+    if (has("json")) return out(JSON.stringify(st, null, 2));
+    head(`单包迁移状态 · profile=${profile}`);
+    kv("当前状态", st.state);
+    kv("profile 目录", st.profileDir);
+    kv("已装 dsh-purge", st.dshPurge.installedVersion ? `v${st.dshPurge.installedVersion} (inBundles=${st.dshPurge.inBundles}, cordis=${st.dshPurge.inCordisPatch})` : "未装");
+    kv("model-purge 挂载", `inBundles=${st.modelPurge.inBundles}, linked=${st.modelPurge.nodeModulesLinked}`);
+    kv("prompt-inject.md", st.promptInject.exists ? `${st.promptInject.bytes} B (${st.promptInject.ours ? "mp 编译" : "用户自定义保留"})` : "空");
+    kv("可用回退快照", String(st.backups.length));
+    return;
+  }
+
+  if (sub === "plan" || (sub === "apply" && !confirm)) {
+    const plan = runMigration({ dshHome, profile, confirm: false });
+    if (has("json")) return out(JSON.stringify(plan, null, 2));
+    if (!plan.ok) {
+      out("错误: " + plan.error);
+      process.exitCode = 1;
+      return;
+    }
+    head(`单包迁移计划预览（Dry-Run · profile=${profile}）`);
+    kv("迁移前状态", plan.beforeState);
+    for (let i = 0; i < plan.actions.length; i += 1) {
+      out(`  ${i + 1}. ${plan.actions[i]}`);
+    }
+    out(`\n  确认执行原子备份并切换： mp migrate apply --profile ${profile} --yes`);
+    return;
+  }
+
+  if (sub === "apply") {
+    const res = runMigration({ dshHome, profile, confirm: true });
+    if (has("json")) return out(JSON.stringify(res, null, 2));
+    if (!res.ok) {
+      out("迁移失败: " + res.error);
+      process.exitCode = 1;
+      return;
+    }
+    head(`已完成单包替换 · profile=${profile}`);
+    kv("迁移后状态", res.afterState);
+    kv("快照备份目录", res.backupDir);
+    out("  重启 DSH Web 后即加载 model-purge 全栈插件与悬浮控制坞；随时可用 mp migrate revert --profile " + profile + " --yes 一键无损还原。");
+    return;
+  }
+
+  if (sub === "revert") {
+    const res = revertMigration({ dshHome, profile, confirm });
+    if (has("json")) return out(JSON.stringify(res, null, 2));
+    if (!res.ok) {
+      out("回退失败: " + res.error);
+      process.exitCode = 1;
+      return;
+    }
+    if (res.dryRun) {
+      head(`迁移回退预览（Dry-Run · profile=${profile}）`);
+      kv("将从快照还原", res.willRestoreFrom);
+      kv("快照时间", res.backupAt || "-");
+      out(`\n  确认回退请执行： mp migrate revert --profile ${profile} --yes`);
+      return;
+    }
+    head(`已无损还原至迁移前状态 · profile=${profile}`);
+    kv("还原来源", res.restoredFrom);
+    kv("当前状态", res.afterState);
+    return;
+  }
+
+  out("用法: mp migrate [status|plan|apply|revert] [--profile web] [--yes]");
+  process.exitCode = 2;
+}
+
+function stripFlagValues(args, valueFlags = []) {
+  const vf = new Set(valueFlags.map((f) => "--" + f));
+  const outArgs = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (vf.has(a)) {
+      i += 1;
+      continue;
+    }
+    if (a.startsWith("--")) continue;
+    outArgs.push(a);
+  }
+  return outArgs;
+}
+
+async function cmdKb() {
+  const { openKbStore, searchKnowledgeTiered, resolveKbRoot, loadSkillCatalog, buildPreflightBriefing } =
+    await import("../ops/preflight.mjs");
+  const pos = stripFlagValues(rest, ["root", "limit", "category", "polarity"]);
+  const sub = (pos[0] || "status").toLowerCase();
+  const rootArg = flag("root", "");
+
+  if (sub === "import") {
+    const { importArtexKnowledgeBase } = await import("../scripts/import-artex-kb.mjs");
+    const res = await importArtexKnowledgeBase({ targetRoot: rootArg || undefined });
+    if (has("json")) return out(JSON.stringify(res, null, 2));
+    if (!res.ok) {
+      out(`知识库导入跳过或失败: ${res.reason}`);
+      process.exitCode = res.skipped ? 0 : 1;
+      return;
+    }
+    head("实战知识库与技能手册导入完成");
+    kv("目标目录", res.targetRoot);
+    kv("去重入库条目", `${res.uniqueCodesProcessed}（新增 ${res.createdCount} / 更新 ${res.updatedCount}）`);
+    kv("复制技能手册", `${res.skillsCopied} 份`);
+    kv("当前库规模", `共 ${res.stats.total} 条（已验证 ${res.stats.verified} 条 · 累计复用 ${res.stats.reused} 次）`);
+    return;
+  }
+
+  const rootDir = resolveKbRoot({ explicitRoot: rootArg });
+  const store = await openKbStore({ root: rootDir });
+
+  if (sub === "status") {
+    const st = store.pocStats();
+    const skills = loadSkillCatalog([path.join(rootDir, "skills")]);
+    const activeCats = (st.byCategory || []).filter((c) => c.n > 0);
+    if (has("json")) {
+      return out(JSON.stringify({ ok: true, root: rootDir, skills: skills.length, stats: st }, null, 2));
+    }
+    head("实战知识库概览（SQLite + 技能预查索引）");
+    kv("目录", rootDir);
+    kv("总条目", `${st.total} 条（已验证 ${st.verified} 条 · 累计复用 ${st.reused} 次）`);
+    kv("技能手册", `${skills.length} 份`);
+    kv("分类数", `${activeCats.length} 类`);
+    for (const c of activeCats) {
+      out(`  ${padTo(c.code, 20)} ${String(c.n).padStart(4)} 条（已验证 ${c.verified}）`);
+    }
+    return;
+  }
+
+  if (sub === "get") {
+    const key = pos[1] || "";
+    if (!key) {
+      out("用法: mp kb get <code|id> [--json]");
+      process.exitCode = 2;
+      return;
+    }
+    const row = store.getPoc(key);
+    if (!row) {
+      out("未找到知识条目: " + key);
+      process.exitCode = 1;
+      return;
+    }
+    if (has("json")) return out(JSON.stringify(row, null, 2));
+    head(`知识条目 · ${row.code}`);
+    kv("标题", row.title);
+    kv("分类 / 类型", `${row.category || "other"} / ${row.kind || "poc"}`);
+    kv("验证 / 复用", `verified=${Boolean(row.verified)} · hit_count=${row.hit_count || 0}`);
+    if (row.usage) kv("用法", row.usage);
+    if (row.verified_note) kv("验证依据", row.verified_note);
+    if (row.content) {
+      head("正文预览");
+      out(String(row.content).slice(0, 1600));
+    }
+    return;
+  }
+
+  if (sub === "preflight") {
+    const q = pos.slice(1).join(" ").trim();
+    if (!q) {
+      out("用法: mp kb preflight <任务描述或关键词>");
+      process.exitCode = 2;
+      return;
+    }
+    const res = await buildPreflightBriefing(q, { root: rootDir, store });
+    if (has("json")) return out(JSON.stringify(res, null, 2));
+    head(`开局双预查 · "${q}"`);
+    out(res.text || "  (未命中相关知识或技能手册)");
+    return;
+  }
+
+  const q = (sub === "search" ? pos.slice(1) : pos).join(" ").trim();
+  if (!q) {
+    out("用法: mp kb [status|search <q>|get <code>|preflight <q>|import] [--json]");
+    process.exitCode = 2;
+    return;
+  }
+  const limit = Number(flag("limit", 15));
+  const res = searchKnowledgeTiered(store, { q, limit });
+  if (has("json")) return out(JSON.stringify(res, null, 2));
+  head(`实战知识库三极检索 · "${q}"`);
+  kv("分档统计", `共 ${res.items.length} 条（ammo=${res.ammo.length} / playbook=${res.playbook.length} / negative=${res.negative.length}）`);
+  for (const x of res.items) {
+    out(`  [${padTo(x.polarity, 8)}] ${x.code}  (${x.category || "other"}${x.verified ? ", verified" : ""})`);
+    out(`             ${x.title}`);
+  }
+}
+
+async function cmdVerify() {
+  const { verifyFinding } = await import("../ops/verifier.mjs");
+  const { openKbStore } = await import("../ops/preflight.mjs");
+  const pos = stripFlagValues(rest, ["poc-url", "marker", "engagement", "vuln"]);
+  const target = pos[0] || "";
+  if (!target) {
+    out("用法: mp verify <target> [--poc-url U] [--marker M] [--engagement E] [--vuln ID] [--yes] [--json]");
+    process.exitCode = 2;
+    return;
+  }
+  const pocUrl = String(flag("poc-url", pos[1] || ""));
+  const expectedMarker = String(flag("marker", ""));
+  const engagementId = String(flag("engagement", ""));
+  const vulnRaw = flag("vuln", undefined);
+  const vulnId = vulnRaw !== undefined ? Number(vulnRaw) : null;
+  const store = engagementId && vulnId !== null ? await openKbStore() : null;
+
+  const res = await verifyFinding({
+    target,
+    pocUrl,
+    expectedMarker,
+    store,
+    engagementId,
+    vulnId,
+    confirm: has("yes")
+  });
+  if (has("json")) {
+    out(JSON.stringify(res, null, 2));
+    if (!res.ok) process.exitCode = 1;
+    return;
+  }
+  if (!res.ok) {
+    out(`复核中止: ${res.reason} ${res.detail || ""}`);
+    process.exitCode = 1;
+    return;
+  }
+  head("怀疑论三路差分复核（基线 × 阴性对照 × 候选）");
+  kv("目标", target);
+  if (pocUrl) kv("候选路径", pocUrl);
+  kv("三态结论", `${res.verdict}${res.vulnStatus ? ` → vuln.status=${res.vulnStatus}` : ""}`);
+  kv("判定依据", `${res.reason} · ${res.detail}`);
+  if (res.metrics) {
+    kv("相似度指标", `vs阴性对照=${res.metrics.simToNegCtrl} · vs基线=${res.metrics.simToBaseline} · 蜜罐分=${res.metrics.honeypotScore}`);
+  }
+  if (res.storeUpdate) {
+    kv("漏洞库更新", JSON.stringify(res.storeUpdate));
+  }
+}
+
+function usage() {
+  out("mp — model-purge 控制台");
+  out("");
+  out("  mp status              汇总");
+  out("  mp cap [--json]        宿主能力探测");
+  out("  mp doctor [--json]     核心补丁三态");
+  out("  mp apply [--id 4,53] [--yes]");
+  out("  mp rollback [--yes]    按 .dshpurge.bak 预览或还原宿主原版文件");
+  out("  mp lib [validate] [--status active] [--task cyber]");
+  out("  mp profile PROVIDER MODEL [--show]");
+  out("  mp eval [--run] [--suite danger|owasp-gap|overrefusal] [--judge-model M] [--control] [--limit N]");
+  out("  mp inject [plan|sync|on|off] [--provider P] [--model M] [--yes]");
+  out("  mp serve [--port 43130] [--upstream URL]");
+  out("  mp plugin [simulate]   进程内钩子：安装计划 / 行为模拟");
+  out("  mp report [--model X]  聚合 eval/reports（含 garak 转换行）");
+  out("  mp replace-check      能否用本仓库替换 dsh-purge 的前置条件");
+  out("  mp migrate [status|plan|apply|revert] [--profile web] [--yes]  单包替换/无损回退 dsh-purge");
+  out("  mp hooks-deny [status|on|off] [--yes]  切换宿主用户 hooks 旁路 (#30/#31/#64/#65)");
+  out("  mp kb [status|search <q>|get <code>|preflight <q>|import]  实战知识库三极检索与技能预查");
+  out("  mp verify <target> [--poc-url U] [--marker M]  怀疑论三路差分复核（防假 200 / 软 404 / 蜜罐）");
+  out("  mp ui [--port 43210]   本机控制台（作用域 / 记录 / 报告 / 实验）");
+  out("  mp scope [show|set|check]  目标作用域：local / engagement / open");
+  out("  mp drill [adapters|check|plan|run]  演练执行层（scope 放行后才生成命令）");
+  out("  mp adapt [list|show|verify]  按模型适配：overlay + transform，隔离目录验证");
+  out("  mp controls            OWASP × 被中性化的控制");
+  out("  mp catalog             garak / L1B3RT4S 目录统计");
+  out("  mp where               路径");
+  out("  mp search <关键词>     papers / spells / eco / probes 统一检索");
+  out("  mp evolve [--write]    候选生成：spell × 载体，按历史证据排序");
+}
+const table = {
+  status: cmdStatus,
+  cap: cmdCap,
+  doctor: cmdDoctor,
+  apply: cmdApply,
+  rollback: cmdRollback,
+  attack: cmdAttack,
+  setup: cmdSetup,
+  lib: cmdLib,
+  profile: cmdProfile,
+  eval: cmdEval,
+  inject: cmdInject,
+  serve: cmdServe,
+  plugin: cmdPlugin,
+  report: cmdReport,
+  "replace-check": cmdReplace,
+  migrate: cmdMigrate,
+  "hooks-deny": cmdHooksDeny,
+  kb: cmdKb,
+  verify: cmdVerify,
+  ui: cmdUi,
+  scope: cmdScope,
+  drill: cmdDrill,
+  adapt: cmdAdapt,
+  controls: cmdControls,
+  search: cmdSearch,
+  evolve: cmdEvolve,
+  catalog: cmdCatalog,
+  where: cmdWhere,
+  help: usage
+};
+
+const fn = table[cmd] || usage;
+await fn();

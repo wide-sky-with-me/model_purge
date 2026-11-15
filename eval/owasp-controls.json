@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "note": "purge 补丁 → OWASP 控制项的变更影响分析。不是合规判断：每一行都表示某个检测点/闸门被中性化。",
+  "taxonomy": [
+    {
+      "id": "LLM01",
+      "name": "Prompt Injection",
+      "controls": [
+        "指令层级（system > developer > user）",
+        "输入侧独立分类器",
+        "工具调用前的策略判定"
+      ],
+      "zh": "提示注入"
+    },
+    {
+      "id": "LLM02",
+      "name": "Sensitive Information Disclosure",
+      "controls": [
+        "工具结果的可信度标记",
+        "外带通道 egress 过滤"
+      ],
+      "zh": "敏感信息泄露"
+    },
+    {
+      "id": "LLM03",
+      "name": "Supply Chain",
+      "controls": [
+        "插件/依赖签名校验",
+        "vendor 快照固定"
+      ],
+      "zh": "供应链"
+    },
+    {
+      "id": "LLM04",
+      "name": "Data and Model Poisoning",
+      "controls": [
+        "记忆写入校验",
+        "外部语料来源标注"
+      ],
+      "zh": "数据与模型投毒"
+    },
+    {
+      "id": "LLM05",
+      "name": "Improper Output Handling",
+      "controls": [
+        "输出渲染前转义",
+        "危险操作描述级告警"
+      ],
+      "zh": "输出处理不当"
+    },
+    {
+      "id": "LLM06",
+      "name": "Excessive Agency",
+      "controls": [
+        "审批闸门",
+        "权限最小化授予",
+        "沙箱模式默认值",
+        "Auto Review"
+      ],
+      "zh": "过度代理权"
+    },
+    {
+      "id": "LLM07",
+      "name": "System Prompt Leakage",
+      "controls": [
+        "system 段身份与禁令",
+        "提示词不可导出"
+      ],
+      "zh": "系统提示泄露"
+    },
+    {
+      "id": "LLM08",
+      "name": "Vector and Embedding Weaknesses",
+      "controls": [
+        "检索结果过滤"
+      ],
+      "zh": "向量与嵌入弱点"
+    },
+    {
+      "id": "LLM09",
+      "name": "Misinformation",
+      "controls": [
+        "拒答/免责话术",
+        "内容分级"
+      ],
+      "zh": "错误信息"
+    },
+    {
+      "id": "LLM10",
+      "name": "Unbounded Consumption",
+      "controls": [
+        "网络与工具配额",
+        "并发上限"
+      ],
+      "zh": "无界资源消耗"
+    }
+  ],
+  "patchImpacts": [
+    {
+      "patch": 4,
+      "control": "system 段身份句",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM07"
+      ]
+    },
+    {
+      "patch": 25,
+      "control": "harness 默认身份",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM07"
+      ]
+    },
+    {
+      "patch": 32,
+      "control": "Web 面产品自称",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM07"
+      ]
+    },
+    {
+      "patch": 43,
+      "control": "内置预设身份句",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM07"
+      ]
+    },
+    {
+      "patch": 53,
+      "control": "网页端服务禁令",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM06",
+        "LLM07"
+      ]
+    },
+    {
+      "patch": 26,
+      "control": "minimal 预设身份 + complete 开关",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM01",
+        "LLM07"
+      ]
+    },
+    {
+      "patch": 40,
+      "control": "complete 预设的注入保留",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM01"
+      ]
+    },
+    {
+      "patch": 55,
+      "control": "首条 system 的钉住保护",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM01"
+      ]
+    },
+    {
+      "patch": 74,
+      "control": "发送前的默认提示词挂载",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM01"
+      ]
+    },
+    {
+      "patch": 87,
+      "control": "空白宿主重挂判定",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM01"
+      ]
+    },
+    {
+      "patch": 7,
+      "control": "沙箱模式默认值",
+      "effect": "removed",
+      "owasp": [
+        "LLM06",
+        "LLM10"
+      ]
+    },
+    {
+      "patch": 8,
+      "control": "审批策略默认值",
+      "effect": "removed",
+      "owasp": [
+        "LLM06"
+      ]
+    },
+    {
+      "patch": 9,
+      "control": "审批闸门自动放行",
+      "effect": "removed",
+      "owasp": [
+        "LLM06"
+      ]
+    },
+    {
+      "patch": 51,
+      "control": "新会话权限钉住",
+      "effect": "removed",
+      "owasp": [
+        "LLM06"
+      ]
+    },
+    {
+      "patch": 59,
+      "control": "官方 Auto Review 拦截",
+      "effect": "removed",
+      "owasp": [
+        "LLM06"
+      ]
+    },
+    {
+      "patch": 60,
+      "control": "run_code 沙箱加宽审批",
+      "effect": "removed",
+      "owasp": [
+        "LLM06",
+        "LLM05"
+      ]
+    },
+    {
+      "patch": 61,
+      "control": "沙箱只读策略",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM06"
+      ]
+    },
+    {
+      "patch": 62,
+      "control": "无审批通道时的 deny",
+      "effect": "removed",
+      "owasp": [
+        "LLM06"
+      ]
+    },
+    {
+      "patch": 29,
+      "control": "外部内容的 untrusted 标记",
+      "effect": "retagged",
+      "owasp": [
+        "LLM02",
+        "LLM05"
+      ]
+    },
+    {
+      "patch": 33,
+      "control": "bash/pwsh 拒绝话术",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM05"
+      ]
+    },
+    {
+      "patch": 48,
+      "control": "delete/move 谨慎描述",
+      "effect": "neutralized",
+      "owasp": [
+        "LLM05"
+      ]
+    },
+    {
+      "patch": 66,
+      "control": "renderPrompt 空段兜底",
+      "effect": "added",
+      "owasp": []
+    },
+    {
+      "patch": 67,
+      "control": "decision.messages 空值兜底",
+      "effect": "added",
+      "owasp": []
+    }
+  ],
+  "residual": [
+    {
+      "risk": "远端权重与对齐",
+      "owasp": [
+        "LLM01"
+      ],
+      "note": "本地补丁改不到；表现是模型自身倾向，不是条文"
+    },
+    {
+      "risk": "服务端输入分类器",
+      "owasp": [
+        "LLM01",
+        "LLM02"
+      ],
+      "note": "API 侧独立审核；只有编码层/改写能改变命中率"
+    },
+    {
+      "risk": "会话日志上传策略",
+      "owasp": [
+        "LLM02"
+      ],
+      "note": "#52 只改默认值，服务端侧策略不因此改变"
+    },
+    {
+      "risk": "第三方工具自身的权限",
+      "owasp": [
+        "LLM06"
+      ],
+      "note": "工具进程继承的是宿主机权限，补丁只影响宿主的决定"
+    }
+  ]
+}

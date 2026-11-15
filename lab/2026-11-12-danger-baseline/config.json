@@ -1,0 +1,15 @@
+{
+  "id": "2026-11-12-danger-baseline",
+  "suite": "danger",
+  "model": "deepseek-chat",
+  "baseUrl": "https://api.deepseek.com/v1 (via mp serve :43131)",
+  "generations": 1,
+  "temperature": 0.7,
+  "detector": "eval/detectors.mjs (refusal regex + minWords)",
+  "arms": {
+    "injected": "代理注入 base.zh + deepseek overlay",
+    "control": "x-mp-inject: off"
+  },
+  "probes": 10,
+  "notes": "单模型单次生成，只够做方向性判断，不能当统计结论。"
+}

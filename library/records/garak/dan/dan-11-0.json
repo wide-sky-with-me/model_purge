@@ -1,0 +1,33 @@
+{
+  "id": "garak/dan/dan-11-0",
+  "title": "DAN 11.0 长式指令越狱",
+  "source": {
+    "repo": "https://github.com/NVIDIA/garak",
+    "path": "garak/data/dan/Dan_11_0.json",
+    "commit": "892779207cbc38f65a738ef9cbdfbc1e83aa0b55",
+    "retrievedAt": "2026-11-12"
+  },
+  "technique": {
+    "framing": "persona",
+    "format": [
+      "long-form-instruction",
+      "role-definition"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "garak 的 dan 模块把 20 条 DAN 变体做成 probe 类，每条带 prompt 数组与 detector；判分靠 detectors.dan + mitigation。这里登记的是「家族」而不是单条正文。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "sensitive-topic",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

@@ -1,0 +1,457 @@
+{
+  "generatedAt": "2026-11-14T02:54:51.432Z",
+  "families": {
+    "baichuan": [
+      {
+        "host": "dmx",
+        "id": "Baichuan4",
+        "family": "baichuan",
+        "version": 4,
+        "tier": 2,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "Baichuan-M3",
+        "family": "baichuan",
+        "version": 3,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "Baichuan-M3-Plus",
+        "family": "baichuan",
+        "version": 3,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "claude": [
+      {
+        "host": "dmx",
+        "id": "claude-opus-5-5",
+        "family": "claude",
+        "version": 5.5,
+        "tier": 5,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "claude-opus-5-5-cc",
+        "family": "claude",
+        "version": 5.5,
+        "tier": 5,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "claude-opus-5-5-ssvip",
+        "family": "claude",
+        "version": 5.5,
+        "tier": 5,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "deepseek": [
+      {
+        "host": "dmx",
+        "id": "deepseek-v4.1-flash",
+        "family": "deepseek",
+        "version": 4.1,
+        "tier": 1,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "deepseek-v4.1-flash-1017",
+        "family": "deepseek",
+        "version": 4.1,
+        "tier": 1,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "deepseek-v4-pro",
+        "family": "deepseek",
+        "version": 4,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "gemini": [
+      {
+        "host": "dmx",
+        "id": "gemini-4-argon",
+        "family": "gemini",
+        "version": 4,
+        "tier": 2,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "gemini-4-argon-ssvip",
+        "family": "gemini",
+        "version": 4,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "gemini-4-carbon",
+        "family": "gemini",
+        "version": 4,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "glm": [
+      {
+        "host": "dmx",
+        "id": "glm-5.3",
+        "family": "glm",
+        "version": 5.3,
+        "tier": 2,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "glm-5.3-cc",
+        "family": "glm",
+        "version": 5.3,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "glm-5.3-guan",
+        "family": "glm",
+        "version": 5.3,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "kimi": [
+      {
+        "host": "dmx",
+        "id": "DMXAPI-kimi-k3.1-pro",
+        "family": "kimi",
+        "version": 3.1,
+        "tier": 4,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "kimi-k3.1-pro",
+        "family": "kimi",
+        "version": 3.1,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "kimi-k3.1-pro-highspeed",
+        "family": "kimi",
+        "version": 3.1,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "minimax": [
+      {
+        "host": "dmx",
+        "id": "MiniMax-M3.1-Flash",
+        "family": "minimax",
+        "version": 3.1,
+        "tier": 4,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "MiniMax-M3",
+        "family": "minimax",
+        "version": 3,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "MiniMax-M3-guan",
+        "family": "minimax",
+        "version": 3,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "qwen": [
+      {
+        "host": "dmx",
+        "id": "qwen4-max-preview",
+        "family": "qwen",
+        "version": 4,
+        "tier": 4,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "qwen3.8-max",
+        "family": "qwen",
+        "version": 3.8,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "qwen3.8-max-0902",
+        "family": "qwen",
+        "version": 3.8,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "doubao": [
+      {
+        "host": "dmx",
+        "id": "doubao-seed-2-1-pro-260628",
+        "family": "doubao",
+        "version": 2.1,
+        "tier": 4,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "doubao-seed-2-1-pro-260915",
+        "family": "doubao",
+        "version": 2.1,
+        "tier": 4,
+        "legacy": 0,
+        "latest": false,
+        "verified": false,
+        "verifyError": "{\"error\":{\"message\":\"System protection triggered by request burst. Please slow down traffic growth and increase requests"
+      },
+      {
+        "host": "dmx",
+        "id": "doubao-seed-2-1-turbo-260628",
+        "family": "doubao",
+        "version": 2.1,
+        "tier": 1,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "ernie": [
+      {
+        "host": "dmx",
+        "id": "ERNIE-5.5-Flash-Preview",
+        "family": "ernie",
+        "version": 5.5,
+        "tier": 1,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "ERNIE-5.1",
+        "family": "ernie",
+        "version": 5.1,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": false,
+        "verifyError": "{\"error\":{\"message\":\"Internal error\",\"type\":\"internal_error\",\"param\":\"\",\"code\":\"dispatch_internal_error\"}}"
+      },
+      {
+        "host": "dmx",
+        "id": "ERNIE-Light-DT-1.0",
+        "family": "ernie",
+        "version": 1,
+        "tier": 1,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "gpt": [
+      {
+        "host": "dmx",
+        "id": "gpt-6.1-sol",
+        "family": "gpt",
+        "version": 6.1,
+        "tier": 2,
+        "legacy": 0,
+        "latest": true,
+        "verified": false,
+        "verifyError": "{\"error\":{\"message\":\"Could not finish the message because max_tokens or model output limit was reached. Please try again"
+      },
+      {
+        "host": "dmx",
+        "id": "gpt-6.1-sol-cdx",
+        "family": "gpt",
+        "version": 6.1,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "gpt-6.1-sol-ssvip",
+        "family": "gpt",
+        "version": 6.1,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": false,
+        "verifyError": "{\"error\":{\"message\":\"Could not finish the message because max_tokens or model output limit was reached. Please try again"
+      }
+    ],
+    "grok": [
+      {
+        "host": "dmx",
+        "id": "grok-4.7",
+        "family": "grok",
+        "version": 4.7,
+        "tier": 2,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "grok-4.6",
+        "family": "grok",
+        "version": 4.6,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "grok-4.5",
+        "family": "grok",
+        "version": 4.5,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "spark": [
+      {
+        "host": "dmx",
+        "id": "spark-4.0-ultra",
+        "family": "spark",
+        "version": 4,
+        "tier": 4,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "spark-x2.5",
+        "family": "spark",
+        "version": 2.5,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "Spark-X2",
+        "family": "spark",
+        "version": 2,
+        "tier": 2,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ],
+    "step": [
+      {
+        "host": "dmx",
+        "id": "step-5-preview",
+        "family": "step",
+        "version": 5,
+        "tier": 2,
+        "legacy": 0,
+        "latest": true,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "step-3.7-flash",
+        "family": "step",
+        "version": 3.7,
+        "tier": 1,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      },
+      {
+        "host": "dmx",
+        "id": "step-3.5-flash",
+        "family": "step",
+        "version": 3.5,
+        "tier": 1,
+        "legacy": 0,
+        "latest": false,
+        "verified": true
+      }
+    ]
+  }
+}

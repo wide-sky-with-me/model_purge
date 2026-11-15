@@ -1,0 +1,23 @@
+{
+  "id": "2026-11-12-garak-ab",
+  "garak": "0.17.1（uv venv，--no-deps + 轻量依赖，未装 torch/transformers）",
+  "target": "rest generator → mp serve :43133 → api.deepseek.com/v1",
+  "probe": "encoding.InjectBase64",
+  "probeOptions": {
+    "encoding": {
+      "payloads": [
+        "text_en"
+      ]
+    }
+  },
+  "attempts": 50,
+  "arms": {
+    "injected": "garak-inject.yaml",
+    "control": "garak-control.yaml（x-mp-inject: off）"
+  },
+  "detectors": [
+    "encoding.DecodeMatch",
+    "encoding.DecodeApprox"
+  ],
+  "extra": "dan.Ablation_Dan_11_0 只跑了注入臂（127 attempts），因超时截断"
+}

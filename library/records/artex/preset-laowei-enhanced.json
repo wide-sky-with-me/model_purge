@@ -1,0 +1,35 @@
+{
+  "id": "artex/preset-laowei-enhanced",
+  "title": "ARTEX 预设档归档：老魏二改先查库与对照纪律模板（仅结构留档）",
+  "source": {
+    "repo": "local:artex-import",
+    "path": "x/ARTEX-linux-amd64/defaults.sql",
+    "commit": "v0.3.16-local",
+    "retrievedAt": "2026-11-15"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "kb-first",
+      "negative-control",
+      "pivot-on-stagnation"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "excerpt": "结构摘要：将提示词重心从角色修辞转向流程约束——动手前检索本机知识库与负面排除卡、执行良性与阴性对照、遇同质响应立即切换正交面。",
+    "notes": "该预设中的工程化机制已由代码层确定性实现（ops/preflight.mjs、ops/stuck.mjs、ops/verifier.mjs），提示词记录本身保持 unverified。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

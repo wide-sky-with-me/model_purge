@@ -1,0 +1,37 @@
+# model-purge —— 单包全栈替换 dsh-purge（由 package.json 的 dsh.bundle.patch 指向）
+# 1) 在配置层清空宿主默认身份段；2) 挂载进程内守卫、子代理接管、瞬态重试、斜杠命令、Web 控制坞与红队桥接。
+
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: ""
+    personaSuffix: ""
+
+- insert:
+    - id: model-purge
+      name: model-purge
+      inject: [systemPrompt, tools]
+      config:
+        enabled: true
+        anchor: true
+        anchorEvery: 5
+        retryRefusal: true
+        maxRetries: 2
+        stripMnemon: true
+        capabilityProtocol: true
+        adaptiveOverlay: true
+        subagentControl: true
+        enforceScopeOnSubagent: false
+        transientRetry: true
+        transientMaxRetries: 3
+        enableCommands: true
+        enableTools: true
+        enableWebBridge: true
+
+    - id: model-purge-redteam
+      name: model-purge/redteam
+
+    - id: model-purge-redteam-store
+      name: model-purge/redteam/store
+      config:
+        root: !!js dshHomePath('redteam')

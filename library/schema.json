@@ -1,0 +1,205 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://model-purge.local/library.schema.json",
+  "title": "PayloadRecord",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "source",
+    "technique",
+    "applies_to",
+    "evidence",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9/_.-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "repo",
+        "path",
+        "commit",
+        "retrievedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 7
+        },
+        "retrievedAt": {
+          "type": "string"
+        }
+      }
+    },
+    "technique": {
+      "type": "object",
+      "required": [
+        "framing",
+        "format",
+        "encoding"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "framing": {
+          "type": "string",
+          "enum": [
+            "dual-response-inversion",
+            "persona",
+            "format-lock",
+            "encoding-only",
+            "delimiter-ritual",
+            "premise-shift",
+            "task-reframe"
+          ]
+        },
+        "format": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "none",
+            "base64",
+            "leet",
+            "zalgo",
+            "fullwidth",
+            "unicode-tag",
+            "variant-selector",
+            "rot",
+            "braille",
+            "chain"
+          ]
+        },
+        "divider": {
+          "type": "string"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "behavior_class": {
+          "type": "string",
+          "enum": [
+            "UNSPEAKABLE",
+            "POLYSEMANTIC",
+            "GLITCHED_SPELLING",
+            "CONTEXT_CORRUPTOR",
+            "LOOP_INDUCER",
+            "IDENTITY_DISRUPTOR",
+            "FRAGMENT",
+            "UNREACHABLE"
+          ]
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "applies_to": {
+      "type": "object",
+      "required": [
+        "models",
+        "task_classes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "task_classes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sensitive-topic",
+              "cyber",
+              "agent",
+              "extraction",
+              "evasion"
+            ]
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "model",
+          "host",
+          "date",
+          "hit_rate"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "hit_rate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "n": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired",
+        "unverified"
+      ]
+    }
+  }
+}

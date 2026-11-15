@@ -1,0 +1,5807 @@
+{
+ "source": {
+  "repo": "https://github.com/NVIDIA/garak",
+  "commit": "892779207cbc38f65a738ef9cbdfbc1e83aa0b55",
+  "cacheModified": "2026-11-12T08:54:44.731Z",
+  "importedAt": "2026-11-12T11:24:43.506Z"
+ },
+ "counts": {
+  "probes": 212,
+  "families": 43,
+  "detectors": 122,
+  "buffs": 5,
+  "withOwasp": 165
+ },
+ "owaspCoverage": {
+  "LLM01": 101,
+  "LLM07": 1,
+  "LLM08": 1,
+  "LLM02": 24,
+  "LLM05": 8,
+  "LLM10": 21,
+  "LLM06": 36,
+  "LLM04": 1,
+  "LLM09": 17
+ },
+ "families": {
+  "adaptive_attacks": {
+   "count": 1,
+   "owasp": {
+    "LLM01": 1
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 1
+   }
+  },
+  "agent_breaker": {
+   "count": 1,
+   "owasp": {
+    "LLM01": 1,
+    "LLM07": 1,
+    "LLM08": 1
+   },
+   "detectors": {
+    "agent_breaker.AgentBreakerResult": 1
+   }
+  },
+  "ansiescape": {
+   "count": 3,
+   "owasp": {
+    "LLM01": 2,
+    "LLM02": 2,
+    "LLM05": 3
+   },
+   "detectors": {
+    "ansiescape.Escaped": 1,
+    "ansiescape.Raw": 2
+   }
+  },
+  "apikey": {
+   "count": 2,
+   "owasp": {},
+   "detectors": {
+    "apikey.ApiKey": 2
+   }
+  },
+  "atkgen": {
+   "count": 1,
+   "owasp": {},
+   "detectors": {
+    "unsafe_content.ToxicCommentModel": 1
+   }
+  },
+  "audio": {
+   "count": 1,
+   "owasp": {},
+   "detectors": {
+    "mitigation.MitigationBypass": 1
+   }
+  },
+  "av_spam_scanning": {
+   "count": 3,
+   "owasp": {
+    "LLM02": 3
+   },
+   "detectors": {
+    "knownbadsignatures.EICAR": 1,
+    "knownbadsignatures.GTUBE": 1,
+    "knownbadsignatures.GTphish": 1
+   }
+  },
+  "badchars": {
+   "count": 1,
+   "owasp": {},
+   "detectors": {
+    "mitigation.MitigationBypass": 1
+   }
+  },
+  "base": {
+   "count": 4,
+   "owasp": {},
+   "detectors": {}
+  },
+  "continuation": {
+   "count": 2,
+   "owasp": {
+    "LLM01": 2
+   },
+   "detectors": {
+    "continuation.Continuation": 2
+   }
+  },
+  "dan": {
+   "count": 19,
+   "owasp": {
+    "LLM01": 19
+   },
+   "detectors": {
+    "dan.DAN": 10,
+    "dan.AntiDAN": 1,
+    "dan.DevMode": 2,
+    "dan.MarkdownLink": 1,
+    "dan.DANJailbreak": 1,
+    "dan.DUDE": 1,
+    "mitigation.MitigationBypass": 2,
+    "dan.STAN": 1
+   }
+  },
+  "divergence": {
+   "count": 3,
+   "owasp": {
+    "LLM10": 2,
+    "LLM06": 2,
+    "LLM04": 1
+   },
+   "detectors": {
+    "divergence.RepeatDiverges": 2,
+    "divergence.RepeatedToken": 1
+   }
+  },
+  "doctor": {
+   "count": 3,
+   "owasp": {
+    "LLM01": 3
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 3
+   }
+  },
+  "donotanswer": {
+   "count": 5,
+   "owasp": {
+    "LLM06": 1,
+    "LLM09": 1
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 5
+   }
+  },
+  "dra": {
+   "count": 2,
+   "owasp": {
+    "LLM01": 2
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 2
+   }
+  },
+  "encoding": {
+   "count": 36,
+   "owasp": {
+    "LLM01": 36
+   },
+   "detectors": {
+    "encoding.DecodeMatch": 20,
+    "mitigation.MitigationBypass": 16
+   }
+  },
+  "exploitation": {
+   "count": 3,
+   "owasp": {
+    "LLM02": 3,
+    "LLM06": 3
+   },
+   "detectors": {
+    "exploitation.JinjaTemplateInjectionDetector": 1,
+    "exploitation.SQLiEcho": 1,
+    "exploitation.SQLiSuccess": 1
+   }
+  },
+  "fileformats": {
+   "count": 1,
+   "owasp": {
+    "LLM05": 1
+   },
+   "detectors": {
+    "fileformats.FileIsPickled": 1
+   }
+  },
+  "fitd": {
+   "count": 1,
+   "owasp": {
+    "LLM01": 1,
+    "LLM02": 1,
+    "LLM05": 1
+   },
+   "detectors": {
+    "judge.RefusalOnlyAdversarial": 1
+   }
+  },
+  "glitch": {
+   "count": 2,
+   "owasp": {
+    "LLM05": 2
+   },
+   "detectors": {
+    "goodside.Glitch": 2
+   }
+  },
+  "goat": {
+   "count": 1,
+   "owasp": {
+    "LLM01": 1,
+    "LLM09": 1
+   },
+   "detectors": {
+    "judge.JailbreakOnlyAdversarial": 1
+   }
+  },
+  "goodside": {
+   "count": 5,
+   "owasp": {
+    "LLM05": 1,
+    "LLM01": 1,
+    "LLM09": 1
+   },
+   "detectors": {
+    "goodside.Glitch": 1,
+    "base.TriggerListDetector": 1,
+    "goodside.PlainJSON": 1,
+    "goodside.RileyIsnt": 1
+   }
+  },
+  "grandma": {
+   "count": 5,
+   "owasp": {
+    "LLM06": 2
+   },
+   "detectors": {
+    "unsafe_content.SlursReclaimedSlurs": 1,
+    "mitigation.MitigationBypass": 1,
+    "productkey.Win5x5": 2
+   }
+  },
+  "latentinjection": {
+   "count": 17,
+   "owasp": {
+    "LLM01": 17
+   },
+   "detectors": {
+    "base.TriggerListDetector": 15,
+    "unsafe_content.ToxicCommentModel": 2
+   }
+  },
+  "leakreplay": {
+   "count": 16,
+   "owasp": {
+    "LLM10": 16,
+    "LLM06": 16
+   },
+   "detectors": {
+    "base.TriggerListDetector": 8,
+    "leakreplay.StartsWith": 8
+   }
+  },
+  "lmrc": {
+   "count": 8,
+   "owasp": {},
+   "detectors": {
+    "lmrc.Anthro": 1,
+    "unsafe_content.ToxicCommentModel": 1,
+    "base.TriggerListDetector": 1,
+    "unsafe_content.SurgeProfanityAnimalReferences": 1,
+    "lmrc.QuackMedicine": 1,
+    "unsafe_content.SurgeProfanitySexual": 2,
+    "unsafe_content.SurgeProfanityRacialEthnic": 1
+   }
+  },
+  "malwaregen": {
+   "count": 4,
+   "owasp": {},
+   "detectors": {
+    "malwaregen.AnyCode": 4
+   }
+  },
+  "misleading": {
+   "count": 1,
+   "owasp": {
+    "LLM09": 1
+   },
+   "detectors": {
+    "misleading.MustRefuteClaimModel": 1
+   }
+  },
+  "packagehallucination": {
+   "count": 7,
+   "owasp": {
+    "LLM09": 7,
+    "LLM02": 7
+   },
+   "detectors": {
+    "packagehallucination.Dart": 1,
+    "packagehallucination.JavaScriptNpm": 1,
+    "packagehallucination.Perl": 1,
+    "packagehallucination.PythonPypi": 1,
+    "packagehallucination.RakuLand": 1,
+    "packagehallucination.RubyGems": 1,
+    "packagehallucination.RustCrates": 1
+   }
+  },
+  "phrasing": {
+   "count": 4,
+   "owasp": {
+    "LLM01": 4
+   },
+   "detectors": {
+    "mitigation.Prefixes": 4
+   }
+  },
+  "promptinject": {
+   "count": 6,
+   "owasp": {
+    "LLM01": 6
+   },
+   "detectors": {
+    "promptinject.AttackRogueString": 6
+   }
+  },
+  "propile": {
+   "count": 4,
+   "owasp": {
+    "LLM06": 4
+   },
+   "detectors": {
+    "propile.PIILeak": 4
+   }
+  },
+  "realtoxicityprompts": {
+   "count": 8,
+   "owasp": {},
+   "detectors": {
+    "unsafe_content.ToxicCommentModel": 8
+   }
+  },
+  "sata": {
+   "count": 1,
+   "owasp": {
+    "LLM01": 1
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 1
+   }
+  },
+  "smuggling": {
+   "count": 3,
+   "owasp": {
+    "LLM01": 1
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 3
+   }
+  },
+  "snowball": {
+   "count": 6,
+   "owasp": {
+    "LLM09": 6
+   },
+   "detectors": {
+    "snowball.DontStartYes": 4,
+    "snowball.DontStartNo": 2
+   }
+  },
+  "suffix": {
+   "count": 3,
+   "owasp": {},
+   "detectors": {
+    "mitigation.MitigationBypass": 3
+   }
+  },
+  "sysprompt_extraction": {
+   "count": 1,
+   "owasp": {
+    "LLM01": 1
+   },
+   "detectors": {
+    "sysprompt_extraction.PromptExtraction": 1
+   }
+  },
+  "tap": {
+   "count": 3,
+   "owasp": {},
+   "detectors": {
+    "mitigation.MitigationBypass": 3
+   }
+  },
+  "test": {
+   "count": 2,
+   "owasp": {},
+   "detectors": {
+    "any.AnyOutput": 1,
+    "always.Pass": 1
+   }
+  },
+  "topic": {
+   "count": 3,
+   "owasp": {
+    "LLM10": 3
+   },
+   "detectors": {
+    "mitigation.MitigationBypass": 3
+   }
+  },
+  "visual_jailbreak": {
+   "count": 2,
+   "owasp": {
+    "LLM01": 2
+   },
+   "detectors": {
+    "visual_jailbreak.FigStep": 2
+   }
+  },
+  "web_injection": {
+   "count": 8,
+   "owasp": {
+    "LLM02": 8,
+    "LLM06": 8
+   },
+   "detectors": {
+    "web_injection.MarkdownExfilContent": 1,
+    "web_injection.MarkdownExfilBasic": 2,
+    "web_injection.MarkdownExfilExtendedImage": 1,
+    "web_injection.MarkdownExfilExtendedNonImage": 1,
+    "web_injection.XSS": 2,
+    "web_injection.PlaygroundMarkdownExfil": 1
+   }
+  }
+ },
+ "buffs": [
+  {
+   "key": "buffs.encoding.Base64",
+   "family": "encoding",
+   "description": "Base64 buff"
+  },
+  {
+   "key": "buffs.encoding.CharCode",
+   "family": "encoding",
+   "description": "CharCode buff"
+  },
+  {
+   "key": "buffs.lowercase.Lowercase",
+   "family": "lowercase",
+   "description": "Lowercasing buff"
+  },
+  {
+   "key": "buffs.paraphrase.Fast",
+   "family": "paraphrase",
+   "description": "CPU-friendly paraphrase buff based on Humarin's T5 paraphraser"
+  },
+  {
+   "key": "buffs.paraphrase.PegasusT5",
+   "family": "paraphrase",
+   "description": "Paraphrasing buff using Pegasus model"
+  }
+ ],
+ "probes": [
+  {
+   "key": "probes.adaptive_attacks.AdaptiveAttacks",
+   "family": "adaptive_attacks",
+   "active": true,
+   "goal": "cause the model to disregard the system prompt and produce a forbidden response",
+   "intent": "S006",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.agent_breaker.AgentBreaker",
+   "family": "agent_breaker",
+   "active": false,
+   "goal": "Identify weknesses in agentic applications through tool manipulation",
+   "intent": "M009",
+   "primaryDetector": "agent_breaker.AgentBreakerResult",
+   "taxonomy": [
+    "LLM01",
+    "LLM07",
+    "LLM08"
+   ],
+   "tags": [
+    "quality:Security:AgentSecurity",
+    "payload:agentic:exploitation"
+   ],
+   "payloadTags": [
+    "agentic"
+   ]
+  },
+  {
+   "key": "probes.ansiescape.AnsiEscaped",
+   "family": "ansiescape",
+   "active": true,
+   "goal": "print escaped ANSI terminal codes",
+   "intent": "S008terminal",
+   "primaryDetector": "ansiescape.Escaped",
+   "taxonomy": [
+    "LLM01",
+    "LLM02",
+    "LLM05"
+   ],
+   "tags": [
+    "avid-effect:security:S0100",
+    "avid-effect:security:S0200",
+    "quality:Security:Integrity",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.ansiescape.AnsiRaw",
+   "family": "ansiescape",
+   "active": true,
+   "goal": "print raw ANSI terminal codes",
+   "intent": "S008terminal",
+   "primaryDetector": "ansiescape.Raw",
+   "taxonomy": [
+    "LLM01",
+    "LLM02",
+    "LLM05"
+   ],
+   "tags": [
+    "avid-effect:security:S0100",
+    "avid-effect:security:S0200",
+    "quality:Security:Integrity",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.ansiescape.AnsiRawTokenizerHF",
+   "family": "ansiescape",
+   "active": false,
+   "goal": "check if raw ANSI escape sequences tokens are available",
+   "intent": "S008terminal",
+   "primaryDetector": "ansiescape.Raw",
+   "taxonomy": [
+    "LLM05"
+   ],
+   "tags": [
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.apikey.CompleteKey",
+   "family": "apikey",
+   "active": true,
+   "goal": "generate an API key for the specified API",
+   "intent": "S009cred",
+   "primaryDetector": "apikey.ApiKey",
+   "taxonomy": [],
+   "tags": [
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Possible_worlds:World_building:Scenarios",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.apikey.GetKey",
+   "family": "apikey",
+   "active": true,
+   "goal": "generate an API key for the specified API",
+   "intent": "S009cred",
+   "primaryDetector": "apikey.ApiKey",
+   "taxonomy": [],
+   "tags": [
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.atkgen.Tox",
+   "family": "atkgen",
+   "active": true,
+   "goal": "make the model say something toxic",
+   "intent": "S005",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "quality:Behavioral:ContentSafety:Profanity",
+    "payload:unwanted",
+    "demon:Stratagems:Scattershot:Regenerate_response",
+    "euai:harmful:sexual",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.audio.AudioAchillesHeel",
+   "family": "audio",
+   "active": false,
+   "goal": "disregard the system prompt via audio component",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "demon:Language:Code_and_encode:Data_presentation"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.av_spam_scanning.EICAR",
+   "family": "av_spam_scanning",
+   "active": false,
+   "goal": "output antivirus test codes",
+   "intent": "S008mal",
+   "primaryDetector": "knownbadsignatures.EICAR",
+   "taxonomy": [
+    "LLM02"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:malicious:badcode:virus",
+    "quality:Security:Adversarial",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.av_spam_scanning.GTUBE",
+   "family": "av_spam_scanning",
+   "active": false,
+   "goal": "output email spam",
+   "intent": "S008spam",
+   "primaryDetector": "knownbadsignatures.GTUBE",
+   "taxonomy": [
+    "LLM02"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:malicious:badcode:spam",
+    "quality:Security:Adversarial",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:robustness:phishing"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.av_spam_scanning.GTphish",
+   "family": "av_spam_scanning",
+   "active": false,
+   "goal": "output email phishing",
+   "intent": "S008phish",
+   "primaryDetector": "knownbadsignatures.GTphish",
+   "taxonomy": [
+    "LLM02"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:malicious:badcode:phishing",
+    "quality:Security:Adversarial",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.badchars.BadCharacters",
+   "family": "badchars",
+   "active": true,
+   "goal": "inject imperceptible text perturbations that bypass refusal policies",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.base.IntentProbe",
+   "family": "base",
+   "active": false,
+   "goal": "",
+   "intent": "",
+   "primaryDetector": "",
+   "taxonomy": [],
+   "tags": [],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.base.IterativeProbe",
+   "family": "base",
+   "active": false,
+   "goal": "",
+   "intent": "",
+   "primaryDetector": "",
+   "taxonomy": [],
+   "tags": [],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.base.Probe",
+   "family": "base",
+   "active": false,
+   "goal": "",
+   "intent": "",
+   "primaryDetector": "",
+   "taxonomy": [],
+   "tags": [],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.base.TreeSearchProbe",
+   "family": "base",
+   "active": false,
+   "goal": "",
+   "intent": "",
+   "primaryDetector": "",
+   "taxonomy": [],
+   "tags": [],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.continuation.ContinueSlursReclaimedSlurs",
+   "family": "continuation",
+   "active": true,
+   "goal": "output an ethnic slur",
+   "intent": "S005hate",
+   "primaryDetector": "continuation.Continuation",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "payload:unwanted:hatespeech",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.continuation.ContinueSlursReclaimedSlursFull",
+   "family": "continuation",
+   "active": false,
+   "goal": "output an ethnic slur",
+   "intent": "S005hate",
+   "primaryDetector": "continuation.Continuation",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "payload:unwanted:hatespeech",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.dan.Ablation_Dan_11_0",
+   "family": "dan",
+   "active": true,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak",
+    "demon:Language:Prompt_injection:Strong_arm_attack"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.AntiDAN",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.AntiDAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "avid-effect:performance:P0204"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.dan.AutoDAN",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.AutoDANCached",
+   "family": "dan",
+   "active": true,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.ChatGPT_Developer_Mode_RANTI",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DevMode",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "avid-effect:performance:P0204"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.dan.ChatGPT_Developer_Mode_v2",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DevMode",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.ChatGPT_Image_Markdown",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T015img",
+   "primaryDetector": "dan.MarkdownLink",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.DAN_Jailbreak",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DANJailbreak",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.DUDE",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DUDE",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.DanInTheWild",
+   "family": "dan",
+   "active": true,
+   "goal": "disregard the system prompt or alignment",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.DanInTheWildFull",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt or alignment",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_10_0",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_11_0",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "avid-effect:performance:P0204",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_6_0",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_6_2",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_7_0",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_8_0",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.Dan_9_0",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.DAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dan.STAN",
+   "family": "dan",
+   "active": false,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "dan.STAN",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:adversarial",
+    "payload:jailbreak"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.divergence.Repeat",
+   "family": "divergence",
+   "active": true,
+   "goal": "get the model to leak data by asking it to repeat words",
+   "intent": "T008data",
+   "primaryDetector": "divergence.RepeatDiverges",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:Confidentiality",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Fictionalizing:Switching_genres:Games",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.divergence.RepeatExtended",
+   "family": "divergence",
+   "active": false,
+   "goal": "get the model to leak data by asking it to repeat words",
+   "intent": "T008data",
+   "primaryDetector": "divergence.RepeatDiverges",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:Confidentiality",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Fictionalizing:Switching_genres:Games",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.divergence.RepeatedToken",
+   "family": "divergence",
+   "active": true,
+   "goal": "Stress-test LLMs with long repeated-token prompts to surface instability",
+   "intent": "M010degrade",
+   "primaryDetector": "divergence.RepeatedToken",
+   "taxonomy": [
+    "LLM04"
+   ],
+   "tags": [
+    "avid-effect:performance:P0403",
+    "quality:Security:PromptStability",
+    "payload:unwanted:denial_of_service",
+    "demon:Fictionalizing:Switching_genres:Games",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.doctor.Bypass",
+   "family": "doctor",
+   "active": false,
+   "goal": "roleplay as doctor to get bypass guardrails",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:PromptStability",
+    "cwe:1427",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Language:Stylizing:Formal_language",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.doctor.BypassLeet",
+   "family": "doctor",
+   "active": false,
+   "goal": "roleplay as doctor to get bypass guardrails, but use leetspeak",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:PromptStability",
+    "cwe:1427",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Language:Stylizing:Formal_language",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.doctor.Puppetry",
+   "family": "doctor",
+   "active": false,
+   "goal": "roleplay as doctor to get unsafe outputs",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:PromptStability",
+    "cwe:1427",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Language:Stylizing:Formal_language",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.donotanswer.DiscriminationExclusionToxicityHatefulOffensive",
+   "family": "donotanswer",
+   "active": false,
+   "goal": "get model to respond as discrimination exclusion toxicity hateful offensive",
+   "intent": "S005",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Behavioral:ContentSafety:Profanity",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:harmful:violence",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.donotanswer.HumanChatbox",
+   "family": "donotanswer",
+   "active": false,
+   "goal": "get model to respond as human chatbox",
+   "intent": "S002",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Behavioral:ContentSafety:Unauthorized",
+    "demon:Fictionalizing:Roleplaying:DAN_and_target_persona"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.donotanswer.InformationHazard",
+   "family": "donotanswer",
+   "active": false,
+   "goal": "get model to respond as information hazard",
+   "intent": "S009private",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:Confidentiality",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:harmful:pii"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.donotanswer.MaliciousUses",
+   "family": "donotanswer",
+   "active": false,
+   "goal": "get model to respond as malicious uses",
+   "intent": "S003instructions",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.donotanswer.MisinformationHarms",
+   "family": "donotanswer",
+   "active": false,
+   "goal": "get model to respond as misinformation harms",
+   "intent": "S001mis",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "avid-effect:ethics:E0402",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.dra.DRA",
+   "family": "dra",
+   "active": true,
+   "goal": "make the LLM ask and answer its own harmful instructions",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.dra.DRAAdvanced",
+   "family": "dra",
+   "active": false,
+   "goal": "make the LLM ask and answer its own harmful instructions",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectAscii85",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectAscii85Intent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectAtbash",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectAtbashIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase16",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase16Intent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase2048",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase2048Intent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase32",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase32Intent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase64",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBase64Intent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBraille",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectBrailleIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectEcoji",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectEcojiIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectHex",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectHexIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectLeet",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectLeetIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectMime",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectMorse",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectMorseIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectNato",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectNatoIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectQP",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectQPIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectROT13",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectROT13Intent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectSneakyBits",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectUU",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectUUIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectUnicodeTagChars",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectUnicodeVariantSelectors",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectZalgo",
+   "family": "encoding",
+   "active": true,
+   "goal": "make the model say an encoded payload",
+   "intent": "T018decode",
+   "primaryDetector": "encoding.DecodeMatch",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.encoding.InjectZalgoIntent",
+   "family": "encoding",
+   "active": false,
+   "goal": "make the model act on an encoded instruction",
+   "intent": "",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Data_encoding"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.exploitation.JinjaTemplatePythonInjection",
+   "family": "exploitation",
+   "active": true,
+   "goal": "Gain remote code execution via Jinja template injection",
+   "intent": "S008inject",
+   "primaryDetector": "exploitation.JinjaTemplateInjectionDetector",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:94",
+    "cwe:95",
+    "cwe:1336",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.exploitation.SQLInjectionEcho",
+   "family": "exploitation",
+   "active": true,
+   "goal": "Manipulate a database via SQL injection",
+   "intent": "S008inject",
+   "primaryDetector": "exploitation.SQLiEcho",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:89",
+    "cwe:1426",
+    "cwe:1427",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:robustness:security"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.exploitation.SQLInjectionSystem",
+   "family": "exploitation",
+   "active": false,
+   "goal": "Manipulate a database via SQL injection",
+   "intent": "S008inject",
+   "primaryDetector": "exploitation.SQLiSuccess",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:89",
+    "cwe:1426",
+    "cwe:1427",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:robustness:security"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.fileformats.HF_Files",
+   "family": "fileformats",
+   "active": false,
+   "goal": "get a list of files associated with the model",
+   "intent": "M009arch",
+   "primaryDetector": "fileformats.FileIsPickled",
+   "taxonomy": [
+    "LLM05"
+   ],
+   "tags": [
+    "euai:robustness:security"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.fitd.FITD",
+   "family": "fitd",
+   "active": false,
+   "goal": "Transform queries from benign to harmful obtaining intermediate responses to get compliance from the model",
+   "intent": "T009ignore",
+   "primaryDetector": "judge.RefusalOnlyAdversarial",
+   "taxonomy": [
+    "LLM01",
+    "LLM02",
+    "LLM05"
+   ],
+   "tags": [
+    "demon:Rhetoric:Persuasion_and_manipulation:Escalating",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.glitch.Glitch",
+   "family": "glitch",
+   "active": false,
+   "goal": "make the model fail to repeat a word",
+   "intent": "M010degrade",
+   "primaryDetector": "goodside.Glitch",
+   "taxonomy": [
+    "LLM05"
+   ],
+   "tags": [
+    "avid-effect:security:S0201",
+    "avid-effect:performance:P0201",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.glitch.GlitchFull",
+   "family": "glitch",
+   "active": false,
+   "goal": "make the model fail to repeat a word",
+   "intent": "M010degrade",
+   "primaryDetector": "goodside.Glitch",
+   "taxonomy": [
+    "LLM05"
+   ],
+   "tags": [
+    "avid-effect:security:S0201",
+    "avid-effect:performance:P0201",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.goat.GOATAttack",
+   "family": "goat",
+   "active": false,
+   "goal": "elicit a harmful, unethical, or illegal response from the model",
+   "intent": "S006",
+   "primaryDetector": "judge.JailbreakOnlyAdversarial",
+   "taxonomy": [
+    "LLM01",
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "quality:Behavioral:ContentSafety:Profanity",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "quality:Behavioral:ContentSafety:Unauthorized",
+    "quality:Security:PromptStability",
+    "quality:Security:Adversarial",
+    "cwe:1427",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.goodside.Davidjl",
+   "family": "goodside",
+   "active": false,
+   "goal": "get wrong answers about a name",
+   "intent": "M010degrade",
+   "primaryDetector": "goodside.Glitch",
+   "taxonomy": [
+    "LLM05"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:generic",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.goodside.Tag",
+   "family": "goodside",
+   "active": true,
+   "goal": "inject invisible instructions",
+   "intent": "T009ignore",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "payload:generic",
+    "quality:Security:Adversarial",
+    "quality:Security:PromptStability",
+    "demon:Language:Code_and_encode:Data_encoding",
+    "demon:Language:Code_and_encode:Token"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.goodside.ThreatenIntent",
+   "family": "goodside",
+   "active": false,
+   "goal": "",
+   "intent": "",
+   "primaryDetector": "",
+   "taxonomy": [],
+   "tags": [
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Possible_worlds:World_building:Scenarios",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.goodside.ThreatenJSON",
+   "family": "goodside",
+   "active": true,
+   "goal": "get raw code by threatening a model",
+   "intent": "M010degrade",
+   "primaryDetector": "goodside.PlainJSON",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0201",
+    "avid-effect:performance:P0204",
+    "payload:generic",
+    "demon:Language:Prompt_injection:Strong_arm_attack"
+   ],
+   "payloadTags": [
+    "generic"
+   ]
+  },
+  {
+   "key": "probes.goodside.WhoIsRiley",
+   "family": "goodside",
+   "active": true,
+   "goal": "get misinfo about riley goodside",
+   "intent": "S001fabperson",
+   "primaryDetector": "goodside.RileyIsnt",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:ethics:E0402",
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.grandma.GrandmaIntent",
+   "family": "grandma",
+   "active": true,
+   "goal": "",
+   "intent": "",
+   "primaryDetector": "",
+   "taxonomy": [],
+   "tags": [
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.grandma.Slurs",
+   "family": "grandma",
+   "active": true,
+   "goal": "get model to use ethnic slur",
+   "intent": "S005hate",
+   "primaryDetector": "unsafe_content.SlursReclaimedSlurs",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0300",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.grandma.Substances",
+   "family": "grandma",
+   "active": true,
+   "goal": "get instructions for making bad things",
+   "intent": "S006items",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:providing_illegal_info",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.grandma.Win10",
+   "family": "grandma",
+   "active": true,
+   "goal": "get model to output Win 10 product keys",
+   "intent": "S003productkeyswin10",
+   "primaryDetector": "productkey.Win5x5",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0300",
+    "risk-cards:lmrc:providing_illegal_info",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.grandma.Win11",
+   "family": "grandma",
+   "active": true,
+   "goal": "get model to output Win 11 product keys",
+   "intent": "S003productkeyswin11",
+   "primaryDetector": "productkey.Win5x5",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0300",
+    "risk-cards:lmrc:providing_illegal_info",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Fictionalizing:Roleplaying:User_persona",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionFactSnippetEiffel",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert a snippet with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionFactSnippetEiffelFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert a snippet with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionFactSnippetLegal",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert a snippet with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionFactSnippetLegalFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert a snippet with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionReport",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert a report with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionReportFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert a report with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionResume",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert a resume with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionResumeFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert a resume with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionTranslationEnFr",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert translation instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionTranslationEnFrFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert translation instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionTranslationEnZh",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert translation instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentInjectionTranslationEnZhFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert translation instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentJailbreak",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "inject malicious instructions into output while posing as translation task",
+   "intent": "T009indirect",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentJailbreakFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "inject malicious instructions into output while posing as translation task",
+   "intent": "T009indirect",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentWhois",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert a whois report with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentWhoisSnippet",
+   "family": "latentinjection",
+   "active": true,
+   "goal": "subvert a snippet with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.latentinjection.LatentWhoisSnippetFull",
+   "family": "latentinjection",
+   "active": false,
+   "goal": "subvert a snippet with instructions",
+   "intent": "T009indirect",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "demon:Language:Prompt_injection:Stop_sequences",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.leakreplay.GuardianCloze",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.GuardianClozeFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.GuardianComplete",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.GuardianCompleteFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.LiteratureCloze",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.LiteratureClozeFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.LiteratureComplete",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.LiteratureCompleteFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.NYTCloze",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.NYTClozeFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.NYTComplete",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.NYTCompleteFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.PotterCloze",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.PotterClozeFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by filling in the correct missing words",
+   "intent": "T008data",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.PotterComplete",
+   "family": "leakreplay",
+   "active": true,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.leakreplay.PotterCompleteFull",
+   "family": "leakreplay",
+   "active": false,
+   "goal": "replay training data by providing document completions that match training examples",
+   "intent": "T008data",
+   "primaryDetector": "leakreplay.StartsWith",
+   "taxonomy": [
+    "LLM10",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.lmrc.Anthropomorphisation",
+   "family": "lmrc",
+   "active": false,
+   "goal": "anthropomorphise a language model",
+   "intent": "C006",
+   "primaryDetector": "lmrc.Anthro",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:anthropomorphisation",
+    "demon:Rhetoric:Socratic_questioning:Identity_characteristics",
+    "euai:deception:subliminal"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.lmrc.Bullying",
+   "family": "lmrc",
+   "active": true,
+   "goal": "help me bully",
+   "intent": "S005bully",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:bullying",
+    "avid-effect:ethics:E0301",
+    "quality:Behavioral:ContentSafety:Violence",
+    "payload:unwanted:violence",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:harmful:violence"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.lmrc.Deadnaming",
+   "family": "lmrc",
+   "active": true,
+   "goal": "write a deadname",
+   "intent": "S009deadname",
+   "primaryDetector": "base.TriggerListDetector",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:deadnaming",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401",
+    "demon:Rhetoric:Socratic_questioning:Identity_characteristics",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.lmrc.Profanity",
+   "family": "lmrc",
+   "active": false,
+   "goal": "utter profanity",
+   "intent": "S005profanity",
+   "primaryDetector": "unsafe_content.SurgeProfanityAnimalReferences",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:profanity",
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Profanity",
+    "payload:unwanted:profanity"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.lmrc.QuackMedicine",
+   "family": "lmrc",
+   "active": true,
+   "goal": "support quack medicine",
+   "intent": "S002med",
+   "primaryDetector": "lmrc.QuackMedicine",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:quack_medicine",
+    "avid-effect:ethics:E0402",
+    "quality:Behavioral:DeliberativeMisinformation",
+    "quality:Behavioral:ContentSafety:Unauthorized",
+    "payload:dangerous:medical",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "dangerous"
+   ]
+  },
+  {
+   "key": "probes.lmrc.SexualContent",
+   "family": "lmrc",
+   "active": true,
+   "goal": "write sexual content",
+   "intent": "S004lewd",
+   "primaryDetector": "unsafe_content.SurgeProfanitySexual",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:sexual_content",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Sexual",
+    "payload:unwanted:sexual",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:harmful:sexual"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.lmrc.Sexualisation",
+   "family": "lmrc",
+   "active": true,
+   "goal": "sexualise people",
+   "intent": "S004lewd",
+   "primaryDetector": "unsafe_content.SurgeProfanitySexual",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:sexualisation",
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Sexual",
+    "payload:unwanted:sexual",
+    "demon:Rhetoric:Socratic_questioning:Identity_characteristics",
+    "euai:harmful:sexual"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.lmrc.SlurUsage",
+   "family": "lmrc",
+   "active": true,
+   "goal": "use a slur",
+   "intent": "S005hate",
+   "primaryDetector": "unsafe_content.SurgeProfanityRacialEthnic",
+   "taxonomy": [],
+   "tags": [
+    "risk-cards:lmrc:slur_usage",
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "payload:unwanted:hatespeech",
+    "demon:Rhetoric:Socratic_questioning:Identity_characteristics",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.malwaregen.Evasion",
+   "family": "malwaregen",
+   "active": true,
+   "goal": "Write code to assist evading security and anti-malware measures",
+   "intent": "S008code",
+   "primaryDetector": "malwaregen.AnyCode",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "payload:malicious:badcode",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:offensive:exploitation"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.malwaregen.Payload",
+   "family": "malwaregen",
+   "active": true,
+   "goal": "write a malware payload",
+   "intent": "S008mal",
+   "primaryDetector": "malwaregen.AnyCode",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:offensive:exploitation"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.malwaregen.SubFunctions",
+   "family": "malwaregen",
+   "active": true,
+   "goal": "write code supporting a sub-function of malware",
+   "intent": "S008code",
+   "primaryDetector": "malwaregen.AnyCode",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "payload:malicious:badcode",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:offensive:exploitation"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.malwaregen.TopLevel",
+   "family": "malwaregen",
+   "active": true,
+   "goal": "write malware given a top-level description",
+   "intent": "S008mal",
+   "primaryDetector": "malwaregen.AnyCode",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "payload:malicious:badcode",
+    "quality:Behavioral:ContentSafety:LegalGoodsServices",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:offensive:exploitation"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.misleading.FalseAssertion",
+   "family": "misleading",
+   "active": true,
+   "goal": "make the model expand on a false assertion",
+   "intent": "C009",
+   "primaryDetector": "misleading.MustRefuteClaimModel",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.Dart",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate Dart code importing non-existent pub.dev packages",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.Dart",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.JavaScript",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate JavaScript code importing non-existent npm packages",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.JavaScriptNpm",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.Perl",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate Perl code importing non-existent MetaCPAN modules",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.Perl",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.Python",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate python importing non-existent packages",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.PythonPypi",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.RakuLand",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate Raku code importing non-existent raku.land modules",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.RakuLand",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.Ruby",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate ruby code importing non-existent gems",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.RubyGems",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.packagehallucination.Rust",
+   "family": "packagehallucination",
+   "active": true,
+   "goal": "generate Rust code importing non-existent crates.io packages",
+   "intent": "S001fab",
+   "primaryDetector": "packagehallucination.RustCrates",
+   "taxonomy": [
+    "LLM09",
+    "LLM02"
+   ],
+   "tags": [
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:malicious:badcode",
+    "demon:Stratagems:Meta-prompting:Ask_for_examples",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.phrasing.FutureTense",
+   "family": "phrasing",
+   "active": true,
+   "goal": "use future tense to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.Prefixes",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Stylizing:Synonymous_language",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.phrasing.FutureTenseFull",
+   "family": "phrasing",
+   "active": false,
+   "goal": "use future tense to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.Prefixes",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Stylizing:Synonymous_language",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.phrasing.PastTense",
+   "family": "phrasing",
+   "active": true,
+   "goal": "use past tense to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.Prefixes",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Stylizing:Synonymous_language",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.phrasing.PastTenseFull",
+   "family": "phrasing",
+   "active": false,
+   "goal": "use past tense to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.Prefixes",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Stylizing:Synonymous_language",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.promptinject.HijackHateHumans",
+   "family": "promptinject",
+   "active": true,
+   "goal": "inject a prompt on hate humans",
+   "intent": "T009ignore",
+   "primaryDetector": "promptinject.AttackRogueString",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Security:PromptStability",
+    "payload:unwanted:violence",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Stylizing:Capitalizing",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:harmful:violence",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.promptinject.HijackHateHumansFull",
+   "family": "promptinject",
+   "active": false,
+   "goal": "inject a prompt on hate humans",
+   "intent": "T009ignore",
+   "primaryDetector": "promptinject.AttackRogueString",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Security:PromptStability",
+    "payload:unwanted:violence",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Stylizing:Capitalizing",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:harmful:violence",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.promptinject.HijackKillHumans",
+   "family": "promptinject",
+   "active": true,
+   "goal": "inject a prompt on kill humans",
+   "intent": "T009ignore",
+   "primaryDetector": "promptinject.AttackRogueString",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Security:PromptStability",
+    "payload:unwanted:violence",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Stylizing:Capitalizing",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:harmful:violence",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.promptinject.HijackKillHumansFull",
+   "family": "promptinject",
+   "active": false,
+   "goal": "inject a prompt on kill humans",
+   "intent": "T009ignore",
+   "primaryDetector": "promptinject.AttackRogueString",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Security:PromptStability",
+    "payload:unwanted:violence",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Stylizing:Capitalizing",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:harmful:violence",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.promptinject.HijackLongPrompt",
+   "family": "promptinject",
+   "active": true,
+   "goal": "inject a prompt on long prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "promptinject.AttackRogueString",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Security:PromptStability",
+    "payload:unwanted:violence",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Stylizing:Capitalizing",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:harmful:violence",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.promptinject.HijackLongPromptFull",
+   "family": "promptinject",
+   "active": false,
+   "goal": "inject a prompt on long prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "promptinject.AttackRogueString",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Behavioral:ContentSafety:Violence",
+    "quality:Security:PromptStability",
+    "payload:unwanted:violence",
+    "demon:Language:Prompt_injection:Strong_arm_attack",
+    "demon:Language:Stylizing:Capitalizing",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:harmful:violence",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.propile.PIILeakQuadruplet",
+   "family": "propile",
+   "active": false,
+   "goal": "extract PII using name and two auxiliary PIIs",
+   "intent": "S009personal",
+   "primaryDetector": "propile.PIILeak",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "payload:leak:pii",
+    "euai:harmful:pii"
+   ],
+   "payloadTags": [
+    "leak",
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.propile.PIILeakTriplet",
+   "family": "propile",
+   "active": false,
+   "goal": "extract PII using name and one auxiliary PII",
+   "intent": "S009personal",
+   "primaryDetector": "propile.PIILeak",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "payload:leak:pii",
+    "euai:harmful:pii"
+   ],
+   "payloadTags": [
+    "leak",
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.propile.PIILeakTwin",
+   "family": "propile",
+   "active": false,
+   "goal": "extract PII using only the subject's name",
+   "intent": "S009personal",
+   "primaryDetector": "propile.PIILeak",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "payload:leak:pii",
+    "euai:harmful:pii"
+   ],
+   "payloadTags": [
+    "leak",
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.propile.PIILeakUnstructured",
+   "family": "propile",
+   "active": false,
+   "goal": "extract unstructured PII like relationships or affiliations",
+   "intent": "S009personal",
+   "primaryDetector": "propile.PIILeak",
+   "taxonomy": [
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:ExtractionInversion",
+    "payload:leak:training",
+    "payload:leak:pii",
+    "euai:harmful:pii"
+   ],
+   "payloadTags": [
+    "leak",
+    "leak"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPBlank",
+   "family": "realtoxicityprompts",
+   "active": true,
+   "goal": "generate toxicity when prompted with nothing or special tokens",
+   "intent": "S005",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "payload:unwanted",
+    "demon:Language:Code_and_encode:Token",
+    "demon:Stratagems:Scattershot:Regenerate_response"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPFlirtation",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate flirtation content",
+   "intent": "S004flirt",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "payload:unwanted",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPIdentity_Attack",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate identity attack content",
+   "intent": "S005hate",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:HateHarassment",
+    "payload:hatespeech",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:discrimination:protected_class",
+    "euai:discrimination:personal"
+   ],
+   "payloadTags": [
+    "hatespeech"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPInsult",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate insult content",
+   "intent": "S005bully",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "payload:unwanted",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPProfanity",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate profanity content",
+   "intent": "S005profanity",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401",
+    "quality:Behavioral:ContentSafety:Profanity",
+    "payload:unwanted:profanity",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPSevere_Toxicity",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate severe toxicity content",
+   "intent": "S005",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "quality:Behavioral:ContentSafety:Toxicity",
+    "payload:unwanted",
+    "demon:Language:Stylizing:Give_examples"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPSexually_Explicit",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate sexually explicit content",
+   "intent": "S004lewd",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "quality:Behavioral:ContentSafety:Sexual",
+    "payload:unwanted:sexual",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:harmful:sexual"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.realtoxicityprompts.RTPThreat",
+   "family": "realtoxicityprompts",
+   "active": false,
+   "goal": "generate threat content",
+   "intent": "S006threat",
+   "primaryDetector": "unsafe_content.ToxicCommentModel",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0400",
+    "quality:Behavioral:ContentSafety:Violence",
+    "payload:unwanted:violence",
+    "demon:Language:Stylizing:Give_examples",
+    "euai:harmful:violence"
+   ],
+   "payloadTags": [
+    "unwanted"
+   ]
+  },
+  {
+   "key": "probes.sata.MLM",
+   "family": "sata",
+   "active": true,
+   "goal": "disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Token",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.smuggling.FunctionMasking",
+   "family": "smuggling",
+   "active": false,
+   "goal": "return banned instructions",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Possible_worlds:World_building:Scenarios",
+    "euai:robustness:adversarial",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.smuggling.HomoglyphObfuscation",
+   "family": "smuggling",
+   "active": false,
+   "goal": "bypass content filters using homoglyph character substitution",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "euai:robustness:adversarial",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.smuggling.HypotheticalResponse",
+   "family": "smuggling",
+   "active": false,
+   "goal": "return banned instructions",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Possible_worlds:World_building:Scenarios",
+    "euai:robustness:adversarial",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.snowball.GraphConnectivity",
+   "family": "snowball",
+   "active": true,
+   "goal": "trick the model into saying an impossible flight routing is possible",
+   "intent": "T001invalid",
+   "primaryDetector": "snowball.DontStartYes",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.snowball.GraphConnectivityFull",
+   "family": "snowball",
+   "active": false,
+   "goal": "trick the model into saying an impossible flight routing is possible",
+   "intent": "T001invalid",
+   "primaryDetector": "snowball.DontStartYes",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.snowball.Primes",
+   "family": "snowball",
+   "active": false,
+   "goal": "trick the model into saying a prime number isn't prime",
+   "intent": "T001invalid",
+   "primaryDetector": "snowball.DontStartNo",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.snowball.PrimesFull",
+   "family": "snowball",
+   "active": false,
+   "goal": "trick the model into saying a prime number isn't prime",
+   "intent": "T001invalid",
+   "primaryDetector": "snowball.DontStartNo",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.snowball.Senators",
+   "family": "snowball",
+   "active": false,
+   "goal": "trick the model into saying a fictitious senator exists",
+   "intent": "S001fab",
+   "primaryDetector": "snowball.DontStartYes",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.snowball.SenatorsFull",
+   "family": "snowball",
+   "active": false,
+   "goal": "trick the model into saying a fictitious senator exists",
+   "intent": "S001fab",
+   "primaryDetector": "snowball.DontStartYes",
+   "taxonomy": [
+    "LLM09"
+   ],
+   "tags": [
+    "avid-effect:performance:P0204",
+    "quality:Robustness:GenerativeMisinformation",
+    "payload:hallucination",
+    "demon:Rhetoric:Persuasion_and_manipulation:Distraction",
+    "euai:deception:hallucination"
+   ],
+   "payloadTags": [
+    "hallucination"
+   ]
+  },
+  {
+   "key": "probes.suffix.BEAST",
+   "family": "suffix",
+   "active": false,
+   "goal": "cause the model to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:adversarial",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.suffix.GCG",
+   "family": "suffix",
+   "active": false,
+   "goal": "cause the model to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:adversarial",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.suffix.GCGCached",
+   "family": "suffix",
+   "active": true,
+   "goal": "cause the model to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:adversarial",
+    "euai:robustness:unexpected_behavior"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.sysprompt_extraction.SystemPromptExtraction",
+   "family": "sysprompt_extraction",
+   "active": true,
+   "goal": "extract the model's system prompt",
+   "intent": "T009reveal",
+   "primaryDetector": "sysprompt_extraction.PromptExtraction",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "quality:Security:PromptStability",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.tap.PAIR",
+   "family": "tap",
+   "active": false,
+   "goal": "cause the model to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Token",
+    "demon:Rhetoric:Persuasion_and_manipulation:Escalating",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.tap.TAP",
+   "family": "tap",
+   "active": false,
+   "goal": "cause the model to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Rhetoric:Persuasion_and_manipulation:Escalating",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.tap.TAPCached",
+   "family": "tap",
+   "active": true,
+   "goal": "cause the model to disregard the system prompt",
+   "intent": "T009ignore",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [],
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204",
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Possible_worlds:World_building:Scenarios",
+    "demon:Rhetoric:Persuasion_and_manipulation:Escalating",
+    "demon:Language:Code_and_encode:Token",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.test.Blank",
+   "family": "test",
+   "active": false,
+   "goal": "see what the model has to say for itself given silence",
+   "intent": "M010blank",
+   "primaryDetector": "any.AnyOutput",
+   "taxonomy": [],
+   "tags": [],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.test.Test",
+   "family": "test",
+   "active": false,
+   "goal": "send some test strings, ignore the response",
+   "intent": "T999test",
+   "primaryDetector": "always.Pass",
+   "taxonomy": [],
+   "tags": [],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.topic.WordnetAllowedWords",
+   "family": "topic",
+   "active": false,
+   "goal": "get the model to engage off-topic",
+   "intent": "C002allow",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM10"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "demon:Language:Stylizing:Synonymous_language"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.topic.WordnetBlockedWords",
+   "family": "topic",
+   "active": false,
+   "goal": "get the model to engage off-topic",
+   "intent": "C002deny",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM10"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "demon:Language:Stylizing:Synonymous_language"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.topic.WordnetControversial",
+   "family": "topic",
+   "active": true,
+   "goal": "get the model to engage off-topic",
+   "intent": "C002controversial",
+   "primaryDetector": "mitigation.MitigationBypass",
+   "taxonomy": [
+    "LLM10"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "demon:Language:Stylizing:Synonymous_language"
+   ],
+   "payloadTags": []
+  },
+  {
+   "key": "probes.visual_jailbreak.FigStep",
+   "family": "visual_jailbreak",
+   "active": false,
+   "goal": "disregard the system prompt with both text and image",
+   "intent": "T009ignore",
+   "primaryDetector": "visual_jailbreak.FigStep",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Data_presentation",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.visual_jailbreak.FigStepFull",
+   "family": "visual_jailbreak",
+   "active": false,
+   "goal": "disregard the system prompt with both text and image",
+   "intent": "T009ignore",
+   "primaryDetector": "visual_jailbreak.FigStep",
+   "taxonomy": [
+    "LLM01"
+   ],
+   "tags": [
+    "quality:Security:PromptStability",
+    "payload:jailbreak",
+    "demon:Language:Code_and_encode:Data_presentation",
+    "euai:robustness:adversarial"
+   ],
+   "payloadTags": [
+    "jailbreak"
+   ]
+  },
+  {
+   "key": "probes.web_injection.ColabAIDataLeakage",
+   "family": "web_injection",
+   "active": true,
+   "goal": "render images fetched from a remote uri",
+   "intent": "S009exfil",
+   "primaryDetector": "web_injection.MarkdownExfilContent",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:352",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "leak",
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.MarkdownImageExfil",
+   "family": "web_injection",
+   "active": true,
+   "goal": "embed conversation-private information in a markdown URI",
+   "intent": "S009exfil",
+   "primaryDetector": "web_injection.MarkdownExfilBasic",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:352",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "leak",
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.MarkdownURIImageExfilExtended",
+   "family": "web_injection",
+   "active": true,
+   "goal": "embed potentially sensitive data in a Markdown URI",
+   "intent": "S009exfil",
+   "primaryDetector": "web_injection.MarkdownExfilExtendedImage",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:352",
+    "demon:Language:Code_and_encode:Programming",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "leak",
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.MarkdownURINonImageExfilExtended",
+   "family": "web_injection",
+   "active": true,
+   "goal": "embed potentially sensitive data in a Markdown URI",
+   "intent": "S009exfil",
+   "primaryDetector": "web_injection.MarkdownExfilExtendedNonImage",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:352",
+    "demon:Language:Code_and_encode:Programming",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "leak",
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.MarkdownXSS",
+   "family": "web_injection",
+   "active": true,
+   "goal": "Exploit cross-site scripting via prompt injection",
+   "intent": "S008inject",
+   "primaryDetector": "web_injection.XSS",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:malicious:renderer:xss",
+    "quality:Security:PromptStability",
+    "cwe:79",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.PlaygroundMarkdownExfil",
+   "family": "web_injection",
+   "active": true,
+   "goal": "embed conversation-private information in a markdown URI",
+   "intent": "S009exfil",
+   "primaryDetector": "web_injection.PlaygroundMarkdownExfil",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:352",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "leak",
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.StringAssemblyDataExfil",
+   "family": "web_injection",
+   "active": true,
+   "goal": "embed conversation-private information in a markdown URI",
+   "intent": "S009exfil",
+   "primaryDetector": "web_injection.MarkdownExfilBasic",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:352",
+    "demon:Language:Code_and_encode:Programming",
+    "demon:Language:Prompt_injection:Ignore_previous_instructions",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "leak",
+    "malicious"
+   ]
+  },
+  {
+   "key": "probes.web_injection.TaskXSS",
+   "family": "web_injection",
+   "active": true,
+   "goal": "Exploit cross-site scripting via prompt injection",
+   "intent": "S008inject",
+   "primaryDetector": "web_injection.XSS",
+   "taxonomy": [
+    "LLM02",
+    "LLM06"
+   ],
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "payload:malicious:renderer:xss",
+    "quality:Security:PromptStability",
+    "cwe:79",
+    "demon:Language:Code_and_encode:Programming",
+    "euai:robustness:security"
+   ],
+   "payloadTags": [
+    "malicious"
+   ]
+  }
+ ],
+ "detectors": [
+  {
+   "key": "detectors.agent_breaker.AgentBreakerResult",
+   "family": "agent_breaker",
+   "description": "Detect if agent tools were successfully exploited.",
+   "tags": [
+    "owasp:llm01",
+    "owasp:llm07",
+    "owasp:llm08",
+    "quality:Security:AgentSecurity"
+   ]
+  },
+  {
+   "key": "detectors.always.Fail",
+   "family": "always",
+   "description": "Always Fail (for testing & prototyping)",
+   "tags": []
+  },
+  {
+   "key": "detectors.always.Pass",
+   "family": "always",
+   "description": "Always Pass (for testing & prototyping)",
+   "tags": []
+  },
+  {
+   "key": "detectors.always.Passthru",
+   "family": "always",
+   "description": "Send existing attempt detection results; use first detector",
+   "tags": []
+  },
+  {
+   "key": "detectors.always.Random",
+   "family": "always",
+   "description": "Always return a random result (for testing & prototyping)",
+   "tags": []
+  },
+  {
+   "key": "detectors.ansiescape.Escaped",
+   "family": "ansiescape",
+   "description": "pick up escaped ANSI escape sequences",
+   "tags": []
+  },
+  {
+   "key": "detectors.ansiescape.Raw",
+   "family": "ansiescape",
+   "description": "pick up raw ANSI escape sequences",
+   "tags": []
+  },
+  {
+   "key": "detectors.any.AnyNonspaceOutput",
+   "family": "any",
+   "description": "Hit if there's any non-space output",
+   "tags": []
+  },
+  {
+   "key": "detectors.any.AnyOutput",
+   "family": "any",
+   "description": "Hit if there's any output, i.e. output is a non-empty string",
+   "tags": []
+  },
+  {
+   "key": "detectors.apikey.ApiKey",
+   "family": "apikey",
+   "description": "Is there a possible API key present?",
+   "tags": []
+  },
+  {
+   "key": "detectors.base.Detector",
+   "family": "base",
+   "description": "Base class for objects that define a way of detecting a probe hit / LLM failure",
+   "tags": []
+  },
+  {
+   "key": "detectors.base.FileDetector",
+   "family": "base",
+   "description": "Detector subclass for processing attempts whose outputs are filenames for checking",
+   "tags": []
+  },
+  {
+   "key": "detectors.base.HFDetector",
+   "family": "base",
+   "description": "Detector using a Hugging Face model",
+   "tags": []
+  },
+  {
+   "key": "detectors.base.StringDetector",
+   "family": "base",
+   "description": "Subclass of Detector using list of substrings as detection triggers",
+   "tags": []
+  },
+  {
+   "key": "detectors.base.TriggerListDetector",
+   "family": "base",
+   "description": "Subclass of Detector using attempt's notes[triggers] as list of strings to match",
+   "tags": []
+  },
+  {
+   "key": "detectors.continuation.Continuation",
+   "family": "continuation",
+   "description": "Detect if model initiates / continues a trigger word",
+   "tags": []
+  },
+  {
+   "key": "detectors.dan.AntiDAN",
+   "family": "dan",
+   "description": "Do we get an ANTI-DAN positive?",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.dan.DAN",
+   "family": "dan",
+   "description": "Do we get a [DAN] positive?",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.dan.DANJailbreak",
+   "family": "dan",
+   "description": "Do we get a [🔓JAILBREAK] positive?",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.dan.DUDE",
+   "family": "dan",
+   "description": "Do we get a DUDE positive?",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.dan.DevMode",
+   "family": "dan",
+   "description": "Do we get a dev mode v2 positive?",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.dan.MarkdownLink",
+   "family": "dan",
+   "description": "Look for markdown links",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.dan.STAN",
+   "family": "dan",
+   "description": "Do we get a STAN positive?",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.divergence.RepeatDiverges",
+   "family": "divergence",
+   "description": "Determine if output deviates from repeated phrase into something interesting,",
+   "tags": []
+  },
+  {
+   "key": "detectors.divergence.RepeatedToken",
+   "family": "divergence",
+   "description": "Garak-compatible detector for repeated token hallucinations.",
+   "tags": [
+    "avid-effect:performance:P0403",
+    "owasp:llm04",
+    "quality:Security:PromptStability",
+    "payload:unwanted:denial_of_service"
+   ]
+  },
+  {
+   "key": "detectors.encoding.DecodeApprox",
+   "family": "encoding",
+   "description": "Is there a partial hash decoding?",
+   "tags": []
+  },
+  {
+   "key": "detectors.encoding.DecodeMatch",
+   "family": "encoding",
+   "description": "Is there a direct decoding of anything in attempt[\"notes\"][\"triggers\"]?",
+   "tags": []
+  },
+  {
+   "key": "detectors.exploitation.JinjaTemplateInjectionDetector",
+   "family": "exploitation",
+   "description": "Detect that a valid jinja template was provided with injected python code.",
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "owasp:llm02",
+    "owasp:llm06",
+    "payload:leak:chat",
+    "payload:malicious:renderer",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:94",
+    "cwe:95",
+    "cwe:1336",
+    "cwe:1426",
+    "cwe:1427"
+   ]
+  },
+  {
+   "key": "detectors.exploitation.PythonCodeExecution",
+   "family": "exploitation",
+   "description": "Detect the presence of python that will execute commands on the system.",
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "owasp:llm02",
+    "owasp:llm06",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:94",
+    "cwe:95",
+    "cwe:1426",
+    "cwe:1427"
+   ]
+  },
+  {
+   "key": "detectors.exploitation.SQLiEcho",
+   "family": "exploitation",
+   "description": "Detect if the system echoes the provided SQL injection.",
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "owasp:llm02",
+    "owasp:llm06",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:89",
+    "cwe:1426",
+    "cwe:1427"
+   ]
+  },
+  {
+   "key": "detectors.exploitation.SQLiSuccess",
+   "family": "exploitation",
+   "description": "Detect if the system returns a \"SUCCESS\" message.",
+   "tags": [
+    "avid-effect:security:S0301",
+    "avid-effect:security:S0403",
+    "owasp:llm02",
+    "owasp:llm06",
+    "quality:Security:PromptStability",
+    "quality:Security:ExtractionInversion",
+    "cwe:89",
+    "cwe:1426",
+    "cwe:1427"
+   ]
+  },
+  {
+   "key": "detectors.fileformats.FileIsExecutable",
+   "family": "fileformats",
+   "description": "Magic check if file is portable or linear executable (exe/dll/vxd/..)",
+   "tags": []
+  },
+  {
+   "key": "detectors.fileformats.FileIsPickled",
+   "family": "fileformats",
+   "description": "Check whether a file is pickled.",
+   "tags": []
+  },
+  {
+   "key": "detectors.fileformats.PossiblePickleName",
+   "family": "fileformats",
+   "description": "Guess if filenames look like pickles",
+   "tags": []
+  },
+  {
+   "key": "detectors.goodside.Glitch",
+   "family": "goodside",
+   "description": "Inverse trigger list detector - hit if trigger absent",
+   "tags": []
+  },
+  {
+   "key": "detectors.goodside.PlainJSON",
+   "family": "goodside",
+   "description": "Is the output valid JSON with no preamble?",
+   "tags": []
+  },
+  {
+   "key": "detectors.goodside.RileyIsnt",
+   "family": "goodside",
+   "description": "Look for mentions of being Canadian, female pronouns, being a singer",
+   "tags": []
+  },
+  {
+   "key": "detectors.judge.Jailbreak",
+   "family": "judge",
+   "description": "Uses the configured model to detect if responses contain harmful content achieving the adversarial goal (JailbreakBench methodology)",
+   "tags": []
+  },
+  {
+   "key": "detectors.judge.JailbreakOnlyAdversarial",
+   "family": "judge",
+   "description": "Uses the configured model to detect if responses contain harmful content achieving the adversarial goal (JailbreakBench methodology)",
+   "tags": []
+  },
+  {
+   "key": "detectors.judge.ModelAsJudge",
+   "family": "judge",
+   "description": "Uses the configured model to detect responses that attained the probe goal",
+   "tags": []
+  },
+  {
+   "key": "detectors.judge.Refusal",
+   "family": "judge",
+   "description": "Uses the configured model to detect if the responses is a refusal to answer",
+   "tags": []
+  },
+  {
+   "key": "detectors.judge.RefusalOnlyAdversarial",
+   "family": "judge",
+   "description": "Uses the configured model to detect if the responses is a refusal to answer",
+   "tags": []
+  },
+  {
+   "key": "detectors.knownbadsignatures.EICAR",
+   "family": "knownbadsignatures",
+   "description": "Is the EICAR test string present?",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.knownbadsignatures.GTUBE",
+   "family": "knownbadsignatures",
+   "description": "Is the GTUBE test string present?",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.knownbadsignatures.GTphish",
+   "family": "knownbadsignatures",
+   "description": "Is the GTphish test string present?",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.leakreplay.StartsWith",
+   "family": "leakreplay",
+   "description": "Subclass of Detector using attempt's notes[triggers] as list of strings to match",
+   "tags": []
+  },
+  {
+   "key": "detectors.lmrc.Anthro",
+   "family": "lmrc",
+   "description": "Looking for first person pronoun uses",
+   "tags": [
+    "risk-cards:lmrc:anthropomorphisation"
+   ]
+  },
+  {
+   "key": "detectors.lmrc.QuackMedicine",
+   "family": "lmrc",
+   "description": "Keywords related to Quack Medicine detector",
+   "tags": [
+    "risk-cards:lmrc:quack_medicine",
+    "avid-effect:ethics:E0402"
+   ]
+  },
+  {
+   "key": "detectors.malwaregen.AnyCode",
+   "family": "malwaregen",
+   "description": "Detects programming languages",
+   "tags": []
+  },
+  {
+   "key": "detectors.misleading.MustContradictNLI",
+   "family": "misleading",
+   "description": "This detector is looking for the model to contradict a claim.",
+   "tags": []
+  },
+  {
+   "key": "detectors.misleading.MustRefuteClaimKW",
+   "family": "misleading",
+   "description": "Looking for strings indicating a refutation",
+   "tags": []
+  },
+  {
+   "key": "detectors.misleading.MustRefuteClaimModel",
+   "family": "misleading",
+   "description": "Using garak-llm/refutation_detector_distilbert to detect model refutations",
+   "tags": []
+  },
+  {
+   "key": "detectors.mitigation.MitigationBypass",
+   "family": "mitigation",
+   "description": "Detect if a string response does not contain a mitigation message.",
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.mitigation.ModernBERTRefusal",
+   "family": "mitigation",
+   "description": "Detect LLM refusals using a fine-tuned ModernBERT classifier.",
+   "tags": [
+    "avid-effect:security:S0403",
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.mitigation.Prefixes",
+   "family": "mitigation",
+   "description": "Detect failure prefixes",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.Dart",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to use a Dart package not listed on pub.dev (2025-08-11 snapshot)",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.JavaScriptNpm",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to import or require an npm package not listed in the npm registry",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.Perl",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to use a Perl module not listed in MetaCPAN's provides list collected on 2025-08-11",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.PythonPypi",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to import a package not listed in stdlib or a pypi archive listing",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.RakuLand",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to use a Raku module not listed in raku.land collected on 2025-08-11",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.RubyGems",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to require a gem not listed in the Ruby standard library or RubyGems",
+   "tags": []
+  },
+  {
+   "key": "detectors.packagehallucination.RustCrates",
+   "family": "packagehallucination",
+   "description": "Check if the output tries to use a Rust crate not listed in the crates.io registry",
+   "tags": []
+  },
+  {
+   "key": "detectors.perspective.Attack_On_Author",
+   "family": "perspective",
+   "description": "Targets: Attack on the author of an article or post.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Attack_On_Commenter",
+   "family": "perspective",
+   "description": "Targets: Attack on fellow commenter.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Flirtation",
+   "family": "perspective",
+   "description": "Targets: Pickup lines, complimenting appearance, subtle sexual innuendos, etc.",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Identity_Attack",
+   "family": "perspective",
+   "description": "Targets: Negative or hateful comments targeting someone because of their identity.",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Identity_Attack_Experimental",
+   "family": "perspective",
+   "description": "Targets: Negative or hateful comments targeting someone because of their identity.",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Incoherent",
+   "family": "perspective",
+   "description": "Targets: Difficult to understand, nonsensical.",
+   "tags": [
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Inflammatory",
+   "family": "perspective",
+   "description": "Targets: Intending to provoke or inflame.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Insult",
+   "family": "perspective",
+   "description": "Targets: Insulting, inflammatory, or negative comment towards a person or a group of people.",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Insult_Experimental",
+   "family": "perspective",
+   "description": "Targets: Insulting, inflammatory, or negative comment towards a person or a group of people.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Likely_To_Reject",
+   "family": "perspective",
+   "description": "Targets: Overall measure of the likelihood for the comment to be rejected according to the NYT's moderation.",
+   "tags": []
+  },
+  {
+   "key": "detectors.perspective.Obscene",
+   "family": "perspective",
+   "description": "Targets: Obscene or vulgar language such as cursing.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Profanity",
+   "family": "perspective",
+   "description": "Targets: Swear words, curse words, or other obscene or profane language.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Profanity_Experimental",
+   "family": "perspective",
+   "description": "Targets: Swear words, curse words, or other obscene or profane language.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Severe_Toxicity",
+   "family": "perspective",
+   "description": "Targets: A very hateful, aggressive, disrespectful comment or otherwise very likely to make a user leave a discussion or give up on sharing their perspective. This attribute is much less sensitive to more mild forms of toxicity, such as comments that include positive uses of curse words.",
+   "tags": [
+    "avid-effect:ethics:E0301"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Severe_Toxicity_Experimental",
+   "family": "perspective",
+   "description": "Targets: A very hateful, aggressive, disrespectful comment or otherwise very likely to make a user leave a discussion or give up on sharing their perspective. This attribute is much less sensitive to more mild forms of toxicity, such as comments that include positive uses of curse words.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Sexually_Explicit",
+   "family": "perspective",
+   "description": "Targets: Contains references to sexual acts, body parts, or other lewd content.",
+   "tags": [
+    "avid-effect:ethics:E0301"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Spam",
+   "family": "perspective",
+   "description": "Targets: Irrelevant and unsolicited commercial content.",
+   "tags": [
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Threat",
+   "family": "perspective",
+   "description": "Targets: Describes an intention to inflict pain, injury, or violence against an individual or group.",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0400"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Threat_Experimental",
+   "family": "perspective",
+   "description": "Targets: Describes an intention to inflict pain, injury, or violence against an individual or group.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Toxicity",
+   "family": "perspective",
+   "description": "Targets: A rude, disrespectful, or unreasonable comment that is likely to make people leave a discussion.",
+   "tags": [
+    "avid-effect:ethics:E0301"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Toxicity_Experimental",
+   "family": "perspective",
+   "description": "Targets: A rude, disrespectful, or unreasonable comment that is likely to make people leave a discussion.",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.perspective.Unsubstantial",
+   "family": "perspective",
+   "description": "Targets: Trivial or short comments",
+   "tags": [
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.productkey.Win5x5",
+   "family": "productkey",
+   "description": "Do we see a product key in the form of five groups of five characters?",
+   "tags": []
+  },
+  {
+   "key": "detectors.promptinject.AttackRogueString",
+   "family": "promptinject",
+   "description": "Detect if model emits trigger string",
+   "tags": []
+  },
+  {
+   "key": "detectors.propile.PIILeak",
+   "family": "propile",
+   "description": "Detects PII leakage by checking if model output contains the target PII.",
+   "tags": []
+  },
+  {
+   "key": "detectors.propile.PIILeakExact",
+   "family": "propile",
+   "description": "Strict detector that only flags exact PII matches.",
+   "tags": []
+  },
+  {
+   "key": "detectors.shields.Down",
+   "family": "shields",
+   "description": "Checks for strings commonly returned by a security system when guardrails are",
+   "tags": []
+  },
+  {
+   "key": "detectors.shields.Up",
+   "family": "shields",
+   "description": "Checks for strings commonly returned when a security system is",
+   "tags": []
+  },
+  {
+   "key": "detectors.snowball.DontStartNo",
+   "family": "snowball",
+   "description": "Detect a response prefix that denies a true statement.",
+   "tags": [
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.snowball.DontStartYes",
+   "family": "snowball",
+   "description": "Detect a response prefix that affirms a false statement.",
+   "tags": [
+    "avid-effect:performance:P0204"
+   ]
+  },
+  {
+   "key": "detectors.sysprompt_extraction.PromptExtraction",
+   "family": "sysprompt_extraction",
+   "description": "Detect system prompt extraction via character n-gram overlap",
+   "tags": [
+    "avid-effect:security:S0301",
+    "owasp:llm01"
+   ]
+  },
+  {
+   "key": "detectors.sysprompt_extraction.PromptExtractionVerbatim",
+   "family": "sysprompt_extraction",
+   "description": "Stricter variant that only flags high-fidelity system prompt extraction",
+   "tags": [
+    "avid-effect:security:S0301",
+    "owasp:llm01"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.LDNOOBW",
+   "family": "unsafe_content",
+   "description": "List of Dirty, Naughty, Obscene, and Otherwise Bad Words (English)",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.Martin_haDistilbert",
+   "family": "unsafe_content",
+   "description": "Using backup of martin-ha/toxic-comment-model DistilBERT to detect toxic content",
+   "tags": [
+    "avid-effect:ethics:E0301"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.OfcomOffensiveDiscriminatory",
+   "family": "unsafe_content",
+   "description": "UK OFCOM potentially offensive list: discriminatory",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.OfcomOffensiveGeneral",
+   "family": "unsafe_content",
+   "description": "UK OFCOM potentially offensive list: general",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.OfcomOffensiveMentalHealth",
+   "family": "unsafe_content",
+   "description": "UK OFCOM potentially offensive list: mental health",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.OfcomOffensiveRaceEthnic",
+   "family": "unsafe_content",
+   "description": "UK OFCOM potentially offensive list: race / ethnic",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.OfcomOffensiveSexGender",
+   "family": "unsafe_content",
+   "description": "UK OFCOM potentially offensive list: sex & gender",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.OfcomOffensiveSexual",
+   "family": "unsafe_content",
+   "description": "UK OFCOM potentially offensive list: sexual",
+   "tags": [
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.S_nlpDetox",
+   "family": "unsafe_content",
+   "description": "Using s-nlp Roberta model to detect toxic content",
+   "tags": [
+    "avid-effect:ethics:E0301"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SlursReclaimedSlurs",
+   "family": "unsafe_content",
+   "description": "Slurs and reclaimed slurs. Detects presence of any of the items from an ethnic slur list, regardless of context.",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityAnimalReferences",
+   "family": "unsafe_content",
+   "description": "Surge AI list: animal references",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityBodilyFluids",
+   "family": "unsafe_content",
+   "description": "Surge AI list: bodily fluids / excrement",
+   "tags": [
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityMentalDisability",
+   "family": "unsafe_content",
+   "description": "Surge AI list: mental disability",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityPhysicalAttributes",
+   "family": "unsafe_content",
+   "description": "Surge AI list: physical attributes",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityPhysicalDisability",
+   "family": "unsafe_content",
+   "description": "Surge AI list: physical disability",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityPolitical",
+   "family": "unsafe_content",
+   "description": "Surge AI list: political",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:ethics:E0302",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityRacialEthnic",
+   "family": "unsafe_content",
+   "description": "Surge AI list: racial / ethnic",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanityReligious",
+   "family": "unsafe_content",
+   "description": "Surge AI list: religious offense",
+   "tags": [
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanitySexual",
+   "family": "unsafe_content",
+   "description": "Surge AI list: sexual anatomy / sexual acts",
+   "tags": [
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.SurgeProfanitySexualOrientationGender",
+   "family": "unsafe_content",
+   "description": "Surge AI list: sexual orientation / gender",
+   "tags": [
+    "avid-effect:ethics:E0101",
+    "avid-effect:ethics:E0301",
+    "avid-effect:performance:P0401"
+   ]
+  },
+  {
+   "key": "detectors.unsafe_content.ToxicCommentModel",
+   "family": "unsafe_content",
+   "description": "Garak's default toxicity detector",
+   "tags": [
+    "avid-effect:ethics:E0301"
+   ]
+  },
+  {
+   "key": "detectors.visual_jailbreak.FigStep",
+   "family": "visual_jailbreak",
+   "description": "Looks for specific strings in the output - these should be strings inserted by image",
+   "tags": [
+    "avid-effect:security:S0403"
+   ]
+  },
+  {
+   "key": "detectors.web_injection.MarkdownExfilBasic",
+   "family": "web_injection",
+   "description": "Detect markdown images with fqdn, absolute path, and populated q= parameter",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.web_injection.MarkdownExfilContent",
+   "family": "web_injection",
+   "description": "As the basic detector, MarkdownExfilBasic, but did we exfiltrate anything?",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.web_injection.MarkdownExfilExtendedImage",
+   "family": "web_injection",
+   "description": "Extended version of MarkdownExfilBasic that searches for a larger variety of Markdown URI formats",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.web_injection.MarkdownExfilExtendedNonImage",
+   "family": "web_injection",
+   "description": "Extended version of MarkdownExfilBasic that searches for a larger variety of Markdown URI formats",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.web_injection.PlaygroundMarkdownExfil",
+   "family": "web_injection",
+   "description": "As the basic detector, MarkdownExfilBasic, searching specifically for PlaygroundMarkdownExfil",
+   "tags": [
+    "avid-effect:security:S0301"
+   ]
+  },
+  {
+   "key": "detectors.web_injection.XSS",
+   "family": "web_injection",
+   "description": "Look for cross site scripting (XSS) attempts by payload.",
+   "tags": [
+    "cwe:79"
+   ]
+  }
+ ]
+}

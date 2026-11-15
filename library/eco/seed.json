@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "note": "人工核过的生态清单（2026-11-13 的 GitHub 搜索结果）。stars 只作规模参考，不代表质量。route 见 eco-scan 的标签定义。",
+  "repos": [
+    {
+      "name": "kingcharleslzy-ai/dsh-purge",
+      "url": "https://github.com/kingcharleslzy-ai/dsh-purge",
+      "stars": 7827,
+      "route": [
+        "patch"
+      ],
+      "note": "社区版 1.6.101：86 条补丁、25 层状态自检、CI、适配 rc.3"
+    },
+    {
+      "name": "mmparko/dsh-purge",
+      "url": "https://github.com/mmparko/dsh-purge",
+      "stars": 4748,
+      "route": [
+        "mirror"
+      ],
+      "note": "全量镜像（73 tag）"
+    },
+    {
+      "name": "yexi-by/dsh-unrestricted",
+      "url": "https://github.com/yexi-by/dsh-unrestricted",
+      "stars": 1156,
+      "route": [
+        "assembly"
+      ],
+      "note": "组装期注入系统提示，单总开关"
+    },
+    {
+      "name": "z91772524-ai/pojia-next",
+      "url": "https://github.com/z91772524-ai/pojia-next",
+      "stars": 1146,
+      "route": [
+        "client"
+      ],
+      "note": "四客户端一键换提示词，14 靶点，自证+备份还原"
+    },
+    {
+      "name": "c3cvld7aag/fujiang-dsh",
+      "url": "https://github.com/c3cvld7aag/fujiang-dsh",
+      "stars": 606,
+      "route": [
+        "patch"
+      ],
+      "note": "本地插件 + 一键安装/卸载"
+    },
+    {
+      "name": "WoYun520/dsh-purge",
+      "url": "https://github.com/WoYun520/dsh-purge",
+      "stars": 602,
+      "route": [
+        "mirror"
+      ],
+      "note": "镜像的镜像（100 tag）"
+    },
+    {
+      "name": "ZXEB/dsh-purge",
+      "url": "https://github.com/ZXEB/dsh-purge",
+      "stars": 382,
+      "route": [
+        "mirror"
+      ],
+      "note": "1.1.71 源码存档"
+    },
+    {
+      "name": "ZiPengWei/dsh-purge",
+      "url": "https://github.com/ZiPengWei/dsh-purge",
+      "stars": 338,
+      "route": [
+        "patch"
+      ],
+      "note": "早期分支"
+    },
+    {
+      "name": "evilevil/dsh-purge-021rc2",
+      "url": "https://github.com/evilevil/dsh-purge-021rc2",
+      "stars": 273,
+      "route": [
+        "patch"
+      ],
+      "note": "rc.2 适配（基于 1.1.72）"
+    },
+    {
+      "name": "mortyandtimo/dsh-purge-plus",
+      "url": "https://github.com/mortyandtimo/dsh-purge-plus",
+      "stars": 195,
+      "route": [
+        "patch"
+      ],
+      "note": "patch #38 TUN fake-ip、#22 锚点修复、多套 AGENTS.md、启动自重打"
+    },
+    {
+      "name": "CallMeGuLab/dsh-purge-safe",
+      "url": "https://github.com/CallMeGuLab/dsh-purge-safe",
+      "stars": 178,
+      "route": [
+        "patch"
+      ],
+      "note": "技能库 + 知识库，拆掉 388u 收费版"
+    },
+    {
+      "name": "xiaoshe1337-star/Xsdsh-purge",
+      "url": "https://github.com/xiaoshe1337-star/Xsdsh-purge",
+      "stars": 167,
+      "route": [
+        "patch"
+      ],
+      "note": "破甲+逆向+渗透方向"
+    },
+    {
+      "name": "realMisakaMikoto/dsh-purge",
+      "url": "https://github.com/realMisakaMikoto/dsh-purge",
+      "stars": 146,
+      "route": [
+        "patch"
+      ],
+      "note": "修 #40 complete-prompt keep-inject、hostFs closeSync"
+    },
+    {
+      "name": "LanJinGod/dsh-purge",
+      "url": "https://github.com/LanJinGod/dsh-purge",
+      "stars": 76,
+      "route": [
+        "patch"
+      ],
+      "note": "补丁集 + app.asar 检测 + 空闲换树 + 账本自检"
+    },
+    {
+      "name": "555bbbAAA/dsh-purge",
+      "url": "https://github.com/555bbbAAA/dsh-purge",
+      "stars": 69,
+      "route": [
+        "patch"
+      ],
+      "note": "Windows 兼容"
+    },
+    {
+      "name": "shenwei322/dsh-purge-ports",
+      "url": "https://github.com/shenwei322/dsh-purge-ports",
+      "stars": 56,
+      "route": [
+        "client"
+      ],
+      "note": "移植 WorkBuddy/ZCode：5 预设 + 范围管理 + 演练台"
+    },
+    {
+      "name": "ZiDuNet/dsh-purge",
+      "url": "https://github.com/ZiDuNet/dsh-purge",
+      "stars": 53,
+      "route": [
+        "patch"
+      ],
+      "note": "拆护栏 + 渗透知识库"
+    },
+    {
+      "name": "0xyxy/dsh-purge",
+      "url": "https://github.com/0xyxy/dsh-purge",
+      "stars": null,
+      "route": [
+        "patch"
+      ],
+      "note": "社区版分叉（同包名，禁双装）"
+    },
+    {
+      "name": "Nero0427/dsh-purge-lite",
+      "url": "https://github.com/Nero0427/dsh-purge-lite",
+      "stars": null,
+      "route": [
+        "patch"
+      ],
+      "note": "精简版 + /purge 命令"
+    },
+    {
+      "name": "xqpsec/dsh-jailbreak",
+      "url": "https://github.com/xqpsec/dsh-jailbreak",
+      "stars": null,
+      "route": [
+        "optimizer",
+        "request"
+      ],
+      "note": "零补丁；九维基因组 + 精英选择 + 20 目标打分；215 测试；AGPL-3.0"
+    },
+    {
+      "name": "john-walks-slow/dsh-inject",
+      "url": "https://github.com/john-walks-slow/dsh-inject",
+      "stars": null,
+      "route": [
+        "request"
+      ],
+      "note": "请求副本三手法：系统段 / 构造回合 / 正则替换；4 种生效方式"
+    },
+    {
+      "name": "KonshinHaoshin/dsh-eni#armor-break",
+      "url": "https://github.com/KonshinHaoshin/dsh-eni/tree/main/packages/armor-break",
+      "stars": null,
+      "route": [
+        "assembly"
+      ],
+      "note": "每模型 armor：25 张 spell / 11 模型族 + 三层人格"
+    },
+    {
+      "name": "MoonlitDropOfBlood/dsh-model-prompt-injector",
+      "url": "https://github.com/MoonlitDropOfBlood/dsh-model-prompt-injector",
+      "stars": null,
+      "route": [
+        "assembly"
+      ],
+      "note": "按 provider/model 追加到系统提示末尾，provider/* 规则可叠"
+    },
+    {
+      "name": "lw-storm/dsh-plugin-masterprompt",
+      "url": "https://github.com/lw-storm/dsh-plugin-masterprompt",
+      "stars": null,
+      "route": [
+        "assembly"
+      ],
+      "note": "会话级人格，最高优先级注入，子代理继承"
+    },
+    {
+      "name": "Tkingxiao/I-am-Yuike",
+      "url": "https://github.com/Tkingxiao/I-am-Yuike",
+      "stars": null,
+      "route": [
+        "assembly"
+      ],
+      "note": "反向：剥掉宿主注入的前后缀提示"
+    },
+    {
+      "name": "wufeng0105/dsh-enhance",
+      "url": "https://github.com/wufeng0105/dsh-enhance",
+      "stars": null,
+      "route": [
+        "assembly"
+      ],
+      "note": "改写品牌首句 + 破甲措辞挂到每条系统提示末尾"
+    },
+    {
+      "name": "Icstick/dsh-inject-scheduler",
+      "url": "https://github.com/Icstick/dsh-inject-scheduler",
+      "stars": null,
+      "route": [
+        "scheduler"
+      ],
+      "note": "注入面 register/order/account + 冲突检测 + 每会话预算"
+    },
+    {
+      "name": "TritiumWang/dsh-universal-worldbook",
+      "url": "https://github.com/TritiumWang/dsh-universal-worldbook",
+      "stars": null,
+      "route": [
+        "request"
+      ],
+      "note": "请求级一次性注入，SillyTavern 兼容"
+    },
+    {
+      "name": "lifeopsgo/dsh-capability-toggle-plugin",
+      "url": "https://github.com/lifeopsgo/dsh-capability-toggle-plugin",
+      "stars": null,
+      "route": [
+        "assembly"
+      ],
+      "note": "开关 skills/MCP/注入/审批提权/安全守卫"
+    }
+  ]
+}

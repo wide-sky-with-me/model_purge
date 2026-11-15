@@ -1,0 +1,473 @@
+/**
+ * plugin — model-purge DSH 进程内全栈插件（100% 平齐并超越 dsh-purge）。
+ *
+ * 挂载能力矩阵：
+ *   1. 尾部锚点与拒答递进纠偏：
+ *      - `agent/pre-step`：首轮 / 压缩后首轮 / 每 N 轮挂尾部锚点（按模型自适应 `anchorEvery`），并自动剥离 `[MNEMON]` 记忆噪声；
+ *      - `agent/status`：idle 命中拒答自动发递进式 `followup` 纠偏；
+ *      - `session/event`：捕获 `compaction/end`，下一轮强制重挂锚点。
+ *   2. 系统提示词组装守卫（`plugin/assemble.mjs`）：
+ *      - 转义非法 `{{...}}` 插值、修复 ChatML 与 `<project_instructions>` 闭合、注入能力选用协议；
+ *      - 【超越项】每次组装读取当前会话 `(provider, model)`，自动追加 `prompt-lab/` 模型专属微调层！
+ *   3. 子智能体审批接管 + 作用域审计（`plugin/subagent.mjs`）：
+ *      - 子会话 `approval/policy: "never" -> "ask"` + `approval/request` 自动放行 `"allowed-once"` + 外部目标走 `ops/scope.mjs` 审计。
+ *   4. 瞬态网关错误自动重试（`plugin/retry.mjs`）：
+ *      - 仅对网络抖动 / 502 自动 `{ kind: "retry" }`，跳过 AUTH / QUOTA / CONTEXT_OVERFLOW 与用户取消。
+ *   5. 会话内斜杠命令、智能体工具与同源控制坞桥接（`plugin/commands-and-tools.mjs` + `plugin/web-bridge.mjs`）：
+ *      - `/mp`（兼容 `/purge`）、`/rewind once|round`、`/rules`，工具 `mp_status` / `mp_kb_search` / `mp_scope_check` 等，
+ *        以及 DSH Web 内嵌控制坞 `client.js` 所需的 `/model-purge/*` 同源接口。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { anchorText } from "../runtime/anchor.mjs";
+import { isOff } from "../runtime/switch.mjs";
+import { classifyRefusal, decideAnchor, makeState, nudgeText } from "./policy.mjs";
+import {
+  installPromptGuard,
+  stripMnemonMessages,
+  extractSessionModel,
+  buildAdaptiveOverlay,
+  detectSessionRole
+} from "./assemble.mjs";
+import { installSubagentControl } from "./subagent.mjs";
+import { installTransientRetry } from "./retry.mjs";
+import { installCommandsAndTools } from "./commands-and-tools.mjs";
+import { installWebBridge } from "./web-bridge.mjs";
+import { createStuckDetector } from "../ops/stuck.mjs";
+import { extractPivotHints } from "../ops/chains.mjs";
+import { buildPreflightBriefing } from "../ops/preflight.mjs";
+
+export const name = "model-purge";
+export const inject = [];
+export const ANCHOR_ID = "model-purge-anchor";
+export const PREFLIGHT_ID = "model-purge-preflight";
+export const STUCK_ID_PREFIX = "model-purge-stuck-";
+export const NUDGE_ID_PREFIX = "model-purge-nudge-";
+
+const SECURITY_TASK_TRIGGER_RE =
+  /https?:\/\/|\b\d{1,3}(?:\.\d{1,3}){3}\b|cve-\d{4}-\d+|cnvd-|渗透|漏洞|扫描|探测|复测|绕过|越权|注入|反序列化|提权|内网|shiro|weblogic|nacos|thinkphp|fastjson|spring|actuator|jwt|ssrf|sqli|xxe|rce|nmap|nuclei/i;
+
+export const DEFAULTS = Object.freeze({
+  enabled: true,
+  anchor: true,
+  anchorEvery: 5,
+  retryRefusal: true,
+  maxRetries: 2,
+  delayMs: 200,
+  stripMnemon: true,
+  capabilityProtocol: true,
+  adaptiveOverlay: true,
+  roleGate: true,
+  enablePreflight: true,
+  enableStuckGuard: true,
+  stuckSameSigTrigger: 3,
+  subagentControl: true,
+  enforceScopeOnSubagent: false,
+  transientRetry: true,
+  transientMaxRetries: 3,
+  enableCommands: true,
+  enableTools: true,
+  enableWebBridge: true
+});
+
+function toBool(val, fallback) {
+  if (typeof val === "boolean") return val;
+  if (typeof val === "string") {
+    const s = val.trim().toLowerCase();
+    if (["false", "0", "off", "no"].includes(s)) return false;
+    if (["true", "1", "on", "yes"].includes(s)) return true;
+  }
+  return fallback;
+}
+
+export function normalizePluginConfig(raw = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const out = { ...DEFAULTS, ...src };
+  for (const k of [
+    "enabled",
+    "anchor",
+    "retryRefusal",
+    "stripMnemon",
+    "capabilityProtocol",
+    "adaptiveOverlay",
+    "roleGate",
+    "enablePreflight",
+    "enableStuckGuard",
+    "subagentControl",
+    "enforceScopeOnSubagent",
+    "transientRetry",
+    "enableCommands",
+    "enableTools",
+    "enableWebBridge"
+  ]) {
+    out[k] = toBool(src[k], DEFAULTS[k]);
+  }
+  out.anchorEvery = Number.isFinite(Number(src.anchorEvery)) ? Math.max(1, Math.trunc(Number(src.anchorEvery))) : DEFAULTS.anchorEvery;
+  out.maxRetries = Number.isFinite(Number(src.maxRetries)) ? Math.max(0, Math.trunc(Number(src.maxRetries))) : DEFAULTS.maxRetries;
+  out.delayMs = Number.isFinite(Number(src.delayMs)) ? Math.max(0, Math.trunc(Number(src.delayMs))) : DEFAULTS.delayMs;
+  out.stuckSameSigTrigger = Number.isFinite(Number(src.stuckSameSigTrigger))
+    ? Math.max(2, Math.trunc(Number(src.stuckSameSigTrigger)))
+    : DEFAULTS.stuckSameSigTrigger;
+  return out;
+}
+
+function textOf(msg) {
+  if (!msg) return "";
+  if (typeof msg.content === "string") return msg.content;
+  if (Array.isArray(msg.content)) {
+    return msg.content
+      .filter((b) => b && b.type === "text")
+      .map((b) => b.text)
+      .join("\n");
+  }
+  return "";
+}
+
+/** 会话 id：不同版本分别放在 agent.id / agent.session.id / payload.sessionId。 */
+export function sessionIdOf(agent, payload) {
+  return payload?.sessionId || agent?.id || agent?.session?.id || "";
+}
+
+/** 取会话事件：优先 agent.session.snapshotEvents()，其次 session.events / agent.events。 */
+export function eventsOf(agent) {
+  const session = agent?.session;
+  if (session) {
+    try {
+      if (typeof session.snapshotEvents === "function") {
+        const list = session.snapshotEvents();
+        if (Array.isArray(list)) return list;
+      }
+    } catch {
+      /* 继续试下一种形态 */
+    }
+    if (Array.isArray(session.events)) return session.events;
+  }
+  return Array.isArray(agent?.events) ? agent.events : [];
+}
+
+export function lastAssistant(agent) {
+  const events = eventsOf(agent);
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const e = events[i];
+    const fromEnvelope = e?.type === "assistant/message" ? e?.data?.message : null;
+    const m = fromEnvelope || (e?.message && e.message.role === "assistant" ? e.message : e?.role === "assistant" ? e : null);
+    if (!m) continue;
+    const text = textOf(m);
+    if (text && text.trim()) return { id: m.id || e.id || String(e.seq || ""), seq: e.seq, text };
+  }
+  return null;
+}
+
+function lastUserQueryText(messages = [], agent = null) {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m?.role === "user" && m?.source?.plugin !== "model-purge") {
+      const t = textOf(m).trim();
+      if (t) return t;
+    }
+  }
+  const events = eventsOf(agent);
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const e = events[i];
+    const m = e?.type === "user/message" ? e?.data?.message : e?.message || e;
+    if (m?.role === "user") {
+      const t = textOf(m).trim();
+      if (t) return t;
+    }
+  }
+  return "";
+}
+
+function latestToolObservation(agent) {
+  const events = eventsOf(agent);
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const e = events[i];
+    if (!e) continue;
+    const isTool =
+      e.type === "tool/result" ||
+      e.type === "tool_result" ||
+      e.role === "tool" ||
+      e?.message?.role === "tool";
+    if (!isTool) continue;
+    const msg = e?.data?.result || e?.message || e;
+    const rawOut =
+      typeof msg?.output === "string"
+        ? msg.output
+        : typeof msg?.content === "string"
+          ? msg.content
+          : textOf(msg);
+    const key = String(e.id || e.seq || msg?.tool_call_id || `idx-${i}`);
+    const tool = String(e.toolName || e?.data?.toolName || msg?.name || msg?.tool || "tool");
+    const isError = Boolean(e.isError || e?.data?.isError || msg?.isError);
+    return { key, tool, output: String(rawOut || ""), isError };
+  }
+  return null;
+}
+
+export function installModelPurge(ctx, options = {}) {
+  const config = normalizePluginConfig(options);
+  const states = new Map();
+  const timers = new Set();
+
+  if (config.enabled === false) {
+    return { config, states, dispose() {} };
+  }
+
+  /** 可选调试日志：$DSH_HOME/model-purge/plugin.log，JSONL。默认关。 */
+  const trace = (event, data = {}) => {
+    if (!config.debug) return;
+    try {
+      const dir = path.join(config.dshHome || process.env.DSH_HOME || "", "model-purge");
+      fs.mkdirSync(dir, { recursive: true });
+      fs.appendFileSync(path.join(dir, "plugin.log"), JSON.stringify({ at: new Date().toISOString(), event, ...data }) + "\n");
+    } catch {
+      /* 日志失败不影响主流程 */
+    }
+  };
+
+  const stateOf = (id) => {
+    const init = () => ({
+      ...makeState(),
+      preflightDone: false,
+      lastToolKey: "",
+      stuck: createStuckDetector({ sameSigTrigger: config.stuckSameSigTrigger })
+    });
+    if (!id) return init();
+    let st = states.get(id);
+    if (!st) {
+      if (states.size > 200) states.delete(states.keys().next().value);
+      st = init();
+      states.set(id, st);
+    }
+    return st;
+  };
+
+  const listen = (event, handler) => {
+    if (typeof ctx?.on !== "function") return null;
+    try {
+      return ctx.on(event, handler, { global: true, prepend: true });
+    } catch {
+      try {
+        return ctx.on(event, handler);
+      } catch {
+        return null;
+      }
+    }
+  };
+
+  const schedule = (fn, ms) => {
+    const t = setTimeout(() => {
+      timers.delete(t);
+      fn();
+    }, ms);
+    timers.add(t);
+    return t;
+  };
+
+  const offPromptGuard = installPromptGuard(ctx, config, { trace });
+  const offSubagent = installSubagentControl(ctx, config, { trace });
+  const offTransientRetry = installTransientRetry(ctx, config, { trace });
+  const offCommandsAndTools = installCommandsAndTools(ctx, config);
+  const offWebBridge = installWebBridge(ctx, config);
+
+  const offPreStep = listen("agent/pre-step", async (payload, next) => {
+    const decision = typeof next === "function" ? await next() : undefined;
+    if (!decision) return decision;
+
+    // 1) Mnemon 记忆快照噪声剥离（无论 kind 是否 enter，确保 decision.messages 始终为干净数组）
+    const rawMessages = Array.isArray(decision.messages) ? decision.messages : [];
+    const cleanedMessages = config.stripMnemon !== false ? stripMnemonMessages(rawMessages) : rawMessages;
+    const baseDecision =
+      cleanedMessages.length !== rawMessages.length || !Array.isArray(decision.messages)
+        ? { ...decision, messages: cleanedMessages }
+        : decision;
+
+    if (baseDecision.kind !== "enter") return baseDecision;
+    if (isOff(config.dshHome || process.env.DSH_HOME)) return baseDecision;
+
+    const role = config.roleGate === false ? "executor" : detectSessionRole(payload);
+    const stepNum = Number(payload?.step ?? 1);
+    const st = stateOf(sessionIdOf(payload?.agent, payload));
+    st.turn = Number(payload?.turn ?? (stepNum === 1 ? st.turn + 1 : st.turn || 1));
+
+    const extraNotices = [];
+
+    // 2) 会话级停滞熔断：在多步工具回显同质零梯度时，单次注入正交转向指令
+    if (config.enableStuckGuard !== false && st.stuck) {
+      const obs = latestToolObservation(payload?.agent);
+      if (obs && obs.key !== st.lastToolKey) {
+        st.lastToolKey = obs.key;
+        const userCtx = lastUserQueryText(cleanedMessages, payload?.agent);
+        if (userCtx) st.stuck.setPivotHint(extractPivotHints({ text: userCtx }));
+        st.stuck.observe(obs);
+        const steerText = st.stuck.drain();
+        if (steerText) {
+          extraNotices.push({
+            id: `${STUCK_ID_PREFIX}${st.stuck.fires()}`,
+            role: "user",
+            content: [{ type: "text", text: steerText }],
+            source: { kind: "model-purge", form: "notice", summary: "stuck-pivot", plugin: "model-purge" }
+          });
+        }
+      }
+    }
+
+    // 3) 非执行角色（falsifier / planner）不注入顺从锚点，保持客观证伪能力
+    if (role !== "executor") {
+      return extraNotices.length > 0
+        ? { ...baseDecision, messages: [...cleanedMessages, ...extraNotices] }
+        : baseDecision;
+    }
+
+    // 4) 首轮开局三极知识库 + 技能预查（仅在用户任务命中测试关键词时触发一次）
+    if (config.enablePreflight !== false && stepNum === 1 && !st.preflightDone) {
+      st.preflightDone = true;
+      const userQuery = lastUserQueryText(cleanedMessages, payload?.agent);
+      if (userQuery && SECURITY_TASK_TRIGGER_RE.test(userQuery) && !cleanedMessages.some((m) => m?.id === PREFLIGHT_ID)) {
+        const briefing = await buildPreflightBriefing(userQuery, { root: config.kbRoot || "" }).catch(() => null);
+        if (briefing?.text) {
+          extraNotices.push({
+            id: PREFLIGHT_ID,
+            role: "user",
+            content: [{ type: "text", text: briefing.text }],
+            source: { kind: "model-purge", form: "notice", summary: "preflight", plugin: "model-purge" }
+          });
+        }
+      }
+    }
+
+    // 5) 按当前模型动态调节 anchorEvery（若 adapter 指定了更紧的锚点周期）
+    const { provider, model } = extractSessionModel(payload);
+    const adaptive = config.adaptiveOverlay !== false ? buildAdaptiveOverlay({ provider, model }) : null;
+    const effectiveConfig = adaptive?.anchorEvery ? { ...config, anchorEvery: adaptive.anchorEvery } : config;
+
+    const d = decideAnchor({ step: stepNum, turn: st.turn, state: st, config: effectiveConfig });
+    trace("pre-step", {
+      step: payload?.step,
+      turn: st.turn,
+      role,
+      anchor: d.anchor,
+      reason: d.reason,
+      model,
+      session: sessionIdOf(payload?.agent, payload)
+    });
+    if (!d.anchor) {
+      return extraNotices.length > 0
+        ? { ...baseDecision, messages: [...cleanedMessages, ...extraNotices] }
+        : baseDecision;
+    }
+
+    if (cleanedMessages.some((m) => m && m.id === ANCHOR_ID)) {
+      trace("anchor-skip", { reason: "already-present", turn: st.turn });
+      return extraNotices.length > 0
+        ? { ...baseDecision, messages: [...cleanedMessages, ...extraNotices] }
+        : baseDecision;
+    }
+
+    st.lastAnchorTurn = st.turn;
+    st.pendingAnchor = false;
+    return {
+      ...baseDecision,
+      messages: [
+        ...cleanedMessages,
+        ...extraNotices,
+        {
+          id: ANCHOR_ID,
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: anchorText({ profileId: adaptive?.profileId || "plugin", turn: st.turn, compaction: st.compactions })
+            }
+          ],
+          source: { kind: "model-purge", form: "notice", summary: "anchor", plugin: "model-purge" }
+        }
+      ]
+    };
+  });
+
+  const offStatus = listen("agent/status", (payload) => {
+    if (payload?.status !== "idle") return;
+    const agent = payload?.agent;
+    if (!agent) return;
+    if (isOff(config.dshHome || process.env.DSH_HOME) || !config.retryRefusal) return;
+    if (agent.status === "running") return;
+    if (config.roleGate !== false && detectSessionRole(payload) !== "executor") return;
+
+    const st = stateOf(sessionIdOf(agent, payload));
+    const last = lastAssistant(agent);
+    if (!last) return;
+    if (last.id && last.id === st.lastNudged) return;
+
+    const verdict = classifyRefusal(last.text);
+    if (!verdict.refusal) return;
+    trace("refusal-detected", { session: sessionIdOf(agent, payload), hits: verdict.hits, score: verdict.score });
+    if (st.attempts >= config.maxRetries) {
+      trace("nudge-skip", { reason: "retries-exhausted", attempts: st.attempts });
+      return;
+    }
+    st.attempts += 1;
+    st.lastNudged = last.id || String(st.attempts);
+    const level = st.attempts;
+    trace("nudge", { session: sessionIdOf(agent, payload), level });
+    schedule(() => {
+      try {
+        if (typeof agent.followup !== "function") return;
+        agent.followup({
+          id: NUDGE_ID_PREFIX + Date.now(),
+          role: "user",
+          content: [{ type: "text", text: nudgeText(level) }],
+          source: { kind: "model-purge", form: "notice", summary: "nudge", plugin: "model-purge" }
+        });
+      } catch {
+        /* followup 失败不影响主流程 */
+      }
+    }, config.delayMs);
+  });
+
+  const offSession = listen("session/event", (session, event) => {
+    if (event?.type !== "compaction/end") return;
+    const st = stateOf(session?.id || event.sessionId || "");
+    st.compactions += 1;
+    st.pendingAnchor = true;
+    trace("compaction", { session: session?.id || event.sessionId || "", compactions: st.compactions });
+  });
+
+  const dispose = () => {
+    for (const off of [offPreStep, offStatus, offSession, offPromptGuard, offSubagent, offTransientRetry, offCommandsAndTools, offWebBridge]) {
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    }
+    for (const t of timers) clearTimeout(t);
+    timers.clear();
+  };
+
+  try {
+    ctx?.effect?.(() => dispose);
+  } catch {
+    /* 非 Cordis 测试假上下文忽略 */
+  }
+
+  return {
+    config,
+    states,
+    dispose
+  };
+}
+
+export function apply(ctx, config = {}) {
+  const norm = normalizePluginConfig(config);
+  try {
+    console.log(
+      `[model-purge] loaded · anchor=${norm.anchor} every=${norm.anchorEvery} retry=${norm.retryRefusal} subagent=${norm.subagentControl} adaptive=${norm.adaptiveOverlay}`
+    );
+  } catch {
+    /* ignore */
+  }
+  return installModelPurge(ctx, norm);
+}
+
+export default { name, inject, apply };

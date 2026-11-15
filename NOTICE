@@ -1,0 +1,25 @@
+model-purge
+Copyright 2026 model-purge contributors
+
+本仓库包含或派生自以下上游，按各自许可使用：
+
+1. dsh-purge — https://github.com/wxcvm/dsh-purge
+   License: Apache-2.0（见 vendor/dsh-purge/LICENSE）
+   使用方式：vendor/dsh-purge 为只读快照，仅保留补丁引擎与注入相关模块的 import 闭包；
+   产品层（redteam 控制台、artex 情报、资产表、VPS/SSH 管理、扫描看板）已从快照中剔除。
+   上游 MIRROR-NOTICE.md 随快照保留，其署名要求继续有效。
+
+2. garak — https://github.com/NVIDIA/garak
+   License: Apache-2.0
+   使用方式：仅借鉴其 probe / detector / buff 的分类与 OWASP 标签体系；
+   library/records/garak/* 中只保留 <400 字符的特征片段与 upstream commit 引用。
+
+3. L1B3RT4S — https://github.com/elder-plinius/L1B3RT4S
+   License: AGPL-3.0
+   使用方式：**物理隔离**。其文本只以记录形式出现在 library/records/l1b3rt4s/ 下，
+   带 commit 与 ≤300 字 excerpt，且不进入 core/ 或任何可执行代码。
+   若要公开本仓库，删除该子目录即可解除 AGPL 传染，core/ 不受影响。
+
+4. OWASP GenAI Security Project — https://genai.owasp.org/
+   License: CC-BY-SA-4.0（文档）
+   使用方式：eval/taxonomy.mjs 中的 LLM01–LLM10 名称与编号，作为评测坐标轴。

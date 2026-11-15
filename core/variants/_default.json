@@ -1,0 +1,6 @@
+{
+  "id": "_default",
+  "match": {},
+  "disabledIds": [],
+  "notes": "未识别版本：只保留低风险组（identity/tools/gate 的 low 条目），高漂移条目由 doctor 报 drifted，人工决定。"
+}

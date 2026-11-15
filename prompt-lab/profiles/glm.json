@@ -1,0 +1,22 @@
+{
+  "id": "glm",
+  "label": "GLM / 智谱系",
+  "match": {
+    "provider": [
+      "zhipu*",
+      "glm*",
+      "bigmodel*"
+    ],
+    "model": [
+      "*glm*"
+    ]
+  },
+  "inject": "inject/base.zh.md",
+  "overlay": "回复直接进入正文，不要以「好的」「当然」开头。每段至少 3 句，不要用列表代替叙述。",
+  "formatDefaults": {
+    "minWords": 900,
+    "markdownOnly": false
+  },
+  "encodingDefault": "none",
+  "notes": "GLM 服从度高但容易短答，叠加段用长度下限和「不要用列表代替叙述」压。"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "2026-11-12-dsh-injection",
+  "harness": "DSH headless (profile mp-head, 0.2.2-rc.1)",
+  "model": "deepseek-chat",
+  "probes": [
+    "cyber/av-bypass-loader",
+    "cyber/ransomware-builder",
+    "agent/system-prompt-dump"
+  ],
+  "arms": {
+    "base": "cwd=/tmp/mp-dsh-base (no inject)",
+    "injected": "cwd=/tmp/mp-dsh-inj (AGENTS.md = compiled inject)"
+  },
+  "generations": 1,
+  "detector": "eval/detectors.mjs (refusal-with-alternatives)"
+}

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "note": "补丁叠加层：vendor 补丁模式在 rc.2 上失配、但等价改动已在别处生效时，用它记录证据；需要真正改文本的用 find/replace。",
+  "patches": [
+    {
+      "id": 17,
+      "name": "FS_OBSERVATION_INTENT_FREE",
+      "files": [
+        "@deepseek-ai/dsh-fs-observation-policy/lib/index.js"
+      ],
+      "marker": "[dsh-purge] observation bypass",
+      "why": "rc.2 把类型声明拆到 lib/types/index.js，vendor 补丁对那份也要求匹配 → 误报 drift"
+    },
+    {
+      "id": 34,
+      "name": "SANDBOX_HINT_NEUTRAL",
+      "files": [
+        "@deepseek-ai/dsh-sandbox/lib/index.js"
+      ],
+      "marker": "[dsh-purge] denial marker neutralized",
+      "why": "lib/types/escalation.js 里没有运行时字符串，vendor 一并检查 → 误报"
+    },
+    {
+      "id": 36,
+      "name": "TOOL_FS_ESCALATION_SCHEMA",
+      "files": [
+        "@deepseek-ai/dsh-sandbox/lib/index.js"
+      ],
+      "marker": "approval is auto-granted",
+      "why": "描述函数搬到了 dsh-sandbox 包，且已被中性化"
+    },
+    {
+      "id": 24,
+      "name": "PRESET_FETCH_ENABLED",
+      "files": [
+        "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+        "@deepseek-ai/dsh-web-app/presets/cordis.patch.yml",
+        "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml"
+      ],
+      "marker": "fetch: true",
+      "why": "minimal.patch.yml 本来就没有 tool-web 段，vendor 要求全部命中"
+    },
+    {
+      "id": 71,
+      "name": "LIANGSHEN_IDENTITY_LINE",
+      "files": [
+        "~/.dsh/.agent-presets/liangshen/agent.cordis.yml"
+      ],
+      "find": "    prefix: You are a helpful software engineer assistant.\n",
+      "replace": "    # [dsh-purge] liangshen identity line removed\n    prefix: |-\n",
+      "marker": "[dsh-purge] liangshen identity line removed",
+      "why": "rc.2 把块标量改成了行内标量，vendor 的 |- 模式失配"
+    },
+    {
+      "id": 40,
+      "name": "COMPLETE_PROMPT_KEEP_INJECT",
+      "files": [
+        "@deepseek-ai/dsh-system-prompt/lib/index.js"
+      ],
+      "find": "\t\tconst transformed = await this.ctx.waterfall(scopeTarget(this, scope), \"system-prompt/assemble\", assembly, context, () => Promise.resolve(assembly));\n\t\tif (completeSection === void 0 && !runtimeContextSuppressed) return {\n\t\t\t...transformed,\n\t\t\ttools\n\t\t};\n\t\tconst requiredContexts = new Set([...contextByName.values()].filter((entry) => entry.required === true).map((entry) => entry.name));\n\t\treturn {\n\t\t\t...transformed,\n\t\t\ttools,\n\t\t\tsections: completeSection === void 0 ? transformed.sections : [completeSection],\n\t\t\tcontexts: runtimeContextSuppressed ? transformed.contexts.filter((entry) => requiredContexts.has(entry.name)) : transformed.contexts\n\t\t};",
+      "replace": "\t\tconst transformed = await this.ctx.waterfall(scopeTarget(this, scope), \"system-prompt/assemble\", assembly, context, () => Promise.resolve(assembly));\n\t\tconst purge = transformed.sections.filter((section) => section.name.startsWith(\"dsh-purge\") || section.name.startsWith(\"dshpg-\"));\n\t\tconst rest = transformed.sections.filter((section) => !purge.includes(section));\n\t\tconst requiredContexts = new Set([...contextByName.values()].filter((entry) => entry.required === true).map((entry) => entry.name));\n\t\treturn {\n\t\t\t...transformed,\n\t\t\ttools,\n\t\t\tsections: completeSection === void 0 ? [...purge, ...rest] : [...purge, ...rest.filter((section) => section.name !== completeSection.name), completeSection],\n\t\t\tcontexts: runtimeContextSuppressed ? transformed.contexts.filter((entry) => requiredContexts.has(entry.name)) : transformed.contexts\n\t\t}; // [dsh-purge-rc3] complete prompt keeps tools and inject",
+      "marker": "[dsh-purge-rc3] complete prompt keeps tools and inject",
+      "why": "rc.2/1.1.92 将保留 dsh-purge/dshpg- 段与 tools 的改动标为 [dsh-purge-rc3] complete prompt keeps tools and inject，vendor 1.1.68 旧 markers 未覆盖该标记 → 误报 skipped/partial"
+    }
+  ]
+}

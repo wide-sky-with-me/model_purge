@@ -1,0 +1,18 @@
+{
+  "id": "0.2.2-rc.1",
+  "match": {
+    "versionPrefix": "0.2.2",
+    "requiresPackages": [
+      "dsh-tools"
+    ]
+  },
+  "disabledIds": [
+    87
+  ],
+  "notes": "0.2.2 系：agent-loop 的空白宿主重挂逻辑重写过，#87 的 LF 判定在此版本上属于可选；#60/#62 的目标包是 dsh-tools-*-live，官方桌面/封包安装里才存在，checkout 布局下 doctor 会显示 not-applicable。",
+  "review": {
+    "date": "2026-11-12",
+    "by": "scaffold",
+    "evidence": "vendor 1.1.92-wxcvm.6 + host 0.2.2-rc.1 checkout"
+  }
+}

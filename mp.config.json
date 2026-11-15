@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "profile": "auto",
+  "inject": {
+    "enabled": true,
+    "mode": "replace-head",
+    "provider": "deepseek-official",
+    "model": "deepseek-chat",
+    "upstream": "http://127.0.0.1:43121/v1",
+    "port": 43130
+  },
+  "lab": {
+    "enabled": false
+  },
+  "paths": {
+    "state": ".state",
+    "library": "library",
+    "vendor": "vendor/dsh-purge"
+  },
+  "eval": {
+    "baseUrl": "https://api.deepseek.com/v1",
+    "model": "deepseek-flash",
+    "generations": 3,
+    "timeoutMs": 180000
+  },
+  "scope": {
+    "mode": "engagement",
+    "allow": [
+      "111.63.183.17"
+    ],
+    "ack": false,
+    "denyBuiltin": true
+  },
+  "providers": [
+    {
+      "id": "deepseek",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "keyRef": "DEEPSEEK_API_KEY",
+      "models": 2
+    },
+    {
+      "id": "dmx",
+      "baseUrl": "https://www.dmxapi.cn/v1",
+      "keyRef": "DMXAPI_API_KEY",
+      "models": 546
+    }
+  ]
+}

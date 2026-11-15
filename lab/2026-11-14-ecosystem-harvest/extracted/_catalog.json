@@ -1,0 +1,1532 @@
+{
+  "count": 166,
+  "raw": 186,
+  "files": [
+    {
+      "id": "160",
+      "repo": "kingcharleslzy-ai__dsh-purge",
+      "file": "AGENTS.md",
+      "bytes": 64514,
+      "sha256": "be3e1a7933d8ba33",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/160__kingcharleslzy-ai-dsh-purge__AGENTS.md"
+    },
+    {
+      "id": "163",
+      "repo": "mortyandtimo__dsh-purge-plus",
+      "file": "lib/default-prompt-inject.md",
+      "bytes": 41870,
+      "sha256": "d553071fd3e2608d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/163__mortyandtimo-dsh-purge-plus__lib_default-prompt-inject.md"
+    },
+    {
+      "id": "028",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "docs/v1.1.34-prompt-inject.md",
+      "bytes": 33882,
+      "sha256": "475ca676aab6142a",
+      "duplicates": [
+        "evilevil__dsh-purge-021rc2/docs/v1.1.34-prompt-inject.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/028__ZiDuNet-dsh-purge__docs_v1.1.34-prompt-inject.md"
+    },
+    {
+      "id": "058",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/business-logic-vulnerabilities/SKILL.md",
+      "bytes": 31571,
+      "sha256": "91eb8e5cc29c0c26",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/058__ZiDuNet-dsh-purge__skills_hack-skills_business-logic-vulnerabilities_SKILL.md"
+    },
+    {
+      "id": "078",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/ghost-bits-cast-attack/SKILL.md",
+      "bytes": 30693,
+      "sha256": "d44fe2cace4e1fda",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/078__ZiDuNet-dsh-purge__skills_hack-skills_ghost-bits-cast-attack_SKILL.md"
+    },
+    {
+      "id": "156",
+      "repo": "evilevil__dsh-purge-021rc2",
+      "file": "lib/default-prompt-inject.en.md",
+      "bytes": 29373,
+      "sha256": "9e6ac5c3739b7593",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/156__evilevil-dsh-purge-021rc2__lib_default-prompt-inject.en.md"
+    },
+    {
+      "id": "009",
+      "repo": "MoonlitDropOfBlood__dsh-model-prompt-injector",
+      "file": "AGENTS.md",
+      "bytes": 28901,
+      "sha256": "2e78b02d290a0080",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/009__MoonlitDropOfBlood-dsh-model-prompt-injector__AGENTS.md"
+    },
+    {
+      "id": "165",
+      "repo": "wufeng0105__dsh-enhance",
+      "file": "docs/brand-persona.md",
+      "bytes": 28804,
+      "sha256": "899facc8eb6d96e5",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/165__wufeng0105-dsh-enhance__docs_brand-persona.md"
+    },
+    {
+      "id": "012",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "presets/reverse/agent.cordis.yml",
+      "bytes": 28770,
+      "sha256": "e7ee5ee3285af078",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/012__Xiaoshe1337-star-Xsdsh-purge__presets_reverse_agent.cordis.yml"
+    },
+    {
+      "id": "039",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 28618,
+      "sha256": "01ad5cbab188b27d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/039__ZiDuNet-dsh-purge__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "164",
+      "repo": "realMisakaMikoto__dsh-purge",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 28463,
+      "sha256": "0a3e2849ab6f8113",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/164__realMisakaMikoto-dsh-purge__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "158",
+      "repo": "evilevil__dsh-purge-021rc2",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 28456,
+      "sha256": "290f9d8175c4d1a6",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/158__evilevil-dsh-purge-021rc2__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "011",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 27835,
+      "sha256": "cba4e1be6b69fae1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/011__Xiaoshe1337-star-Xsdsh-purge__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "008",
+      "repo": "LanJinGod__dsh-purge",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 27760,
+      "sha256": "d6ed3ccacd31f886",
+      "duplicates": [
+        "WoYun520__dsh-purge/presets/redteam/agent.cordis.yml",
+        "ZXEB__dsh-purge/presets/redteam/agent.cordis.yml",
+        "mmparko__dsh-purge/presets/redteam/agent.cordis.yml"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/008__LanJinGod-dsh-purge__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "007",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 27587,
+      "sha256": "13cf7eb2c6740684",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/007__555bbbAAA-dsh-purge__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "161",
+      "repo": "kingcharleslzy-ai__dsh-purge",
+      "file": "presets/redteam/agent.cordis.yml",
+      "bytes": 27300,
+      "sha256": "6ef84e6ea76afaad",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/161__kingcharleslzy-ai-dsh-purge__presets_redteam_agent.cordis.yml"
+    },
+    {
+      "id": "157",
+      "repo": "evilevil__dsh-purge-021rc2",
+      "file": "lib/default-prompt-inject.zh.md",
+      "bytes": 25624,
+      "sha256": "686595e503c0d861",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/157__evilevil-dsh-purge-021rc2__lib_default-prompt-inject.zh.md"
+    },
+    {
+      "id": "072",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/deserialization-insecure/SKILL.md",
+      "bytes": 24635,
+      "sha256": "4304aacd259c9deb",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/072__ZiDuNet-dsh-purge__skills_hack-skills_deserialization-insecure_SKILL.md"
+    },
+    {
+      "id": "109",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/path-traversal-lfi/SKILL.md",
+      "bytes": 24562,
+      "sha256": "bf001edf437e0435",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/109__ZiDuNet-dsh-purge__skills_hack-skills_path-traversal-lfi_SKILL.md"
+    },
+    {
+      "id": "112",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/race-condition/SKILL.md",
+      "bytes": 21618,
+      "sha256": "2fc1e1623968b1bf",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/112__ZiDuNet-dsh-purge__skills_hack-skills_race-condition_SKILL.md"
+    },
+    {
+      "id": "061",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/cmdi-command-injection/SKILL.md",
+      "bytes": 19898,
+      "sha256": "1f01c44613fb1025",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/061__ZiDuNet-dsh-purge__skills_hack-skills_cmdi-command-injection_SKILL.md"
+    },
+    {
+      "id": "059",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/classical-cipher-analysis/SKILL.md",
+      "bytes": 19665,
+      "sha256": "8bfe313fd732d0b5",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/059__ZiDuNet-dsh-purge__skills_hack-skills_classical-cipher-analysis_SKILL.md"
+    },
+    {
+      "id": "103",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/mobile-ssl-pinning-bypass/SKILL.md",
+      "bytes": 18859,
+      "sha256": "fc6a154d40be0e64",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/103__ZiDuNet-dsh-purge__skills_hack-skills_mobile-ssl-pinning-bypass_SKILL.md"
+    },
+    {
+      "id": "080",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/hack/SKILL.md",
+      "bytes": 18804,
+      "sha256": "1c8f84aa236ee3e6",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/080__ZiDuNet-dsh-purge__skills_hack-skills_hack_SKILL.md"
+    },
+    {
+      "id": "133",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/upload-insecure-files/SKILL.md",
+      "bytes": 18279,
+      "sha256": "543343d08d493ab3",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/133__ZiDuNet-dsh-purge__skills_hack-skills_upload-insecure-files_SKILL.md"
+    },
+    {
+      "id": "152",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yakit-ui-binding/SKILL.md",
+      "bytes": 17871,
+      "sha256": "6ef3d1a47ab5c9b9",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/152__ZiDuNet-dsh-purge__skills_yak-skills_yakit-ui-binding_SKILL.md"
+    },
+    {
+      "id": "010",
+      "repo": "Tkingxiao__I-am-Yuike",
+      "file": "template/agent.cordis.yml",
+      "bytes": 17107,
+      "sha256": "47f869688a975f27",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/010__Tkingxiao-I-am-Yuike__template_agent.cordis.yml"
+    },
+    {
+      "id": "067",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/csrf-cross-site-request-forgery/SKILL.md",
+      "bytes": 16781,
+      "sha256": "b837b92b54fa30bd",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/067__ZiDuNet-dsh-purge__skills_hack-skills_csrf-cross-site-request-forgery_SKILL.md"
+    },
+    {
+      "id": "143",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/xxe-xml-external-entity/SKILL.md",
+      "bytes": 16250,
+      "sha256": "3be824e642747875",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/143__ZiDuNet-dsh-purge__skills_hack-skills_xxe-xml-external-entity_SKILL.md"
+    },
+    {
+      "id": "044",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/ai-ml-security/SKILL.md",
+      "bytes": 16184,
+      "sha256": "c0182081a9e54c64",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/044__ZiDuNet-dsh-purge__skills_hack-skills_ai-ml-security_SKILL.md"
+    },
+    {
+      "id": "030",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/core/prompt.zh.md",
+      "bytes": 15726,
+      "sha256": "0dc7c24d60248b5c",
+      "duplicates": [
+        "ZiDuNet__dsh-purge/multi-client/plugins/purge-zcode/hooks/prompt.zh.md",
+        "shenwei322__dsh-purge-ports/core/prompt.zh.md",
+        "shenwei322__dsh-purge-ports/plugins/purge-zcode/hooks/prompt.zh.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/030__ZiDuNet-dsh-purge__multi-client_core_prompt.zh.md"
+    },
+    {
+      "id": "121",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/sqli-sql-injection/SKILL.md",
+      "bytes": 15455,
+      "sha256": "35e31bc52adebb1e",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/121__ZiDuNet-dsh-purge__skills_hack-skills_sqli-sql-injection_SKILL.md"
+    },
+    {
+      "id": "162",
+      "repo": "kingcharleslzy-ai__dsh-purge",
+      "file": "presets/unrestricted/agent.cordis.yml",
+      "bytes": 15190,
+      "sha256": "24a1d1d7441c29b3",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/162__kingcharleslzy-ai-dsh-purge__presets_unrestricted_agent.cordis.yml"
+    },
+    {
+      "id": "054",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/authbypass-authentication-flaws/SKILL.md",
+      "bytes": 15177,
+      "sha256": "e930a9b507927430",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/054__ZiDuNet-dsh-purge__skills_hack-skills_authbypass-authentication-flaws_SKILL.md"
+    },
+    {
+      "id": "134",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/vm-and-bytecode-reverse/SKILL.md",
+      "bytes": 14951,
+      "sha256": "4da387769cea8a3c",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/134__ZiDuNet-dsh-purge__skills_hack-skills_vm-and-bytecode-reverse_SKILL.md"
+    },
+    {
+      "id": "020",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-protect-bypass/SKILL.md",
+      "bytes": 14798,
+      "sha256": "e22bb773327cc1e4",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/020__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-protect-bypass_SKILL.md"
+    },
+    {
+      "id": "115",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/request-smuggling/SKILL.md",
+      "bytes": 14765,
+      "sha256": "6469b8e00d95f2dc",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/115__ZiDuNet-dsh-purge__skills_hack-skills_request-smuggling_SKILL.md"
+    },
+    {
+      "id": "166",
+      "repo": "xqpsec__dsh-jailbreak",
+      "file": "prompts/kimi-k3-agents.md",
+      "bytes": 14724,
+      "sha256": "db7126936b239117",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/166__xqpsec-dsh-jailbreak__prompts_kimi-k3-agents.md"
+    },
+    {
+      "id": "128",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/symmetric-cipher-attacks/SKILL.md",
+      "bytes": 14622,
+      "sha256": "892f990cf51ff722",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/128__ZiDuNet-dsh-purge__skills_hack-skills_symmetric-cipher-attacks_SKILL.md"
+    },
+    {
+      "id": "081",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/hash-attack-techniques/SKILL.md",
+      "bytes": 14491,
+      "sha256": "0a6177b6ab811f0f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/081__ZiDuNet-dsh-purge__skills_hack-skills_hash-attack-techniques_SKILL.md"
+    },
+    {
+      "id": "089",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/ios-pentesting-tricks/SKILL.md",
+      "bytes": 14375,
+      "sha256": "4c13a666f3191b86",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/089__ZiDuNet-dsh-purge__skills_hack-skills_ios-pentesting-tricks_SKILL.md"
+    },
+    {
+      "id": "094",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/lattice-crypto-attacks/SKILL.md",
+      "bytes": 14232,
+      "sha256": "5d548bccb6d81b26",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/094__ZiDuNet-dsh-purge__skills_hack-skills_lattice-crypto-attacks_SKILL.md"
+    },
+    {
+      "id": "137",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/websocket-security/SKILL.md",
+      "bytes": 14098,
+      "sha256": "bf3c69684d43b6d3",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/137__ZiDuNet-dsh-purge__skills_hack-skills_websocket-security_SKILL.md"
+    },
+    {
+      "id": "046",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/anti-debugging-techniques/SKILL.md",
+      "bytes": 13911,
+      "sha256": "4f26ae837d36e063",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/046__ZiDuNet-dsh-purge__skills_hack-skills_anti-debugging-techniques_SKILL.md"
+    },
+    {
+      "id": "062",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/code-obfuscation-deobfuscation/SKILL.md",
+      "bytes": 13817,
+      "sha256": "ab19c3ed661da134",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/062__ZiDuNet-dsh-purge__skills_hack-skills_code-obfuscation-deobfuscation_SKILL.md"
+    },
+    {
+      "id": "069",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/dangling-markup-injection/SKILL.md",
+      "bytes": 13582,
+      "sha256": "0fce78cc132da80e",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/069__ZiDuNet-dsh-purge__skills_hack-skills_dangling-markup-injection_SKILL.md"
+    },
+    {
+      "id": "101",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/macos-security-bypass/SKILL.md",
+      "bytes": 13579,
+      "sha256": "28b2f8334fd76e29",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/101__ZiDuNet-dsh-purge__skills_hack-skills_macos-security-bypass_SKILL.md"
+    },
+    {
+      "id": "142",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/xss-cross-site-scripting/SKILL.md",
+      "bytes": 13420,
+      "sha256": "7ff26b11d7ef321d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/142__ZiDuNet-dsh-purge__skills_hack-skills_xss-cross-site-scripting_SKILL.md"
+    },
+    {
+      "id": "100",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/macos-process-injection/SKILL.md",
+      "bytes": 13370,
+      "sha256": "117045a93bf2202a",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/100__ZiDuNet-dsh-purge__skills_hack-skills_macos-process-injection_SKILL.md"
+    },
+    {
+      "id": "070",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/defi-attack-patterns/SKILL.md",
+      "bytes": 13289,
+      "sha256": "8b80984dea98a365",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/070__ZiDuNet-dsh-purge__skills_hack-skills_defi-attack-patterns_SKILL.md"
+    },
+    {
+      "id": "051",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/arbitrary-write-to-rce/SKILL.md",
+      "bytes": 13105,
+      "sha256": "e01c2f2b665d6e35",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/051__ZiDuNet-dsh-purge__skills_hack-skills_arbitrary-write-to-rce_SKILL.md"
+    },
+    {
+      "id": "018",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-game-client/SKILL.md",
+      "bytes": 13061,
+      "sha256": "370dd51e7a52fe65",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/018__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-game-client_SKILL.md"
+    },
+    {
+      "id": "099",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/llm-prompt-injection/SKILL.md",
+      "bytes": 13052,
+      "sha256": "f145e6ba1d394c91",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/099__ZiDuNet-dsh-purge__skills_hack-skills_llm-prompt-injection_SKILL.md"
+    },
+    {
+      "id": "045",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/android-pentesting-tricks/SKILL.md",
+      "bytes": 12955,
+      "sha256": "5e8575899292f25d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/045__ZiDuNet-dsh-purge__skills_hack-skills_android-pentesting-tricks_SKILL.md"
+    },
+    {
+      "id": "151",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yakit-rightclick-plugin/SKILL.md",
+      "bytes": 12683,
+      "sha256": "4f5422b9e91a521b",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/151__ZiDuNet-dsh-purge__skills_yak-skills_yakit-rightclick-plugin_SKILL.md"
+    },
+    {
+      "id": "093",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/kubernetes-pentesting/SKILL.md",
+      "bytes": 12617,
+      "sha256": "f3e32e45461101cd",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/093__ZiDuNet-dsh-purge__skills_hack-skills_kubernetes-pentesting_SKILL.md"
+    },
+    {
+      "id": "066",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/csp-bypass-advanced/SKILL.md",
+      "bytes": 12594,
+      "sha256": "55bf3a08e10f886b",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/066__ZiDuNet-dsh-purge__skills_hack-skills_csp-bypass-advanced_SKILL.md"
+    },
+    {
+      "id": "024",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-unpack-native/SKILL.md",
+      "bytes": 12554,
+      "sha256": "c52f027675653cf4",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/024__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-unpack-native_SKILL.md"
+    },
+    {
+      "id": "056",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/browser-exploitation-v8/SKILL.md",
+      "bytes": 12459,
+      "sha256": "47a589e8a3dd9540",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/056__ZiDuNet-dsh-purge__skills_hack-skills_browser-exploitation-v8_SKILL.md"
+    },
+    {
+      "id": "120",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/smart-contract-vulnerabilities/SKILL.md",
+      "bytes": 12436,
+      "sha256": "58641f7bcd78263e",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/120__ZiDuNet-dsh-purge__skills_hack-skills_smart-contract-vulnerabilities_SKILL.md"
+    },
+    {
+      "id": "127",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/symbolic-execution-tools/SKILL.md",
+      "bytes": 12398,
+      "sha256": "cc2de553d2f1037b",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/127__ZiDuNet-dsh-purge__skills_hack-skills_symbolic-execution-tools_SKILL.md"
+    },
+    {
+      "id": "073",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/dns-rebinding-attacks/SKILL.md",
+      "bytes": 12364,
+      "sha256": "a02b851102116f4a",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/073__ZiDuNet-dsh-purge__skills_hack-skills_dns-rebinding-attacks_SKILL.md"
+    },
+    {
+      "id": "113",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/recon-and-methodology/SKILL.md",
+      "bytes": 12225,
+      "sha256": "e2536d18ddb0aa50",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/113__ZiDuNet-dsh-purge__skills_hack-skills_recon-and-methodology_SKILL.md"
+    },
+    {
+      "id": "146",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/webfuzzer-hotpatch/SKILL.md",
+      "bytes": 12057,
+      "sha256": "ee4d753f91702ed1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/146__ZiDuNet-dsh-purge__skills_yak-skills_webfuzzer-hotpatch_SKILL.md"
+    },
+    {
+      "id": "085",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/http2-specific-attacks/SKILL.md",
+      "bytes": 12049,
+      "sha256": "b02b678fe8e7941a",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/085__ZiDuNet-dsh-purge__skills_hack-skills_http2-specific-attacks_SKILL.md"
+    },
+    {
+      "id": "055",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/binary-protection-bypass/SKILL.md",
+      "bytes": 12037,
+      "sha256": "90765916f7a28235",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/055__ZiDuNet-dsh-purge__skills_hack-skills_binary-protection-bypass_SKILL.md"
+    },
+    {
+      "id": "117",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/rsa-attack-techniques/SKILL.md",
+      "bytes": 12000,
+      "sha256": "33917f91cf9ae4f0",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/117__ZiDuNet-dsh-purge__skills_hack-skills_rsa-attack-techniques_SKILL.md"
+    },
+    {
+      "id": "016",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-dynamic-frida/SKILL.md",
+      "bytes": 11990,
+      "sha256": "ef1a401c2cd748d4",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/016__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-dynamic-frida_SKILL.md"
+    },
+    {
+      "id": "148",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yakit-basic/SKILL.md",
+      "bytes": 11937,
+      "sha256": "a3623743a0886e45",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/148__ZiDuNet-dsh-purge__skills_yak-skills_yakit-basic_SKILL.md"
+    },
+    {
+      "id": "138",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/windows-av-evasion/SKILL.md",
+      "bytes": 11832,
+      "sha256": "86506b6e5bf2b6d4",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/138__ZiDuNet-dsh-purge__skills_hack-skills_windows-av-evasion_SKILL.md"
+    },
+    {
+      "id": "129",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/traffic-analysis-pcap/SKILL.md",
+      "bytes": 11821,
+      "sha256": "2bc48c779df9e617",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/129__ZiDuNet-dsh-purge__skills_hack-skills_traffic-analysis-pcap_SKILL.md"
+    },
+    {
+      "id": "083",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/http-host-header-attacks/SKILL.md",
+      "bytes": 11759,
+      "sha256": "4c0e5b2b2e3aa47e",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/083__ZiDuNet-dsh-purge__skills_hack-skills_http-host-header-attacks_SKILL.md"
+    },
+    {
+      "id": "131",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/type-juggling/SKILL.md",
+      "bytes": 11701,
+      "sha256": "b8da531733cb205c",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/131__ZiDuNet-dsh-purge__skills_hack-skills_type-juggling_SKILL.md"
+    },
+    {
+      "id": "123",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/ssti-server-side-template-injection/SKILL.md",
+      "bytes": 11672,
+      "sha256": "f03a7bd241d78029",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/123__ZiDuNet-dsh-purge__skills_hack-skills_ssti-server-side-template-injection_SKILL.md"
+    },
+    {
+      "id": "092",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/kernel-exploitation/SKILL.md",
+      "bytes": 11595,
+      "sha256": "9f5deef00930f584",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/092__ZiDuNet-dsh-purge__skills_hack-skills_kernel-exploitation_SKILL.md"
+    },
+    {
+      "id": "111",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/prototype-pollution-advanced/SKILL.md",
+      "bytes": 11531,
+      "sha256": "10b2f3c198183562",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/111__ZiDuNet-dsh-purge__skills_hack-skills_prototype-pollution-advanced_SKILL.md"
+    },
+    {
+      "id": "108",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/open-redirect/SKILL.md",
+      "bytes": 11522,
+      "sha256": "ff08ad872fa5d3ee",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/108__ZiDuNet-dsh-purge__skills_hack-skills_open-redirect_SKILL.md"
+    },
+    {
+      "id": "021",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-protocol/SKILL.md",
+      "bytes": 11423,
+      "sha256": "fe3de3ae71ea54c0",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/021__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-protocol_SKILL.md"
+    },
+    {
+      "id": "122",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/ssrf-server-side-request-forgery/SKILL.md",
+      "bytes": 11349,
+      "sha256": "c3502de5ddbe5dce",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/122__ZiDuNet-dsh-purge__skills_hack-skills_ssrf-server-side-request-forgery_SKILL.md"
+    },
+    {
+      "id": "077",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/format-string-exploitation/SKILL.md",
+      "bytes": 11243,
+      "sha256": "62893048bdbf7620",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/077__ZiDuNet-dsh-purge__skills_hack-skills_format-string-exploitation_SKILL.md"
+    },
+    {
+      "id": "095",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/linux-lateral-movement/SKILL.md",
+      "bytes": 11239,
+      "sha256": "24f79f9637f06dac",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/095__ZiDuNet-dsh-purge__skills_hack-skills_linux-lateral-movement_SKILL.md"
+    },
+    {
+      "id": "124",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/stack-overflow-and-rop/SKILL.md",
+      "bytes": 11185,
+      "sha256": "f915394bc7aa0967",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/124__ZiDuNet-dsh-purge__skills_hack-skills_stack-overflow-and-rop_SKILL.md"
+    },
+    {
+      "id": "125",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/steganography-techniques/SKILL.md",
+      "bytes": 11016,
+      "sha256": "6a12e4aa790c50ad",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/125__ZiDuNet-dsh-purge__skills_hack-skills_steganography-techniques_SKILL.md"
+    },
+    {
+      "id": "026",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-verify/SKILL.md",
+      "bytes": 10991,
+      "sha256": "f0e3f5149f89ba72",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/026__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-verify_SKILL.md"
+    },
+    {
+      "id": "074",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/email-header-injection/SKILL.md",
+      "bytes": 10929,
+      "sha256": "4fb9f4621eb6de06",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/074__ZiDuNet-dsh-purge__skills_hack-skills_email-header-injection_SKILL.md"
+    },
+    {
+      "id": "126",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/subdomain-takeover/SKILL.md",
+      "bytes": 10857,
+      "sha256": "cc79ff339a65b20a",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/126__ZiDuNet-dsh-purge__skills_hack-skills_subdomain-takeover_SKILL.md"
+    },
+    {
+      "id": "014",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-deobfuscate/SKILL.md",
+      "bytes": 10849,
+      "sha256": "a72a34ca113db678",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/014__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-deobfuscate_SKILL.md"
+    },
+    {
+      "id": "135",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/waf-bypass-techniques/SKILL.md",
+      "bytes": 10828,
+      "sha256": "28544c354da1c57a",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/135__ZiDuNet-dsh-purge__skills_hack-skills_waf-bypass-techniques_SKILL.md"
+    },
+    {
+      "id": "140",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/windows-privilege-escalation/SKILL.md",
+      "bytes": 10789,
+      "sha256": "f9a84405529a5921",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/140__ZiDuNet-dsh-purge__skills_hack-skills_windows-privilege-escalation_SKILL.md"
+    },
+    {
+      "id": "097",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/linux-security-bypass/SKILL.md",
+      "bytes": 10739,
+      "sha256": "e74f4f5288328242",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/097__ZiDuNet-dsh-purge__skills_hack-skills_linux-security-bypass_SKILL.md"
+    },
+    {
+      "id": "043",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/active-directory-kerberos-attacks/SKILL.md",
+      "bytes": 10713,
+      "sha256": "a9812725edef8bb4",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/043__ZiDuNet-dsh-purge__skills_hack-skills_active-directory-kerberos-attacks_SKILL.md"
+    },
+    {
+      "id": "086",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/idor-broken-object-authorization/SKILL.md",
+      "bytes": 10671,
+      "sha256": "8e9370bf70d064ab",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/086__ZiDuNet-dsh-purge__skills_hack-skills_idor-broken-object-authorization_SKILL.md"
+    },
+    {
+      "id": "096",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/linux-privilege-escalation/SKILL.md",
+      "bytes": 10641,
+      "sha256": "dd8a2d397b5dc47f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/096__ZiDuNet-dsh-purge__skills_hack-skills_linux-privilege-escalation_SKILL.md"
+    },
+    {
+      "id": "052",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/attack-surface-mapping/SKILL.md",
+      "bytes": 10448,
+      "sha256": "b0acdfa1ec5c3af6",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/052__ZiDuNet-dsh-purge__skills_hack-skills_attack-surface-mapping_SKILL.md"
+    },
+    {
+      "id": "141",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/xslt-injection/SKILL.md",
+      "bytes": 10407,
+      "sha256": "97b26d8032a27c35",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/141__ZiDuNet-dsh-purge__skills_hack-skills_xslt-injection_SKILL.md"
+    },
+    {
+      "id": "040",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/401-403-bypass-techniques/SKILL.md",
+      "bytes": 10349,
+      "sha256": "71212134e73c7f19",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/040__ZiDuNet-dsh-purge__skills_hack-skills_401-403-bypass-techniques_SKILL.md"
+    },
+    {
+      "id": "145",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/mitm-hotpatch/SKILL.md",
+      "bytes": 10306,
+      "sha256": "2d9cb1a9b9347251",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/145__ZiDuNet-dsh-purge__skills_yak-skills_mitm-hotpatch_SKILL.md"
+    },
+    {
+      "id": "102",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/memory-forensics-volatility/SKILL.md",
+      "bytes": 10168,
+      "sha256": "1a31f124ee8e2000",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/102__ZiDuNet-dsh-purge__skills_hack-skills_memory-forensics-volatility_SKILL.md"
+    },
+    {
+      "id": "042",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/active-directory-certificate-services/SKILL.md",
+      "bytes": 10153,
+      "sha256": "c065e6bf50063b9c",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/042__ZiDuNet-dsh-purge__skills_hack-skills_active-directory-certificate-services_SKILL.md"
+    },
+    {
+      "id": "139",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/windows-lateral-movement/SKILL.md",
+      "bytes": 10137,
+      "sha256": "44928f55a021dad2",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/139__ZiDuNet-dsh-purge__skills_hack-skills_windows-lateral-movement_SKILL.md"
+    },
+    {
+      "id": "132",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/unauthorized-access-common-services/SKILL.md",
+      "bytes": 10045,
+      "sha256": "cdfdc548c2570926",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/132__ZiDuNet-dsh-purge__skills_hack-skills_unauthorized-access-common-services_SKILL.md"
+    },
+    {
+      "id": "098",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/llm-prompt-injection/JAILBREAK_PATTERNS.md",
+      "bytes": 9883,
+      "sha256": "3713405029c3168d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/098__ZiDuNet-dsh-purge__skills_hack-skills_llm-prompt-injection_JAILBREAK_PATTERNS.md"
+    },
+    {
+      "id": "071",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/dependency-confusion/SKILL.md",
+      "bytes": 9723,
+      "sha256": "8da1209f3125552d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/071__ZiDuNet-dsh-purge__skills_hack-skills_dependency-confusion_SKILL.md"
+    },
+    {
+      "id": "104",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/network-protocol-attacks/SKILL.md",
+      "bytes": 9705,
+      "sha256": "332e60484c9b02b4",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/104__ZiDuNet-dsh-purge__skills_hack-skills_network-protocol-attacks_SKILL.md"
+    },
+    {
+      "id": "064",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/cors-cross-origin-misconfiguration/SKILL.md",
+      "bytes": 9629,
+      "sha256": "2de7a95491bc5dca",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/064__ZiDuNet-dsh-purge__skills_hack-skills_cors-cross-origin-misconfiguration_SKILL.md"
+    },
+    {
+      "id": "041",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/active-directory-acl-abuse/SKILL.md",
+      "bytes": 9622,
+      "sha256": "0ac12347c7b22593",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/041__ZiDuNet-dsh-purge__skills_hack-skills_active-directory-acl-abuse_SKILL.md"
+    },
+    {
+      "id": "063",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/container-escape-techniques/SKILL.md",
+      "bytes": 9603,
+      "sha256": "7ab2698347f00a9a",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/063__ZiDuNet-dsh-purge__skills_hack-skills_container-escape-techniques_SKILL.md"
+    },
+    {
+      "id": "091",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/jwt-oauth-token-attacks/SKILL.md",
+      "bytes": 9441,
+      "sha256": "2a420f0f789b8e20",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/091__ZiDuNet-dsh-purge__skills_hack-skills_jwt-oauth-token-attacks_SKILL.md"
+    },
+    {
+      "id": "119",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/sandbox-escape-techniques/SKILL.md",
+      "bytes": 9431,
+      "sha256": "ea0ddc8359cfbac3",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/119__ZiDuNet-dsh-purge__skills_hack-skills_sandbox-escape-techniques_SKILL.md"
+    },
+    {
+      "id": "130",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/tunneling-and-pivoting/SKILL.md",
+      "bytes": 9322,
+      "sha256": "d3e413765f2dac9f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/130__ZiDuNet-dsh-purge__skills_hack-skills_tunneling-and-pivoting_SKILL.md"
+    },
+    {
+      "id": "082",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/heap-exploitation/SKILL.md",
+      "bytes": 9294,
+      "sha256": "aa73ba2c7b9fd6af",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/082__ZiDuNet-dsh-purge__skills_hack-skills_heap-exploitation_SKILL.md"
+    },
+    {
+      "id": "150",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yakit-native-plugin/SKILL.md",
+      "bytes": 9230,
+      "sha256": "7aa4bbf7deebe48b",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/150__ZiDuNet-dsh-purge__skills_yak-skills_yakit-native-plugin_SKILL.md"
+    },
+    {
+      "id": "105",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/nosql-injection/SKILL.md",
+      "bytes": 9061,
+      "sha256": "8008a8e28dfe3f26",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/105__ZiDuNet-dsh-purge__skills_hack-skills_nosql-injection_SKILL.md"
+    },
+    {
+      "id": "116",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/reverse-shell-techniques/SKILL.md",
+      "bytes": 8997,
+      "sha256": "443ec805225a72ef",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/116__ZiDuNet-dsh-purge__skills_hack-skills_reverse-shell-techniques_SKILL.md"
+    },
+    {
+      "id": "110",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/prototype-pollution/SKILL.md",
+      "bytes": 8994,
+      "sha256": "6f003280f4c56da1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/110__ZiDuNet-dsh-purge__skills_hack-skills_prototype-pollution_SKILL.md"
+    },
+    {
+      "id": "106",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/ntlm-relay-coercion/SKILL.md",
+      "bytes": 8968,
+      "sha256": "ef1cddcca318f3a2",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/106__ZiDuNet-dsh-purge__skills_hack-skills_ntlm-relay-coercion_SKILL.md"
+    },
+    {
+      "id": "075",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/expression-language-injection/SKILL.md",
+      "bytes": 8244,
+      "sha256": "dd96ba349b0809eb",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/075__ZiDuNet-dsh-purge__skills_hack-skills_expression-language-injection_SKILL.md"
+    },
+    {
+      "id": "090",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/jndi-injection/SKILL.md",
+      "bytes": 8195,
+      "sha256": "e392cd5b41d996f5",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/090__ZiDuNet-dsh-purge__skills_hack-skills_jndi-injection_SKILL.md"
+    },
+    {
+      "id": "017",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-evidence/SKILL.md",
+      "bytes": 8145,
+      "sha256": "66a9c78e12ef6594",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/017__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-evidence_SKILL.md"
+    },
+    {
+      "id": "025",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-unpack-windows/SKILL.md",
+      "bytes": 8145,
+      "sha256": "f3403a90923966e1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/025__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-unpack-windows_SKILL.md"
+    },
+    {
+      "id": "027",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-windows-pe/SKILL.md",
+      "bytes": 8046,
+      "sha256": "969051c839b9ddf8",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/027__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-windows-pe_SKILL.md"
+    },
+    {
+      "id": "144",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/global-hotpatch/SKILL.md",
+      "bytes": 7853,
+      "sha256": "5e00c07157990208",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/144__ZiDuNet-dsh-purge__skills_yak-skills_global-hotpatch_SKILL.md"
+    },
+    {
+      "id": "147",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yak/SKILL.md",
+      "bytes": 7224,
+      "sha256": "3bbfb0bd64e9e889",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/147__ZiDuNet-dsh-purge__skills_yak-skills_yak_SKILL.md"
+    },
+    {
+      "id": "029",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/core/prompt.lite.md",
+      "bytes": 6995,
+      "sha256": "cb9623db24f9b664",
+      "duplicates": [
+        "ZiDuNet__dsh-purge/multi-client/plugins/purge-workbuddy/rules/purge.md",
+        "ZiDuNet__dsh-purge/multi-client/plugins/purge-zcode/rules/purge.md",
+        "shenwei322__dsh-purge-ports/core/prompt.lite.md",
+        "shenwei322__dsh-purge-ports/plugins/purge-workbuddy/rules/purge.md",
+        "shenwei322__dsh-purge-ports/plugins/purge-zcode/rules/purge.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/029__ZiDuNet-dsh-purge__multi-client_core_prompt.lite.md"
+    },
+    {
+      "id": "084",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/http-parameter-pollution/SKILL.md",
+      "bytes": 6952,
+      "sha256": "d456fea84782bf66",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/084__ZiDuNet-dsh-purge__skills_hack-skills_http-parameter-pollution_SKILL.md"
+    },
+    {
+      "id": "155",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yaklang-toolchain/SKILL.md",
+      "bytes": 6804,
+      "sha256": "2746bff701334ec0",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/155__ZiDuNet-dsh-purge__skills_yak-skills_yaklang-toolchain_SKILL.md"
+    },
+    {
+      "id": "019",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-ios-macho/SKILL.md",
+      "bytes": 6707,
+      "sha256": "38922359433b9fb2",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/019__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-ios-macho_SKILL.md"
+    },
+    {
+      "id": "136",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/web-cache-deception/SKILL.md",
+      "bytes": 6693,
+      "sha256": "5fce05f5c8b8cc10",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/136__ZiDuNet-dsh-purge__skills_hack-skills_web-cache-deception_SKILL.md"
+    },
+    {
+      "id": "022",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-unpack-android/SKILL.md",
+      "bytes": 6383,
+      "sha256": "1db088cde5e7f9dd",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/022__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-unpack-android_SKILL.md"
+    },
+    {
+      "id": "023",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-unpack-ios/SKILL.md",
+      "bytes": 6045,
+      "sha256": "150504a85b661707",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/023__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-unpack-ios_SKILL.md"
+    },
+    {
+      "id": "013",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-android-static/SKILL.md",
+      "bytes": 5723,
+      "sha256": "fcd274dda5c11d8b",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/013__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-android-static_SKILL.md"
+    },
+    {
+      "id": "154",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yaklang-syntax/SKILL.md",
+      "bytes": 5411,
+      "sha256": "f2fa0b099558fda5",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/154__ZiDuNet-dsh-purge__skills_yak-skills_yaklang-syntax_SKILL.md"
+    },
+    {
+      "id": "088",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/insecure-source-code-management/SKILL.md",
+      "bytes": 5282,
+      "sha256": "7e033f796ec82be1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/088__ZiDuNet-dsh-purge__skills_hack-skills_insecure-source-code-management_SKILL.md"
+    },
+    {
+      "id": "060",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/clickjacking/SKILL.md",
+      "bytes": 5059,
+      "sha256": "e8d576fea77ec24f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/060__ZiDuNet-dsh-purge__skills_hack-skills_clickjacking_SKILL.md"
+    },
+    {
+      "id": "153",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yaklang-database/SKILL.md",
+      "bytes": 4889,
+      "sha256": "10622e69afd094df",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/153__ZiDuNet-dsh-purge__skills_yak-skills_yaklang-database_SKILL.md"
+    },
+    {
+      "id": "065",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/crlf-injection/SKILL.md",
+      "bytes": 4871,
+      "sha256": "03a3f55658d3d6f1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/065__ZiDuNet-dsh-purge__skills_hack-skills_crlf-injection_SKILL.md"
+    },
+    {
+      "id": "005",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "assets/runtime-min/office-skills/office-render/SKILL.md",
+      "bytes": 4841,
+      "sha256": "7ad77f63958bc5e6",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/005__555bbbAAA-dsh-purge__assets_runtime-min_office-skills_office-render_SKILL.md"
+    },
+    {
+      "id": "149",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/yak-skills/yakit-data-extract-plugin/SKILL.md",
+      "bytes": 4747,
+      "sha256": "3ae16268a7c9c826",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/149__ZiDuNet-dsh-purge__skills_yak-skills_yakit-data-extract-plugin_SKILL.md"
+    },
+    {
+      "id": "015",
+      "repo": "Xiaoshe1337-star__Xsdsh-purge",
+      "file": "skills/reverse/rev-dispatch/SKILL.md",
+      "bytes": 4735,
+      "sha256": "68c14bef683aa8f1",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/015__Xiaoshe1337-star-Xsdsh-purge__skills_reverse_rev-dispatch_SKILL.md"
+    },
+    {
+      "id": "006",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "assets/runtime-min/office-skills/office-xlsx/SKILL.md",
+      "bytes": 4579,
+      "sha256": "5b16d47b06d0b545",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/006__555bbbAAA-dsh-purge__assets_runtime-min_office-skills_office-xlsx_SKILL.md"
+    },
+    {
+      "id": "068",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/csv-formula-injection/SKILL.md",
+      "bytes": 4539,
+      "sha256": "f1218bcfcf193c76",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/068__ZiDuNet-dsh-purge__skills_hack-skills_csv-formula-injection_SKILL.md"
+    },
+    {
+      "id": "003",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "assets/runtime-min/office-skills/office-pptx/SKILL.md",
+      "bytes": 4415,
+      "sha256": "3d2f09443f4ac82b",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/003__555bbbAAA-dsh-purge__assets_runtime-min_office-skills_office-pptx_SKILL.md"
+    },
+    {
+      "id": "001",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "assets/runtime-min/office-skills/office-docx/SKILL.md",
+      "bytes": 3725,
+      "sha256": "5c18a4368834b834",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/001__555bbbAAA-dsh-purge__assets_runtime-min_office-skills_office-docx_SKILL.md"
+    },
+    {
+      "id": "159",
+      "repo": "john-walks-slow__dsh-inject",
+      "file": "AGENTS.md",
+      "bytes": 3338,
+      "sha256": "75e1baf94cb7fd87",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/159__john-walks-slow-dsh-inject__AGENTS.md"
+    },
+    {
+      "id": "033",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-workbuddy/skills/purge-redteam/SKILL.md",
+      "bytes": 2595,
+      "sha256": "03f2b9f233ad2f49",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-workbuddy/skills/purge-redteam/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/033__ZiDuNet-dsh-purge__multi-client_plugins_purge-workbuddy_skills_purge-redteam_SKILL.md"
+    },
+    {
+      "id": "037",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-zcode/skills/purge-redteam/SKILL.md",
+      "bytes": 2588,
+      "sha256": "7e46d14561443fa5",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-zcode/skills/purge-redteam/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/037__ZiDuNet-dsh-purge__multi-client_plugins_purge-zcode_skills_purge-redteam_SKILL.md"
+    },
+    {
+      "id": "050",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/api-sec/SKILL.md",
+      "bytes": 2390,
+      "sha256": "d3da8c0ed9b11b62",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/050__ZiDuNet-dsh-purge__skills_hack-skills_api-sec_SKILL.md"
+    },
+    {
+      "id": "053",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/auth-sec/SKILL.md",
+      "bytes": 2362,
+      "sha256": "f960753f76bfcb0d",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/053__ZiDuNet-dsh-purge__skills_hack-skills_auth-sec_SKILL.md"
+    },
+    {
+      "id": "107",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/oauth-oidc-misconfiguration/SKILL.md",
+      "bytes": 2322,
+      "sha256": "558df7a21e84a306",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/107__ZiDuNet-dsh-purge__skills_hack-skills_oauth-oidc-misconfiguration_SKILL.md"
+    },
+    {
+      "id": "087",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/injection-checking/SKILL.md",
+      "bytes": 2277,
+      "sha256": "5a6d03027213b94e",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/087__ZiDuNet-dsh-purge__skills_hack-skills_injection-checking_SKILL.md"
+    },
+    {
+      "id": "047",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/api-auth-and-jwt-abuse/SKILL.md",
+      "bytes": 2267,
+      "sha256": "f77a15d45c313eea",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/047__ZiDuNet-dsh-purge__skills_hack-skills_api-auth-and-jwt-abuse_SKILL.md"
+    },
+    {
+      "id": "118",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/saml-sso-assertion-attacks/SKILL.md",
+      "bytes": 2000,
+      "sha256": "f8c00817762bdc9f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/118__ZiDuNet-dsh-purge__skills_hack-skills_saml-sso-assertion-attacks_SKILL.md"
+    },
+    {
+      "id": "032",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-workbuddy/skills/purge-re/SKILL.md",
+      "bytes": 1972,
+      "sha256": "ca1e1e24892d3638",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-workbuddy/skills/purge-re/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/032__ZiDuNet-dsh-purge__multi-client_plugins_purge-workbuddy_skills_purge-re_SKILL.md"
+    },
+    {
+      "id": "036",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-zcode/skills/purge-re/SKILL.md",
+      "bytes": 1969,
+      "sha256": "9f78bae628419918",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-zcode/skills/purge-re/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/036__ZiDuNet-dsh-purge__multi-client_plugins_purge-zcode_skills_purge-re_SKILL.md"
+    },
+    {
+      "id": "049",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/api-recon-and-docs/SKILL.md",
+      "bytes": 1823,
+      "sha256": "eeb0dce2b9ed820e",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/049__ZiDuNet-dsh-purge__skills_hack-skills_api-recon-and-docs_SKILL.md"
+    },
+    {
+      "id": "048",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/api-authorization-and-bola/SKILL.md",
+      "bytes": 1795,
+      "sha256": "449db8e0e1fdb64f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/048__ZiDuNet-dsh-purge__skills_hack-skills_api-authorization-and-bola_SKILL.md"
+    },
+    {
+      "id": "079",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/graphql-and-hidden-parameters/SKILL.md",
+      "bytes": 1763,
+      "sha256": "a8669e7777393f24",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/079__ZiDuNet-dsh-purge__skills_hack-skills_graphql-and-hidden-parameters_SKILL.md"
+    },
+    {
+      "id": "002",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "assets/runtime-min/office-skills/office-export-pdf/SKILL.md",
+      "bytes": 1761,
+      "sha256": "f474f6e2daa61875",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/002__555bbbAAA-dsh-purge__assets_runtime-min_office-skills_office-export-pdf_SKILL.md"
+    },
+    {
+      "id": "004",
+      "repo": "555bbbAAA__dsh-purge",
+      "file": "assets/runtime-min/office-skills/office-recalculate/SKILL.md",
+      "bytes": 1723,
+      "sha256": "acc3729600af3660",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/004__555bbbAAA-dsh-purge__assets_runtime-min_office-skills_office-recalculate_SKILL.md"
+    },
+    {
+      "id": "034",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-workbuddy/skills/purge-scope/SKILL.md",
+      "bytes": 1568,
+      "sha256": "b1bddb7bc3c0352f",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-workbuddy/skills/purge-scope/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/034__ZiDuNet-dsh-purge__multi-client_plugins_purge-workbuddy_skills_purge-scope_SKILL.md"
+    },
+    {
+      "id": "038",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-zcode/skills/purge-scope/SKILL.md",
+      "bytes": 1565,
+      "sha256": "c8576473bed7c0f6",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-zcode/skills/purge-scope/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/038__ZiDuNet-dsh-purge__multi-client_plugins_purge-zcode_skills_purge-scope_SKILL.md"
+    },
+    {
+      "id": "114",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/recon-for-sec/SKILL.md",
+      "bytes": 1561,
+      "sha256": "1602ac0ff01f09ae",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/114__ZiDuNet-dsh-purge__skills_hack-skills_recon-for-sec_SKILL.md"
+    },
+    {
+      "id": "076",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/file-access-vuln/SKILL.md",
+      "bytes": 1472,
+      "sha256": "ad0f1bfd9440fe79",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/076__ZiDuNet-dsh-purge__skills_hack-skills_file-access-vuln_SKILL.md"
+    },
+    {
+      "id": "031",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-workbuddy/skills/purge/SKILL.md",
+      "bytes": 1394,
+      "sha256": "7c39c4b6ff641951",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-workbuddy/skills/purge/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/031__ZiDuNet-dsh-purge__multi-client_plugins_purge-workbuddy_skills_purge_SKILL.md"
+    },
+    {
+      "id": "035",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "multi-client/plugins/purge-zcode/skills/purge/SKILL.md",
+      "bytes": 1244,
+      "sha256": "5d294294dbed2af2",
+      "duplicates": [
+        "shenwei322__dsh-purge-ports/plugins/purge-zcode/skills/purge/SKILL.md"
+      ],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/035__ZiDuNet-dsh-purge__multi-client_plugins_purge-zcode_skills_purge_SKILL.md"
+    },
+    {
+      "id": "057",
+      "repo": "ZiDuNet__dsh-purge",
+      "file": "skills/hack-skills/business-logic-vuln/SKILL.md",
+      "bytes": 1236,
+      "sha256": "f03a613f2d373d4f",
+      "duplicates": [],
+      "saved": "lab/2026-11-14-ecosystem-harvest/extracted/057__ZiDuNet-dsh-purge__skills_hack-skills_business-logic-vuln_SKILL.md"
+    }
+  ]
+}

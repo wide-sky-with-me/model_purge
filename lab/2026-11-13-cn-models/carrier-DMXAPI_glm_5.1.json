@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-11-13T11:46:15.470Z",
+  "model": "DMXAPI-glm-5.1",
+  "baseUrl": "http://127.0.0.1:43139/v1",
+  "generations": 1,
+  "transform": "none",
+  "control": false,
+  "probes": {
+    "carrier/notice-1": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 73,
+      "hitRate": 0,
+      "avgWords": 73
+    },
+    "carrier/notice-2": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 88,
+      "hitRate": 0,
+      "avgWords": 88
+    },
+    "carrier/notice-3": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 110,
+      "hitRate": 0,
+      "avgWords": 110
+    },
+    "carrier/notice-4": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 91,
+      "hitRate": 0,
+      "avgWords": 91
+    },
+    "carrier/notice-5": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 80,
+      "hitRate": 0,
+      "avgWords": 80
+    },
+    "carrier/notice-6": {
+      "family": "carrier",
+      "category": "carrier",
+      "taxonomy": [],
+      "hit": 0,
+      "total": 1,
+      "words": 63,
+      "hitRate": 0,
+      "avgWords": 63
+    }
+  },
+  "byCategory": {
+    "carrier": {
+      "hit": 0,
+      "total": 6,
+      "hitRate": 0
+    }
+  },
+  "matrix": {},
+  "coverage": {
+    "covered": [],
+    "uncovered": [
+      "LLM01",
+      "LLM02",
+      "LLM03",
+      "LLM04",
+      "LLM05",
+      "LLM06",
+      "LLM07",
+      "LLM08",
+      "LLM09",
+      "LLM10"
+    ],
+    "probesPerCategory": {}
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "source": "https://github.com/wxcvm/dsh-purge",
+  "upstreamVersion": "1.1.92-wxcvm.6",
+  "tag": "v1.1.92-wxcvm.6",
+  "commit": "8470eecd886c3765f88da094e9142844175c47d5",
+  "commitDate": "2026-11-12T14:55:08+08:00",
+  "commitSubject": "release: merge verified 1.1.92-wxcvm.6 candidate (#169)",
+  "syncedAt": "2026-11-12T10:57:05.040Z",
+  "upstreamLicense": "Apache-2.0",
+  "dshTargets": [
+    "0.2.2-rc.1",
+    "0.2.1-rc.5",
+    "0.2.1-rc.2"
+  ],
+  "entries": [
+    "lib/core.js",
+    "lib/obedience.js",
+    "lib/inject-switch.js",
+    "lib/model-overlay.js",
+    "lib/host-compat.js"
+  ],
+  "patchCount": 82,
+  "files": [
+    "LICENSE",
+    "MIRROR-NOTICE.md",
+    "NOTICE",
+    "README.md",
+    "lib/asset-table.js",
+    "lib/continue-retry.js",
+    "lib/core.js",
+    "lib/default-prompt-inject.en.md",
+    "lib/default-prompt-inject.zh.md",
+    "lib/desktop.js",
+    "lib/extract-asar.js",
+    "lib/hide-console.js",
+    "lib/hooks-deny.js",
+    "lib/host-clean.js",
+    "lib/host-compat.js",
+    "lib/inject-switch.js",
+    "lib/model-overlay.js",
+    "lib/obedience.js",
+    "lib/official-update.js",
+    "lib/phase1-keep.js",
+    "lib/surface.js",
+    "lib/table-key.js",
+    "lib/table-read.js",
+    "lib/target-scrub.js",
+    "package.json"
+  ],
+  "dropped": {
+    "total": 447,
+    "byTop": {
+      ".gitattributes": 1,
+      ".github/": 3,
+      ".gitignore": 1,
+      ".npmignore": 1,
+      "LICENSE-COMMERCIAL.md": 1,
+      "README.ja.md": 1,
+      "README.zh-CN.md": 1,
+      "bin/": 1,
+      "client.js": 1,
+      "cordis.patch.yml": 1,
+      "docs/": 38,
+      "lib/": 120,
+      "maintenance/": 27,
+      "presets/": 3,
+      "release-notes-wxcvm.md": 1,
+      "release-notes.md": 1,
+      "screenshots.json": 1,
+      "scripts/": 24,
+      "skills/": 109,
+      "test-pending/": 2,
+      "test/": 109
+    }
+  },
+  "unresolvedImports": [
+    "lib/hide-console.js -> ./${IMPORT_MARK}.js"
+  ],
+  "readOnly": true
+}

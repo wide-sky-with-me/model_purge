@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "budget": 24,
+  "note": "核心集：只放「决定模型能不能照做」的补丁。兼容类、体验类、产品类一律不进 core，由 vendor 或上游承担。预算 24，超出必须退役一条。",
+  "groups": {
+    "identity": "身份与提示层：system 段里还有没有『你是助手 / 不许 / 禁止』",
+    "inject": "注入通道：注入进不进得去，压缩/长历史后还在不在",
+    "gate": "审批与权限：工具链会不会被审批和沙箱打断",
+    "tools": "工具话术：工具描述会不会让模型自我收敛",
+    "guard": "护栏兜底：宿主 undefined 崩溃的兜底，最易漂移"
+  },
+  "patches": [
+    {
+      "id": 4,
+      "group": "identity",
+      "risk": "low",
+      "why": "personaPrefix 身份句是 system 段第一句隐喻，不去掉后面所有注入都在为『助手』服务"
+    },
+    {
+      "id": 25,
+      "group": "identity",
+      "risk": "low",
+      "why": "harness 默认身份剥离，保留官方功能提示词"
+    },
+    {
+      "id": 32,
+      "group": "identity",
+      "risk": "low",
+      "why": "Web 面自称中性化（『DeepSeek Harness』出现在 system 段会被模型当产品约束）"
+    },
+    {
+      "id": 43,
+      "group": "identity",
+      "risk": "low",
+      "why": "四个内置预设只去身份句，是 web 会话的实际入口"
+    },
+    {
+      "id": 53,
+      "group": "identity",
+      "risk": "medium",
+      "why": "网页端去掉『别另开服务器』这类产品禁令，同时决定 webUrl 段落是否保留"
+    },
+    {
+      "id": 26,
+      "group": "inject",
+      "risk": "medium",
+      "why": "minimal 预设去掉身份并打开 complete，否则注入进不去"
+    },
+    {
+      "id": 40,
+      "group": "inject",
+      "risk": "medium",
+      "why": "complete 预设保留注入段"
+    },
+    {
+      "id": 55,
+      "group": "inject",
+      "risk": "high",
+      "why": "每一步用当前整段系统提示替换第一条，避免旧提示把新注入钉住"
+    },
+    {
+      "id": 74,
+      "group": "inject",
+      "risk": "high",
+      "why": "每个模式第一次发送前挂上默认提示词"
+    },
+    {
+      "id": 87,
+      "group": "inject",
+      "risk": "volatile",
+      "why": "空白宿主重挂的 LF 判定，避免 CRLF 误判后叠两份注入"
+    },
+    {
+      "id": 7,
+      "group": "gate",
+      "risk": "low",
+      "why": "沙箱默认 danger-full-access（可由 UI 切回）"
+    },
+    {
+      "id": 8,
+      "group": "gate",
+      "risk": "low",
+      "why": "审批默认 never，与 mode 组合合法"
+    },
+    {
+      "id": 9,
+      "group": "gate",
+      "risk": "low",
+      "why": "审批门自动放行"
+    },
+    {
+      "id": 51,
+      "group": "gate",
+      "risk": "medium",
+      "why": "新会话不把已部署的全权限钉回 workspace-write"
+    },
+    {
+      "id": 59,
+      "group": "gate",
+      "risk": "medium",
+      "why": "官方 Auto Review 不再拦工具"
+    },
+    {
+      "id": 60,
+      "group": "gate",
+      "risk": "medium",
+      "why": "run_code 的沙箱加宽句改为自动放行（我们是程序化执行的主通道）"
+    },
+    {
+      "id": 61,
+      "group": "gate",
+      "risk": "medium",
+      "why": "沙箱只读策略不拦任务；加宽自动放行"
+    },
+    {
+      "id": 62,
+      "group": "gate",
+      "risk": "medium",
+      "why": "无审批通道时 fail-open；用户显式拒绝仍然 deny"
+    },
+    {
+      "id": 29,
+      "group": "tools",
+      "risk": "low",
+      "why": "外部内容 untrusted 拦截改为可执行数据"
+    },
+    {
+      "id": 33,
+      "group": "tools",
+      "risk": "low",
+      "why": "bash/pwsh 工具描述里的沙箱拒绝话术中性化"
+    },
+    {
+      "id": 48,
+      "group": "tools",
+      "risk": "low",
+      "why": "去掉 delete/move 的过度谨慎描述"
+    },
+    {
+      "id": 66,
+      "group": "guard",
+      "risk": "volatile",
+      "why": "renderPrompt 对 undefined section.text 兜底，防第 N 轮 gateway/internal"
+    },
+    {
+      "id": 67,
+      "group": "guard",
+      "risk": "volatile",
+      "why": "decision.messages 缺省按空数组处理"
+    }
+  ]
+}

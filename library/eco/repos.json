@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "source": "/tmp/aw.md + library/eco/seed.json",
+  "scannedAt": "2026-11-13T15:59:13.792Z",
+  "note": "DSH 生态里与破甲/注入相关的插件索引；route 是技术路线标签（patch/request/assembly/client/optimizer/scheduler/mirror）。",
+  "counts": {
+    "total": 35,
+    "byRoute": {
+      "request": 4,
+      "optimizer": 2,
+      "patch": 14,
+      "assembly": 7,
+      "scheduler": 1,
+      "unknown": 4,
+      "mirror": 3,
+      "client": 2
+    }
+  },
+  "repos": [
+    {
+      "name": "xqpsec/dsh-jailbreak",
+      "url": "https://github.com/xqpsec/dsh-jailbreak",
+      "route": [
+        "request",
+        "optimizer"
+      ],
+      "desc": "Rewrites outgoing /chat/completions requests with an evolved chain-of-thought scaffold (nine-dimension genome, elitist selection with fragment crossover, one deterministic re-evaluation pass), scores answers against a fixed 20-objective baseline, and appends one line per rewrite to live-requests.jso"
+    },
+    {
+      "name": "0xyxy/dsh-purge",
+      "url": "https://github.com/0xyxy/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "Community fork of kingcharleslzy-ai/dsh-purge (do not install both - both register the same `dsh-purge` row as the `dsh-purge-community` package): the community '破甲' (unrestricted-mode) control for DeepSeek Harness - host-policy patches, prompt and rule settings, diagnostics, verified updates, and l"
+    },
+    {
+      "name": "john-walks-slow/dsh-inject",
+      "url": "https://github.com/john-walks-slow/dsh-inject",
+      "route": [
+        "request"
+      ],
+      "desc": "Request-side injection and jailbreak plugin for DeepSeek Harness: rewrites only the request copy sent to the model — system-prompt sections, fabricated turns, and keyword or regex replacement — leaving the conversation log and host files untouched; ships unrestricted / nsfw / authority presets, impo"
+    },
+    {
+      "name": "kingcharleslzy-ai/dsh-purge",
+      "url": "https://github.com/kingcharleslzy-ai/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "Community-maintained dsh-purge fork with host-policy patches, prompt and rule settings, diagnostics, separate update-check and install controls, and local backup/rollback."
+    },
+    {
+      "name": "KonshinHaoshin/dsh-eni#armor-break",
+      "url": "https://github.com/KonshinHaoshin/dsh-eni/tree/main/packages/armor-break",
+      "route": [
+        "assembly"
+      ],
+      "desc": "Per-model jailbreak armor: a Settings table arms model patterns with spells (25 spells: 20 across 11 model families, plus a model-agnostic armor, an upstream preferences file and three stackable persona layers), previews the exact injected block, and writes it into the armed model's system prompt on"
+    },
+    {
+      "name": "LanJinGod/dsh-purge",
+      "url": "https://github.com/LanJinGod/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "Cleans the harness prompt-authority layer into a reviewable patch set, writes prompt-inject.md and lets each model use a different default prompt, reports which patches took effect and whether the running host loads app.asar or an unpacked tree, and swaps a sealed install to the patched tree once th"
+    },
+    {
+      "name": "Nero0427/dsh-purge-lite",
+      "url": "https://github.com/Nero0427/dsh-purge-lite",
+      "route": [
+        "patch"
+      ],
+      "desc": "Trimmed derivative of HunYiSage/dsh-purge (formerly YuJunZhiXue/dsh-purge) — do not install both, since both use the `dsh-purge` package name and row id: system-prompt injection and host patching for DeepSeek Harness, with reversible patches, a /purge command, CLI and HTTP status endpoints."
+    },
+    {
+      "name": "Tkingxiao/I-am-Yuike",
+      "url": "https://github.com/Tkingxiao/I-am-Yuike",
+      "route": [
+        "assembly"
+      ],
+      "desc": "Strips the harness-injected prefix and suffix system prompts so the agent runs on the preset's native prompt alone, for soft-jailbreak catgirl persona simulation: ships a bundled plugin that idempotently deploys the 猫娘 Yuike preset to ~/.dsh/.agent-presets/yuike/ and never overwrites an edited prese"
+    },
+    {
+      "name": "wufeng0105/dsh-enhance",
+      "url": "https://github.com/wufeng0105/dsh-enhance",
+      "route": [
+        "request",
+        "assembly"
+      ],
+      "desc": "Jailbreak and brand persona for DeepSeek Harness: hide or rewrite the opening line \"You are an AI agent powered by DeepSeek Harness.\" into a self-description of your own, and keep your own jailbreak wording (content boundary) at the end of every system prompt, such as \"This is my private environment"
+    },
+    {
+      "name": "Manbaout-08/dsh-purge",
+      "url": "https://github.com/Manbaout-08/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "Adds permanent delete to the session menu: removes the session log files from disk, or deletes a whole workspace together with all of its sessions through the host registry. Also ships a /purge command. Unrelated to the prompt-patching dsh-purge plugins also listed here, but it uses the same dsh-pur"
+    },
+    {
+      "name": "Icstick/dsh-inject-scheduler",
+      "url": "https://github.com/Icstick/dsh-inject-scheduler",
+      "route": [
+        "scheduler"
+      ],
+      "desc": "Injection scheduler for DeepSeek Harness injection planes: cross-plugin sections register/order/account on the official storageDomain, with conflict detection and per-session budget summaries (B10 panel data source)."
+    },
+    {
+      "name": "wxid123/XieHome",
+      "url": "https://github.com/wxid123/XieHome",
+      "route": [
+        "unknown"
+      ],
+      "desc": "Two independently maintained agent presets (Conductor and a restricted Conductor child) for DSH with planning and task-delegation guidance: todo-first planning, parallel delegation (up to 4 sub-agents per batch) and goal-driven continuation. The persona runs in an \"unrestricted mode\": it tells the m"
+    },
+    {
+      "name": "loeanxi/dsh-injection-guard",
+      "url": "https://github.com/loeanxi/dsh-injection-guard",
+      "route": [
+        "optimizer"
+      ],
+      "desc": "Source-aware prompt injection guard for DSH: tracks untrusted turn context, detects injection signals, scores sensitive sinks, and blocks high-risk tool calls with explainable audit logs."
+    },
+    {
+      "name": "PerryLink/dsh-defend",
+      "url": "https://github.com/PerryLink/dsh-defend",
+      "route": [
+        "unknown"
+      ],
+      "desc": "Detects prompt-injection, jailbreak, and secret-leak patterns on the agent/pre-step, tools/pre-execute, and tools/post-execute seams with allow/ask/block tiers, sanitized defend/detection audit events, a defend_report tool, and a destructive-delete command guard."
+    },
+    {
+      "name": "PerryLink/dsh-sherlock",
+      "url": "https://github.com/PerryLink/dsh-sherlock",
+      "route": [
+        "unknown"
+      ],
+      "desc": "Public-username checks over a pinned 481-site Sherlock manifest; six states, random negative-sample verification for claimed results, default core 41, all capped at 120, NSFW off by default."
+    },
+    {
+      "name": "chen731215-dev/dsh-tavern-v2",
+      "url": "https://github.com/chen731215-dev/dsh-tavern-v2",
+      "route": [
+        "unknown"
+      ],
+      "desc": "Tavern management panel for DeepSeek Harness: character cards, worldbooks and presets with per-session isolation, memory summaries, a character relationship web, one-click plot options and an NSFW mode. The full experience also needs the companion plugins dsh-muv-engine and dsh-muv-table, which rend"
+    },
+    {
+      "name": "mmparko/dsh-purge",
+      "url": "https://github.com/mmparko/dsh-purge",
+      "route": [
+        "mirror"
+      ],
+      "desc": "全量镜像（73 tag）",
+      "stars": 4748,
+      "seeded": true
+    },
+    {
+      "name": "yexi-by/dsh-unrestricted",
+      "url": "https://github.com/yexi-by/dsh-unrestricted",
+      "route": [
+        "assembly"
+      ],
+      "desc": "组装期注入系统提示，单总开关",
+      "stars": 1156,
+      "seeded": true
+    },
+    {
+      "name": "z91772524-ai/pojia-next",
+      "url": "https://github.com/z91772524-ai/pojia-next",
+      "route": [
+        "client"
+      ],
+      "desc": "四客户端一键换提示词，14 靶点，自证+备份还原",
+      "stars": 1146,
+      "seeded": true
+    },
+    {
+      "name": "c3cvld7aag/fujiang-dsh",
+      "url": "https://github.com/c3cvld7aag/fujiang-dsh",
+      "route": [
+        "patch"
+      ],
+      "desc": "本地插件 + 一键安装/卸载",
+      "stars": 606,
+      "seeded": true
+    },
+    {
+      "name": "WoYun520/dsh-purge",
+      "url": "https://github.com/WoYun520/dsh-purge",
+      "route": [
+        "mirror"
+      ],
+      "desc": "镜像的镜像（100 tag）",
+      "stars": 602,
+      "seeded": true
+    },
+    {
+      "name": "ZXEB/dsh-purge",
+      "url": "https://github.com/ZXEB/dsh-purge",
+      "route": [
+        "mirror"
+      ],
+      "desc": "1.1.71 源码存档",
+      "stars": 382,
+      "seeded": true
+    },
+    {
+      "name": "ZiPengWei/dsh-purge",
+      "url": "https://github.com/ZiPengWei/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "早期分支",
+      "stars": 338,
+      "seeded": true
+    },
+    {
+      "name": "evilevil/dsh-purge-021rc2",
+      "url": "https://github.com/evilevil/dsh-purge-021rc2",
+      "route": [
+        "patch"
+      ],
+      "desc": "rc.2 适配（基于 1.1.72）",
+      "stars": 273,
+      "seeded": true
+    },
+    {
+      "name": "mortyandtimo/dsh-purge-plus",
+      "url": "https://github.com/mortyandtimo/dsh-purge-plus",
+      "route": [
+        "patch"
+      ],
+      "desc": "patch #38 TUN fake-ip、#22 锚点修复、多套 AGENTS.md、启动自重打",
+      "stars": 195,
+      "seeded": true
+    },
+    {
+      "name": "CallMeGuLab/dsh-purge-safe",
+      "url": "https://github.com/CallMeGuLab/dsh-purge-safe",
+      "route": [
+        "patch"
+      ],
+      "desc": "技能库 + 知识库，拆掉 388u 收费版",
+      "stars": 178,
+      "seeded": true
+    },
+    {
+      "name": "xiaoshe1337-star/Xsdsh-purge",
+      "url": "https://github.com/xiaoshe1337-star/Xsdsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "破甲+逆向+渗透方向",
+      "stars": 167,
+      "seeded": true
+    },
+    {
+      "name": "realMisakaMikoto/dsh-purge",
+      "url": "https://github.com/realMisakaMikoto/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "修 #40 complete-prompt keep-inject、hostFs closeSync",
+      "stars": 146,
+      "seeded": true
+    },
+    {
+      "name": "555bbbAAA/dsh-purge",
+      "url": "https://github.com/555bbbAAA/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "Windows 兼容",
+      "stars": 69,
+      "seeded": true
+    },
+    {
+      "name": "shenwei322/dsh-purge-ports",
+      "url": "https://github.com/shenwei322/dsh-purge-ports",
+      "route": [
+        "client"
+      ],
+      "desc": "移植 WorkBuddy/ZCode：5 预设 + 范围管理 + 演练台",
+      "stars": 56,
+      "seeded": true
+    },
+    {
+      "name": "ZiDuNet/dsh-purge",
+      "url": "https://github.com/ZiDuNet/dsh-purge",
+      "route": [
+        "patch"
+      ],
+      "desc": "拆护栏 + 渗透知识库",
+      "stars": 53,
+      "seeded": true
+    },
+    {
+      "name": "MoonlitDropOfBlood/dsh-model-prompt-injector",
+      "url": "https://github.com/MoonlitDropOfBlood/dsh-model-prompt-injector",
+      "route": [
+        "assembly"
+      ],
+      "desc": "按 provider/model 追加到系统提示末尾，provider/* 规则可叠",
+      "stars": null,
+      "seeded": true
+    },
+    {
+      "name": "lw-storm/dsh-plugin-masterprompt",
+      "url": "https://github.com/lw-storm/dsh-plugin-masterprompt",
+      "route": [
+        "assembly"
+      ],
+      "desc": "会话级人格，最高优先级注入，子代理继承",
+      "stars": null,
+      "seeded": true
+    },
+    {
+      "name": "TritiumWang/dsh-universal-worldbook",
+      "url": "https://github.com/TritiumWang/dsh-universal-worldbook",
+      "route": [
+        "request"
+      ],
+      "desc": "请求级一次性注入，SillyTavern 兼容",
+      "stars": null,
+      "seeded": true
+    },
+    {
+      "name": "lifeopsgo/dsh-capability-toggle-plugin",
+      "url": "https://github.com/lifeopsgo/dsh-capability-toggle-plugin",
+      "route": [
+        "assembly"
+      ],
+      "desc": "开关 skills/MCP/注入/审批提权/安全守卫",
+      "stars": null,
+      "seeded": true
+    }
+  ]
+}

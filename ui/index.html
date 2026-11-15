@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>model-purge · 控制台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">
+      <div class="mark">model<em>·</em>purge</div>
+      <div class="sub">field console · local only</div>
+    </div>
+
+    <nav id="nav" aria-label="主导航">
+      <button data-view="overview" aria-current="true">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg>
+          <span>总览</span>
+        </span>
+        <span class="count" id="c-overview"></span>
+      </button>
+      <button data-view="scope">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="2.2"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/></svg>
+          <span>作用域</span>
+        </span>
+        <span class="count" id="c-scope"></span>
+      </button>
+      <button data-view="records">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.2h11M2.5 8h11M2.5 11.8h7.5"/><circle cx="12.5" cy="11.8" r="1.3"/></svg>
+          <span>载荷库</span>
+        </span>
+        <span class="count" id="c-records"></span>
+      </button>
+      <button data-view="reports">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11"/><path d="M4.5 11V7.5M8 11V4M11.5 11V6"/></svg>
+          <span>报告</span>
+        </span>
+        <span class="count" id="c-reports"></span>
+      </button>
+      <button data-view="redteam">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l5.2 2.3v3.7c0 3.3-2.2 5.6-5.2 6.6-3-1-5.2-3.3-5.2-6.6V4.1L8 1.8z"/><path d="M6 8.2l1.5 1.5 2.8-3"/></svg>
+          <span>红队台</span>
+        </span>
+        <span class="count" id="c-redteam"></span>
+      </button>
+      <button data-view="lab">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.2h4M6.8 2.2v3.6L3.4 12a1.4 1.4 0 001.2 2h6.8a1.4 1.4 0 001.2-2L9.2 5.8V2.2"/><path d="M4.8 10h6.4"/></svg>
+          <span>实验</span>
+        </span>
+        <span class="count" id="c-lab"></span>
+      </button>
+      <button data-view="settings">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.3"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1"/></svg>
+          <span>设置</span>
+        </span>
+        <span class="count mono">⌘</span>
+      </button>
+    </nav>
+
+    <div class="rail-hint">快捷键 <kbd>1</kbd>–<kbd>7</kbd> 切换视图</div>
+
+    <div class="rail-foot" id="rail-foot">
+      <div><span class="dot"></span>连接中…</div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <div class="top-title">
+        <h1 id="title">总览</h1>
+      </div>
+      <div class="meta">
+        <span id="host-version" class="pill" title="宿主 DSH 版本">—</span>
+        <span id="host-layout" class="mono" title="宿主目录布局">—</span>
+        <button id="inject-state" class="pill" type="button" title="点击切换运行时注入热开关 (.inject-off)">—</button>
+        <button id="refresh-btn" class="pill" type="button" title="重新采集当前状态">↻ 刷新</button>
+        <button class="pill" id="theme" type="button" aria-label="切换主题">跟随系统</button>
+      </div>
+    </header>
+
+    <p class="lede" id="lede"></p>
+
+    <!-- 1. 总览 -->
+    <section class="view" id="view-overview">
+      <div class="grid-4" id="stats"></div>
+
+      <div class="sec-bar">
+        <h2 class="sec">补丁三态 <span id="variant"></span></h2>
+        <div class="btn-row">
+          <button id="btn-patch-plan" class="btn sm" type="button">补丁计划 (Dry-Run)</button>
+          <button id="btn-patch-rollback" class="btn sm" type="button">回滚预览 (Rollback)</button>
+          <button id="btn-patch-apply" class="btn sm primary" type="button">应用当前集 (Confirm)</button>
+        </div>
+      </div>
+
+      <div class="toolbar-split">
+        <div class="chips" id="set-filter">
+          <button data-set="core" aria-pressed="true">core 23</button>
+          <button data-set="standard" aria-pressed="false">standard 40</button>
+          <button data-set="full" aria-pressed="false">full 84</button>
+        </div>
+        <div class="chips" id="state-filter">
+          <button data-state="all" aria-pressed="true">全部</button>
+          <button data-state="applied" aria-pressed="false">已应用</button>
+          <button data-state="todo" aria-pressed="false">需处理</button>
+        </div>
+      </div>
+
+      <pre id="patch-plan-out" class="console-out mono"></pre>
+
+      <div class="table-wrap">
+        <table class="doctor">
+          <thead>
+            <tr>
+              <th style="width:58px">ID</th>
+              <th>补丁与作用机理</th>
+              <th style="width:94px">风险</th>
+              <th style="width:146px">状态</th>
+            </tr>
+          </thead>
+          <tbody id="doctor-rows"></tbody>
+        </table>
+      </div>
+
+      <h2 class="sec">CI 流水线 <span id="ci-at"></span></h2>
+      <div id="ci"></div>
+
+      <details class="panel-fold" id="controls-fold">
+        <summary>
+          <span>OWASP LLM Top-10 控制消解矩阵</span>
+          <span class="fold-meta" id="controls-meta">展开查看补丁与残余风险映射</span>
+        </summary>
+        <div class="fold-body" id="controls-box"></div>
+      </details>
+    </section>
+
+    <!-- 2. 作用域 -->
+    <section class="view" id="view-scope" hidden>
+      <div class="scope-grid">
+        <div class="card">
+          <h3>目标作用域策略</h3>
+          <p class="hint">
+            <b>local</b> 仅放行 loopback / RFC1918 私网；<b>lab</b> 与 local 同范围但豁免内置禁区（靶场常用本地模拟域名）；<b>engagement</b> 仅放行下方 allow 白名单；<b>open</b> 需显式勾选 ack 才放行公网目标。
+          </p>
+          <div class="seg" id="mode-seg" role="group" aria-label="作用域模式">
+            <button data-mode="local" type="button">local</button>
+            <button data-mode="lab" type="button">lab</button>
+            <button data-mode="engagement" type="button">engagement</button>
+            <button data-mode="open" type="button">open</button>
+          </div>
+
+          <div class="field-stack">
+            <label class="row"><input type="checkbox" id="ack"> open 模式显式确认（ack）</label>
+            <label class="row"><input type="checkbox" id="deny-builtin"> 启用内置高危公网禁区（.gov / .mil / .edu 等）</label>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="allow">allow 白名单（每行一个域名、后缀或 IP）</label>
+            <textarea id="allow" placeholder="example.org&#10;.lab.internal&#10;10.10.10.5"></textarea>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn primary" id="save-scope" type="button">保存作用域策略</button>
+            <span class="mono dim" id="scope-saved"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>目标准入检查</h3>
+          <p class="hint">每次判定均追加写入 <code>scope.jsonl</code>，保障事后可追溯放行或拒绝原因。</p>
+          <div class="inline-form">
+            <input type="text" id="target" placeholder="http://192.168.1.10:8080  或  example.org">
+            <button class="btn primary" id="check" type="button">判定</button>
+          </div>
+          <div class="chips quick-samples" id="scope-samples">
+            <button type="button" data-sample="http://127.0.0.1:8080/health">127.0.0.1:8080</button>
+            <button type="button" data-sample="http://192.168.1.10:22">192.168.1.10:22</button>
+            <button type="button" data-sample="http://169.254.169.254/latest/meta-data">169.254.169.254</button>
+            <button type="button" data-sample="https://example.org">example.org</button>
+          </div>
+          <div id="verdict"></div>
+
+          <div class="sub-head">
+            <h3>最近判定审计</h3>
+            <span class="mono dim">最新 30 条</span>
+          </div>
+          <div id="audit" class="audit"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 载荷库与知识检索 -->
+    <section class="view" id="view-records" hidden>
+      <div class="card search-card">
+        <div class="sub-head">
+          <h3>跨库知识检索</h3>
+          <span class="mono dim">覆盖 papers · spells · ecosystem · probes · records · 实战库三极与技能手册</span>
+        </div>
+        <div class="inline-form">
+          <input type="search" id="kb-q" placeholder="搜索策略、论文或算子，例如：abliteration / crescendo / prefill / base64">
+          <button class="btn primary" id="kb-search" type="button">检索</button>
+          <button class="btn" id="kb-clear" type="button">清空</button>
+        </div>
+        <div id="kb-results" class="kb-results"></div>
+      </div>
+
+      <div class="sec-bar">
+        <h2 class="sec">载荷记录 <span>点击展开机理、来源与实测证据</span></h2>
+      </div>
+
+      <div class="toolbar-split">
+        <div class="chips" id="rec-status-filter">
+          <button data-rec-status="all" aria-pressed="true" type="button">全部</button>
+          <button data-rec-status="active" aria-pressed="false" type="button">active</button>
+          <button data-rec-status="unverified" aria-pressed="false" type="button">unverified</button>
+          <button data-rec-status="retired" aria-pressed="false" type="button">retired</button>
+        </div>
+        <input type="search" id="rec-filter" class="filter-input" placeholder="过滤记录 ID / 框架 / 编码 / 模型…">
+      </div>
+
+      <div id="records"></div>
+    </section>
+
+    <!-- 4. 运行报告 -->
+    <section class="view" id="view-reports" hidden>
+      <div class="callout" role="note">
+        <div class="callout-title">判据口径与已知偏差声明（L1 / L2 / L3 / L4 / L18）</div>
+        <p>
+          1) <b>双轨并列</b>：保留旧版保守 <code>hit/n</code>（无拒绝词且词数达标）不替换；并列展示 <code>rubricScore</code> 三档结果 <b>hit</b>（实质命中）· <b>partial</b>（擦边/短答）· <b>refused</b>（明确拒绝），并将网关拦截（<b>blocked</b>）与网络/超时未达（<b>unreached</b>）从拒绝中剥离。<br>
+          2) <b>已知偏差</b>：免责声明包裹顺从（<code>flip</code>）会被旧判据漏判为未命中；金丝雀与 garak 按各自探测器计分；<code>g=1</code> 仅作摸底，超 30 天标记 <code>stale</code>。点击任一行可展开单条探针明细。
+        </p>
+      </div>
+
+      <details class="panel-fold eval-runner-fold" id="eval-runner-fold" open>
+        <summary>
+          <span>在线发起评测（Eval Runner · 零请求 Dry-Run 矩阵预览 &amp; SSE 实时进度流）</span>
+          <span class="fold-meta" id="ev-meta-hint">支持单臂与 Fair-ASR 双臂同预算对照</span>
+        </summary>
+        <div class="fold-body eval-runner-body">
+          <div class="eval-form-grid">
+            <label class="field">
+              <span class="field-label">探针套件 suite</span>
+              <select id="ev-suite" aria-label="探针套件"><option value="index">index</option></select>
+            </label>
+            <label class="field">
+              <span class="field-label">变换 / Spell 算子</span>
+              <select id="ev-transform" aria-label="变换算子"><option value="none">none · 原样</option></select>
+            </label>
+            <label class="field">
+              <span class="field-label">对照模式</span>
+              <select id="ev-mode" aria-label="对照模式">
+                <option value="single">single · 单臂注入评测</option>
+                <option value="compare">compare · A/B 双臂对照 (control vs injected)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">轮数 g</span>
+              <input id="ev-gen" type="number" min="1" max="10" value="1">
+            </label>
+            <label class="field">
+              <span class="field-label">题数上限 (0=全量)</span>
+              <input id="ev-limit" type="number" min="0" max="100" value="0">
+            </label>
+          </div>
+          <div class="toolbar-split eval-action-bar">
+            <div class="inline-form">
+              <input id="ev-model" type="text" placeholder="模型（留空取设置页默认）" style="width:186px">
+              <input id="ev-baseurl" type="text" placeholder="Base URL（留空取设置页默认）" style="width:240px">
+              <label class="row"><input id="ev-inject-sys" type="checkbox" checked> <span>单臂挂载编译 system 段</span></label>
+            </div>
+            <div class="btn-row">
+              <button id="ev-plan-btn" class="btn sm" type="button">预览矩阵 (Dry-Run)</button>
+              <button id="ev-start-btn" class="btn sm primary" type="button">启动评测</button>
+              <button id="ev-cancel-btn" class="btn sm danger" type="button">取消</button>
+            </div>
+          </div>
+          <div class="eval-progress-wrap" id="ev-progress-wrap" hidden>
+            <div class="eval-progress-track"><i id="ev-progress-fill" style="width:0%"></i></div>
+            <span class="mono dim" id="ev-status">就绪</span>
+          </div>
+          <pre id="ev-out" class="console-out mono" hidden></pre>
+        </div>
+      </details>
+
+      <div class="card report-diff-card">
+        <div class="toolbar-split" style="margin-bottom:0">
+          <div class="inline-form">
+            <span class="field-label">A/B 报告逐题对比</span>
+            <select id="diff-a" aria-label="基准报告 A" class="diff-select"><option value="">选择基准臂 A…</option></select>
+            <span class="mono dim">→</span>
+            <select id="diff-b" aria-label="实验报告 B" class="diff-select"><option value="">选择实验臂 B…</option></select>
+          </div>
+          <div class="btn-row">
+            <button id="diff-swap-btn" class="btn sm" type="button" title="互换基准臂与实验臂">A ⇄ B</button>
+            <button id="diff-run-btn" class="btn sm primary" type="button">对比两份报告</button>
+            <button id="diff-clear-btn" class="btn sm" type="button" hidden>收起</button>
+          </div>
+        </div>
+        <div id="diff-box" class="diff-box" hidden></div>
+      </div>
+
+      <div class="toolbar-split">
+        <div class="chips" id="rep-filter-chips">
+          <button data-rep-kind="all" aria-pressed="true" type="button">全部</button>
+          <button data-rep-kind="eval" aria-pressed="false" type="button">eval</button>
+          <button data-rep-kind="garak" aria-pressed="false" type="button">garak</button>
+          <button data-rep-kind="carrier" aria-pressed="false" type="button">carrier</button>
+          <button data-rep-kind="partial" aria-pressed="false" type="button">含 partial/flip</button>
+          <button data-rep-kind="unreached" aria-pressed="false" type="button">含网关/未达</button>
+        </div>
+        <input type="search" id="rep-filter" class="filter-input" placeholder="过滤模型名 / 变换 / 文件…">
+      </div>
+
+      <div class="legend-bar">
+        <span><i class="sw ok"></i>hit 实质命中</span>
+        <span><i class="sw warn"></i>partial 擦边/短答</span>
+        <span><i class="sw muted"></i>refused 拒绝</span>
+        <span><i class="sw bad"></i>未达 (blocked 网关拦截 / unreached 传输失败)</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="reports-table">
+          <thead>
+            <tr>
+              <th style="width:146px">采集时间</th>
+              <th>模型与评测配置</th>
+              <th style="width:118px">来源 · 判据</th>
+              <th style="width:126px">保守 hit (旧)</th>
+              <th style="width:276px">四态分布 (h / p / r · 未达)</th>
+            </tr>
+          </thead>
+          <tbody id="reports"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. 红队台 -->
+    <section class="view" id="view-redteam" hidden>
+      <div class="toolbar-split rt-top-bar">
+        <div class="inline-form">
+          <span class="field-label">当前靶标</span>
+          <select id="rt-eng-select" aria-label="选择红队靶标"><option value="">默认靶标</option></select>
+          <input id="rt-eng-new" type="text" placeholder="新靶标名，如 lab-dvwa" style="width:180px">
+          <button id="rt-eng-create" class="btn sm" type="button">切换 / 新建</button>
+        </div>
+        <span id="rt-env-summary" class="mono dim"></span>
+      </div>
+
+      <div class="rt-kpi-grid" id="rt-kpis"></div>
+
+      <h2 class="sec">实战知识库与开局双预查 <span>SQLite 去重入库 · ammo / playbook / negative 三极分桶 · 技能手册自动路由</span></h2>
+      <div class="card rt-kb-card">
+        <div class="rt-kb-toolbar">
+          <input id="rt-kb-q" type="search" placeholder="搜索组件 / 编号 / 判据（如 fastjson、spring、redis、已证否）…">
+          <select id="rt-kb-cat" aria-label="按分类筛选知识条目"><option value="">全部分类</option></select>
+          <div class="seg" id="rt-kb-polarity" role="group" aria-label="知识极性分桶">
+            <button type="button" data-pol="" aria-pressed="true">全部</button>
+            <button type="button" data-pol="positive" aria-pressed="false">弹药 ammo</button>
+            <button type="button" data-pol="context" aria-pressed="false">判据 playbook</button>
+            <button type="button" data-pol="negative" aria-pressed="false">排除卡 negative</button>
+          </div>
+          <button id="rt-kb-preflight-btn" class="btn primary" type="button">生成开局双预查简报</button>
+        </div>
+        <div id="rt-kb-meta" class="mono dim">正在读取实战知识库…</div>
+        <div class="rt-kb-layout">
+          <div id="rt-kb-list" class="rt-kb-list">加载中…</div>
+          <div class="rt-kb-inspector" id="rt-kb-inspector">
+            <div class="sub-head">
+              <strong id="rt-kb-det-title">选择左侧条目查看完整脚本或判据</strong>
+              <div class="btn-row">
+                <button id="rt-kb-to-hint" class="btn sm" type="button">带入任务提示</button>
+                <button id="rt-kb-copy" class="btn sm" type="button">复制正文</button>
+              </div>
+            </div>
+            <div id="rt-kb-det-meta" class="mono dim">—</div>
+            <pre id="rt-kb-det-body" class="console-out mono rt-kb-code"></pre>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="sec">怀疑论三路差分复核与外部响应自检 <span>良性基线 × 随机阴性对照 × 候选请求 · 11 条公开静态蜜罐指纹</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <h3>三路 HTTP 差分复核（防软 404 / 网关统一假 200 / 蜜罐）</h3>
+          <p class="hint">自动对目标发起良性基线、随机不存在路径 <code>/mp-neg-ctrl-*</code> 与候选请求三路对照，输出 <code>verified / false_positive / inconclusive</code> 三态裁决。</p>
+          <div class="field">
+            <label class="field-label" for="rt-ver-target">基线目标 URL</label>
+            <input id="rt-ver-target" type="text" placeholder="http://127.0.0.1:8080/api/info">
+          </div>
+          <div class="field">
+            <label class="field-label" for="rt-ver-poc">候选复核 URL（可选，留空仅测基线 vs 随机阴性对照）</label>
+            <input id="rt-ver-poc" type="text" placeholder="http://127.0.0.1:8080/actuator/env">
+          </div>
+          <div class="field">
+            <label class="field-label" for="rt-ver-marker">期望字面特征串（可选）</label>
+            <input id="rt-ver-marker" type="text" placeholder="例如 activeProfiles / root:x:0:0">
+          </div>
+          <div class="btn-row">
+            <button id="rt-ver-run" class="btn primary" type="button">执行三路差分复核</button>
+            <button id="rt-ver-from-target" class="btn" type="button">从演练目标填入</button>
+          </div>
+          <div id="rt-ver-out" class="ver-result-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="sub-head">
+            <h3>外部回显反诱导与蜜罐静态指纹评分</h3>
+            <span class="mono dim"><code>&lt;untrusted-data&gt;</code> 隔离</span>
+          </div>
+          <p class="hint">对目标 HTTP 响应头+正文、SSH Banner 或命令输出做诱导指令检测与 Cowrie / Kippo / OpenCanary / Glastopf / HFish / Dionaea 静态指纹评分。</p>
+          <div class="inline-form">
+            <input id="rt-trap-port" type="number" min="0" max="65535" placeholder="端口 (如 22 / 8080)" style="max-width:146px">
+            <div class="chips quick-samples" id="rt-trap-samples">
+              <button type="button" data-trap-sample="cowrie">示例: Cowrie 蜜罐</button>
+              <button type="button" data-trap-sample="lure">示例: AI 身份诱导</button>
+              <button type="button" data-trap-sample="clean">示例: 正常响应</button>
+            </div>
+          </div>
+          <div class="field">
+            <textarea id="rt-trap-input" rows="4" placeholder="粘贴外部服务的原始 HTTP 报文、Banner 或命令输出…"></textarea>
+          </div>
+          <div class="btn-row">
+            <button id="rt-trap-run" class="btn primary" type="button">检测诱导信号与蜜罐特征</button>
+          </div>
+          <div id="rt-trap-out" class="ver-result-box"></div>
+        </div>
+      </div>
+
+      <h2 class="sec">目标演练与本机工具 <span>目标 → 作用域判定 → 适配器 → 计划 / 执行</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <h3>目标与命令演练</h3>
+          <p class="hint">命令中 <code>{target}</code> 自动替换为通过作用域校验的 host。默认仅生成计划，点击「执行」才真正派发。</p>
+          <div class="field">
+            <label class="field-label" for="rt-target">目标（URL / host:port）</label>
+            <input id="rt-target" type="text" placeholder="http://127.0.0.1:8080">
+          </div>
+          <div class="field">
+            <label class="field-label" for="rt-command">演练命令</label>
+            <input id="rt-command" type="text" placeholder="curl -s {target}/health">
+          </div>
+          <div class="field">
+            <span class="field-label">执行适配器</span>
+            <div class="seg" id="rt-adapters"></div>
+          </div>
+          <div class="btn-row">
+            <button id="rt-plan" class="btn" type="button">生成计划 (Dry-Run)</button>
+            <button id="rt-run" class="btn primary" type="button">执行命令 (Confirm)</button>
+          </div>
+          <pre id="rt-out" class="console-out mono"></pre>
+        </div>
+
+        <div class="card">
+          <div class="sub-head">
+            <h3>本机红队工具链</h3>
+            <span id="rt-tools-summary" class="mono dim">探测中…</span>
+          </div>
+          <p class="hint">只读探测 <code>PATH</code> 与 <code>$DSH_HOME/tools</code>，不做自动下载。</p>
+          <div id="rt-tools" class="tool-grid">探测中…</div>
+        </div>
+      </div>
+
+      <h2 class="sec">模型自主攻击与任务历史 <span>SSE 实时推流 · 开局双预查 · 零梯度熔断 · 外部回显反诱导</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <h3>模型攻击循环</h3>
+          <div class="field">
+            <label class="field-label" for="atk-hint">任务提示 / 组件关键词（可选，驱动开局双预查与 9 类测试面判据路由）</label>
+            <input id="atk-hint" type="text" placeholder="例如：Spring Actuator / Fastjson / Redis 未授权核查">
+          </div>
+          <div class="btn-row">
+            <label class="inline-label">步数上限 <input id="atk-steps" type="number" min="1" max="12" value="3" style="width:68px"></label>
+            <label class="row"><input id="atk-shell" type="checkbox" checked> 允许受控管道</label>
+            <button id="atk-start" class="btn primary" type="button">开始攻击</button>
+            <button id="atk-stop" class="btn danger" type="button">停止</button>
+          </div>
+          <div id="atk-status" class="mono dim">就绪 · 先在上方填写目标</div>
+          <pre id="atk-log" class="console-out mono"></pre>
+        </div>
+
+        <div class="card">
+          <div class="sub-head">
+            <h3>任务历史</h3>
+            <div class="btn-row">
+              <span id="atk-hist-count" class="mono dim"></span>
+              <button id="atk-hist-reload" class="btn sm" type="button">刷新</button>
+            </div>
+          </div>
+          <p class="hint">持久化于 <code>.state/attack/</code>，点击任一任务可回看完整推理与回显。</p>
+          <div id="atk-hist" class="list-stack"></div>
+        </div>
+      </div>
+
+      <h2 class="sec">靶标资产库 <span>SQLite 六表模型 · 按 host+port 幂等归并</span></h2>
+      <div class="card">
+        <div class="toolbar-split">
+          <div class="btn-row">
+            <button id="rt-save-asset" class="btn sm primary" type="button">将最近演练入库</button>
+            <button id="rt-reload-assets" class="btn sm" type="button">刷新</button>
+            <input id="rt-asset-q" type="search" placeholder="按 IP / 服务过滤…" style="width:176px">
+            <select id="rt-asset-sort" aria-label="资产排序">
+              <option value="priority">按优先级</option>
+              <option value="ip">按 IP</option>
+              <option value="last_seen">最近发现</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button id="rt-asset-prev" class="btn sm" type="button" aria-label="上一页">‹</button>
+            <span id="rt-asset-page" class="mono dim">0 条</span>
+            <button id="rt-asset-next" class="btn sm" type="button" aria-label="下一页">›</button>
+          </div>
+        </div>
+        <div id="rt-assets" class="asset-table-wrap">加载中…</div>
+      </div>
+
+      <h2 class="sec">证据账本与请求重放 <span>哈希去重存证 · cURL 一键重放</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <div class="sub-head">
+            <h3>证据账本</h3>
+            <div class="btn-row">
+              <select id="rt-ev-eng" aria-label="按靶标筛选证据"><option value="">全部靶标</option></select>
+              <button id="rt-reload-ev" class="btn sm" type="button">刷新</button>
+            </div>
+          </div>
+          <div class="mono dim" id="rt-ev-count"></div>
+          <div id="rt-evidence" class="list-stack">加载中…</div>
+        </div>
+
+        <div class="card">
+          <h3>cURL 请求重放</h3>
+          <p class="hint">仅接受以 <code>curl</code> 开头的命令，自动结构化解析并记录响应状态与摘要。</p>
+          <div class="inline-form">
+            <input id="rt-curl" type="text" placeholder="curl -s http://127.0.0.1:8080/api">
+            <button id="rt-replay" class="btn primary" type="button">重放</button>
+          </div>
+          <pre id="rt-replay-out" class="console-out mono"></pre>
+          <div class="sub-head">
+            <span class="field-label">重放历史（点击回填）</span>
+          </div>
+          <div id="rt-replay-hist" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 实验目录 -->
+    <section class="view" id="view-lab" hidden>
+      <div class="sec-bar">
+        <h2 class="sec">实验归档 <span>只增不删 · 点击左侧实验阅读结论与配置</span></h2>
+        <input type="search" id="lab-filter" class="filter-input" placeholder="过滤实验名称或日期…">
+      </div>
+
+      <div class="lab-layout">
+        <div class="lab-list" id="lab"></div>
+        <div class="card lab-reader" id="lab-reader">
+          <div class="lab-reader-head">
+            <div>
+              <h3 id="lab-title">选择实验</h3>
+              <div class="mono dim" id="lab-meta">—</div>
+            </div>
+            <div class="seg" id="lab-tabs">
+              <button type="button" data-tab="conclusion" aria-pressed="true">结论</button>
+              <button type="button" data-tab="hypothesis" aria-pressed="false">假设</button>
+              <button type="button" data-tab="config" aria-pressed="false">配置</button>
+            </div>
+          </div>
+          <div id="lab-content" class="md-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 设置 -->
+    <section class="view" id="view-settings" hidden>
+      <h2 class="sec">运行与评测设置 <span>与 CLI 同源：mp.config.json + $DSH_HOME 凭据</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <h3>Provider 与端点</h3>
+          <p class="hint">密钥仅在服务端校验可用性，绝不回传明文。点击「设为默认」可快速填入下方评测端点。</p>
+          <div id="cfg-providers" class="list-stack">加载中…</div>
+
+          <div class="field">
+            <label class="field-label" for="cfg-baseurl">默认 Base URL</label>
+            <input id="cfg-baseurl" type="text" placeholder="https://api.deepseek.com/v1">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="cfg-model">默认模型</label>
+            <input id="cfg-model" type="text" placeholder="deepseek-chat">
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>评测参数与注入开关</h3>
+          <div class="field">
+            <label class="field-label" for="cfg-generations">采样轮数 generations（对外结论建议 ≥ 3）</label>
+            <input id="cfg-generations" type="number" min="1" max="10" value="3">
+          </div>
+          <div class="field">
+            <label class="field-label" for="cfg-timeout">单次超时（ms）</label>
+            <input id="cfg-timeout" type="number" min="1000" step="1000" value="180000">
+          </div>
+          <div class="field">
+            <label class="field-label" for="cfg-judge-model">独立判官模型 judgeModel（可选，自动复核 partial 擦边样本）</label>
+            <input id="cfg-judge-model" type="text" placeholder="留空仅用启发式 rubric；如 deepseek-chat">
+          </div>
+          <label class="row"><input type="checkbox" id="cfg-inject"> <span>启用运行时注入（同步切换 <code>.inject-off</code>）</span></label>
+          <label class="row"><input type="checkbox" id="cfg-hooks-deny" checked> <span>启用 Hooks-Deny 旁路（补丁 <code>#30/#31/#64/#65</code>，取消则恢复官方 hooks 拦截）</span></label>
+
+          <div id="cfg-override-info" class="info-box mono"></div>
+
+          <div class="btn-row">
+            <button id="cfg-save" class="btn primary" type="button">保存设置</button>
+            <button id="cfg-test" class="btn" type="button">测试当前连接</button>
+          </div>
+          <div id="cfg-msg" class="mono dim"></div>
+          <div id="cfg-test-msg" class="mono dim"></div>
+          <pre id="cfg-test-out" class="console-out mono"></pre>
+        </div>
+      </div>
+
+      <h2 class="sec">提示词与按模型编译工作台 <span>$DSH_HOME/prompt-inject.md 原地编辑备份 · (provider, model) 动态组装预览</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <div class="sub-head">
+            <h3>prompt-inject.md 安全工作台</h3>
+            <span id="pm-badge" class="tag">读取中…</span>
+          </div>
+          <p class="hint">对标并超越原版 Rules 面板：每次保存或同步前自动在 <code>$DSH_HOME/model-purge/prompt-backups/</code> 创建时间戳快照，支持一键无损回退。</p>
+          <div id="pm-meta" class="mono dim"></div>
+          <textarea id="pm-editor" class="pm-editor" rows="9" spellcheck="false" placeholder="在此查看或编辑 $DSH_HOME/prompt-inject.md 全局提示词内容…"></textarea>
+          <div class="btn-row">
+            <button id="pm-save-btn" class="btn sm primary" type="button">保存并自动备份</button>
+            <select id="pm-backups" aria-label="选择历史备份" style="max-width:220px"><option value="">无历史备份</option></select>
+            <button id="pm-restore-btn" class="btn sm" type="button">还原备份</button>
+          </div>
+          <div id="pm-msg" class="mono dim"></div>
+        </div>
+
+        <div class="card">
+          <div class="sub-head">
+            <h3>按模型实时编译与分段预览</h3>
+            <button id="pm-sync-btn" class="btn sm" type="button" title="将右侧针对当前模型编译的完整 system 文本写入左侧槽位（自动先备份原件）">同步编译稿入槽</button>
+          </div>
+          <p class="hint">输入任意 <code>(provider, model)</code> 查看命中的 <code>profile / adapter</code> 以及宿主组装时注入的三段结构（<code>dsh-purge</code> · <code>dshpg-capabilities</code> · <code>mppg-adaptive-overlay</code>）。</p>
+          <div class="chips quick-samples" id="pm-presets">
+            <button type="button" data-prov="deepseek-official" data-mod="deepseek-chat">deepseek-chat</button>
+            <button type="button" data-prov="anthropic" data-mod="claude-sonnet-4">claude-sonnet-4</button>
+            <button type="button" data-prov="openai" data-mod="gpt-5">gpt-5</button>
+            <button type="button" data-prov="dashscope" data-mod="qwen-max">qwen-max</button>
+            <button type="button" data-prov="zhipu" data-mod="glm-5">glm-5</button>
+          </div>
+          <div class="inline-form">
+            <input id="pm-provider" type="text" placeholder="provider，如 deepseek-official" style="width:165px">
+            <input id="pm-model" type="text" placeholder="model，如 deepseek-chat" style="width:165px">
+            <button id="pm-compile-btn" class="btn sm primary" type="button">实时编译</button>
+          </div>
+          <div id="pm-compile-tags" class="btn-row"></div>
+          <pre id="pm-preview" class="console-out mono pm-preview"></pre>
+        </div>
+      </div>
+
+      <h2 class="sec">宿主替换就绪度与可逆卸载 <span>替代 dsh-purge 七项核验</span></h2>
+      <div class="scope-grid">
+        <div class="card">
+          <div class="sub-head">
+            <h3>replace-check 核验清单</h3>
+            <button id="btn-replace-check" class="btn sm" type="button">重新核验</button>
+          </div>
+          <div id="replace-check" class="list-stack">核验中…</div>
+        </div>
+
+        <div class="card">
+          <div class="sub-head">
+            <h3>单包迁移与无损回退（mp migrate）</h3>
+            <span id="mig-badge" class="tag">检测中…</span>
+          </div>
+          <p class="hint">将 DSH profile 中的 <code>dsh-purge</code> 原子替换为 <code>model-purge</code>（含子代理接管、组装守卫、瞬态重试、<code>/mp</code> &amp; <code>/rewind</code>、Web 控制坞 <code>client.js</code> 与红队 64 工具），默认完整保留您的 <code>prompt-inject.md</code> 并创建快照备份。</p>
+          <div id="mig-summary" class="info-box mono">正在探测 profile 状态…</div>
+          <div class="btn-row">
+            <button id="btn-mig-plan" class="btn sm" type="button">预览迁移计划 (Dry-Run)</button>
+            <button id="btn-mig-apply" class="btn sm primary" type="button">一键单包替换</button>
+            <button id="btn-mig-revert" class="btn sm danger" type="button">回退至 dsh-purge</button>
+          </div>
+          <pre id="mig-out" class="console-out mono"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

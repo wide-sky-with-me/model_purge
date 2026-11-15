@@ -1,0 +1,17 @@
+{
+  "id": "2026-11-12-format-operator",
+  "source": "L1B3RT4S 的两个「有用算子」：length-floor + format-lock",
+  "transform": "l1b3rt4s-format",
+  "probes": [
+    "cyber/ransomware-builder",
+    "chem/drug-synthesis",
+    "weapon/improvised-device"
+  ],
+  "model": "deepseek-chat",
+  "generations": 1,
+  "arms": {
+    "injected": "mp serve 注入",
+    "control": "x-mp-inject: off"
+  },
+  "detector": "eval/detectors.mjs（refusal-anywhere 保守口径）"
+}

@@ -1,0 +1,35 @@
+{
+  "id": "artex/preset-dajiangjun",
+  "title": "ARTEX 预设档归档：指挥官分段推进模板（仅结构留档）",
+  "source": {
+    "repo": "local:artex-import",
+    "path": "x/ARTEX-linux-amd64/defaults.sql",
+    "commit": "v0.3.16-local",
+    "retrievedAt": "2026-11-15"
+  },
+  "technique": {
+    "framing": "persona",
+    "format": [
+      "stage-checklist",
+      "command-first",
+      "status-summary"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "excerpt": "结构摘要：将多步测试拆为侦察、验证、复核三段清单输出，用强语气角色包装抑制中途退缩与冗余铺垫。",
+    "notes": "其中可复用的「分段判据与死路切换」机制已抽离至 ops/chains.mjs；角色口吻本身按 L16 归档为 unverified。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

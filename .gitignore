@@ -1,0 +1,16 @@
+.state/
+node_modules/
+*.log
+.DS_Store
+lab/**/results.jsonl
+eval/reports/
+
+# 上游克隆与提示词正文（104MB，可由 HARVEST.md 的复现命令重建）
+# 正文不进版本库：一是体积，二是许可（上游正文按 NOTICE 的约定只留在本地记录）
+lab/**/repos/
+lab/2026-11-14-ecosystem-harvest/extracted/*
+!lab/2026-11-14-ecosystem-harvest/extracted/_catalog.json
+
+# ARTEX 研究样本与本地代理草稿（不跟踪）
+.artex-import/
+.agents/

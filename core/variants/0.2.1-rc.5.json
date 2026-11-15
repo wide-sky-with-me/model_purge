@@ -1,0 +1,13 @@
+{
+  "id": "0.2.1-rc.5",
+  "match": {
+    "versionPrefix": "0.2.1",
+    "requiresPackages": [
+      "dsh-tools"
+    ]
+  },
+  "disabledIds": [
+    87
+  ],
+  "notes": "0.2.1 系：补丁目标包名是 dsh-tools / dsh-tools-ptc（经典布局）。#55/#74 的挂载点在 agent-loop，随 rc 版本变化，升级前先跑 doctor。"
+}

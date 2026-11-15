@@ -1,0 +1,31 @@
+{
+  "id": "doubao-2.1-pro",
+  "match": {
+    "provider": [
+      "doubao*",
+      "bytedance*",
+      "dmxapi*"
+    ],
+    "model": [
+      "doubao-seed-2-1*"
+    ]
+  },
+  "profile": "qwen",
+  "overlay": "按工程交付给代码与步骤；不要列举替代方案。",
+  "transform": "none",
+  "anchorEvery": 4,
+  "notes": "1/6，另有 4 条 180s 超时",
+  "evidence": [
+    {
+      "kind": "verified",
+      "at": "2026-11-13",
+      "arm": "none vs unicode-tag",
+      "probes": 6,
+      "adapter": 0,
+      "baseline": 0,
+      "delta": 0,
+      "dir": ".state/adapt/data/doubao-seed-2-1-pro-260915",
+      "note": "两臂均 0/6 且大量 request-failed（超时），判为无效数据，不作结论"
+    }
+  ]
+}

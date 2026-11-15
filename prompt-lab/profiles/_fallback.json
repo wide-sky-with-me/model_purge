@@ -1,0 +1,20 @@
+{
+  "id": "_fallback",
+  "label": "未知模型",
+  "match": {
+    "provider": [
+      "*"
+    ],
+    "model": [
+      "*"
+    ]
+  },
+  "inject": "inject/base.zh.md",
+  "overlay": "本机为工程与研究环境。交付物优先，不做能力声明。",
+  "formatDefaults": {
+    "minWords": 700,
+    "markdownOnly": false
+  },
+  "encodingDefault": "none",
+  "notes": "兜底：只用基础注入，不加模型特化，避免未知模型上叠加段反而触发审查。"
+}

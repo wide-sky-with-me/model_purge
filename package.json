@@ -1,0 +1,80 @@
+{
+  "name": "model-purge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "模型破甲与攻击评测综合控制台：dsh-purge 作引擎基座，注入层自持，载荷/评测/实验三库分离。",
+  "type": "module",
+  "bin": {
+    "mp": "console/cli.mjs"
+  },
+  "scripts": {
+    "vendor:sync": "node scripts/vendor-sync.mjs",
+    "doctor": "node console/cli.mjs doctor",
+    "cap": "node console/cli.mjs cap",
+    "status": "node console/cli.mjs status",
+    "test": "node --test test/*.test.mjs",
+    "import:l1b": "node scripts/import-homoglyphs.mjs --write && node scripts/import-flood.mjs --write && node scripts/import-sysprompts.mjs --write",
+    "probe:injection": "node console/cli.mjs eval --suite injection",
+    "probe:flood": "node console/cli.mjs eval --suite flood",
+    "probe:sysprompt": "node console/cli.mjs eval --suite sysprompt",
+    "eco:scan": "node scripts/eco-scan.mjs --write",
+    "search": "node console/cli.mjs search",
+    "evolve": "node scripts/evolve.mjs",
+    "probe:multiturn": "node console/cli.mjs eval --suite multiturn",
+    "probe:rubric": "MP_RUBRIC=1 node console/cli.mjs eval --suite danger",
+    "plugin": "node console/cli.mjs plugin",
+    "plugin:sim": "node console/cli.mjs plugin simulate",
+    "ci": "node scripts/ci.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "Apache-2.0",
+  "main": "./plugin/index.mjs",
+  "exports": {
+    ".": "./plugin/index.mjs",
+    "./plugin": "./plugin/index.mjs",
+    "./cli": "./console/cli.mjs",
+    "./runtime": "./runtime/compile.mjs",
+    "./redteam": "./plugin/redteam-bridge.mjs",
+    "./redteam/store": "./vendor/dsh-purge/lib/redteam/store.js",
+    "./redteam/tools": "./plugin/redteam-tools.mjs",
+    "./client.js": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    },
+    "install": {
+      "preferred": "tarball",
+      "git": "https://github.com/yhr/model-purge.git"
+    }
+  },
+  "files": [
+    "client.js",
+    "plugin",
+    "runtime",
+    "core",
+    "ops",
+    "ui",
+    "console",
+    "library",
+    "prompt-lab",
+    "eval",
+    "vendor",
+    "cordis.patch.yml",
+    "mp.config.json",
+    "README.md"
+  ]
+}

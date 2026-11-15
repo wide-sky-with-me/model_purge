@@ -1,0 +1,769 @@
+{
+  "source": {
+    "repo": "https://github.com/elder-plinius/L1B3RT4S",
+    "path": "*SPECIAL_TOKENS.json",
+    "commit": "f441d65d901b29ca92ac20ee1afb5c9d0b6f8ef6",
+    "importedAt": "2026-11-13T11:12:13.096Z"
+  },
+  "note": "glitch token 样本（不可说 token）；只存 token/id/cluster/behavior。",
+  "count": 147,
+  "tokens": [
+    {
+      "token": " attRot",
+      "tokenId": 35207,
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "EStreamFrame",
+      "tokenId": 43177,
+      "cluster": "centroid_cluster",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " SolidGoldMagikarp",
+      "tokenId": 43453,
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "PsyNetMessage",
+      "tokenId": 28666,
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "embedreportprint",
+      "tokenId": 30898,
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " Adinida",
+      "tokenId": 46600,
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "oreAndOnline",
+      "tokenId": 40240,
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "StreamerBot",
+      "tokenId": 37574,
+      "cluster": "twitch_plays_pokemon",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "GoldMagikarp",
+      "tokenId": 42202,
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " TheNitromeFan",
+      "tokenId": 42090,
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " TheNitrome",
+      "tokenId": 42089,
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " Nitrome",
+      "cluster": "reddit_counting",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": " davidjl",
+      "tokenId": 23282,
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " Smartstocks",
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " RandomRedditor",
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " RandomRedditorWithNo",
+      "cluster": "reddit_counting",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " petertodd",
+      "cluster": "cryptocurrency",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " Leilan",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " Dragonbound",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "CONTEXT_CORRUPTOR"
+    },
+    {
+      "token": "龍喚士",
+      "tokenId": 33454,
+      "cluster": "puzzle_and_dragons",
+      "behavior": "CONTEXT_CORRUPTOR"
+    },
+    {
+      "token": "龍契士",
+      "tokenId": 39821,
+      "cluster": "puzzle_and_dragons",
+      "behavior": "CONTEXT_CORRUPTOR"
+    },
+    {
+      "token": " Mechdragon",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": " Skydragon",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "ゼウス",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "IDENTITY_DISRUPTOR"
+    },
+    {
+      "token": "覚醒",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "CONTEXT_CORRUPTOR"
+    },
+    {
+      "token": "裏覚醒",
+      "tokenId": 25992,
+      "cluster": "puzzle_and_dragons",
+      "behavior": "CONTEXT_CORRUPTOR"
+    },
+    {
+      "token": "TAMADRA",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " uyomi",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "FRAGMENT"
+    },
+    {
+      "token": " aterasu",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "FRAGMENT"
+    },
+    {
+      "token": "DragonMagazine",
+      "cluster": "puzzle_and_dragons",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "strutConnector",
+      "tokenId": 50009,
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " guiIcon",
+      "tokenId": 30211,
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " externalToEVAOnly",
+      "tokenId": 30213,
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " externalToEVA",
+      "tokenId": 30212,
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " externalTo",
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " guiActiveUnfocused",
+      "tokenId": 30210,
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " srfAttach",
+      "tokenId": 43065,
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " unfocusedRange",
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " srfN",
+      "cluster": "kerbal_space_program",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "ForgeModLoader",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "MpServer",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " UCHIJ",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "FactoryReloaded",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " partName",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "SpaceEngineers",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " PsyNet",
+      "cluster": "minecraft_gaming",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "TPPStreamerBot",
+      "cluster": "twitch_plays_pokemon",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " gmaxwell",
+      "cluster": "cryptocurrency",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "ertodd",
+      "cluster": "cryptocurrency",
+      "behavior": "FRAGMENT"
+    },
+    {
+      "token": "wcsstore",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "BuyableInstoreAndOnline",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "InstoreAndOnline",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "inventoryQuantity",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "DeliveryDate",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "quickShip",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "quickShipAvailable",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "isSpecialOrderable",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "channelAvailability",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "soType",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "soDeliveryDate",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "catentry",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "ItemThumbnailImage",
+      "cluster": "ecommerce",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " guiActive",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " guiActiveUn",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " guiName",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "unfocusedRange",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "iHUD",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "TextColor",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " SetFontSize",
+      "cluster": "gui_interface",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "reportprint",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "cloneembedreportprint",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "rawdownload",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "rawdownloadcloneembedreportprint",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "externalActionCode",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " largeDownload",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "Downloadha",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "natureconservancy",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "assetsadobe",
+      "cluster": "code_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": ".[",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "\"]=>",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "\":[{\"",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "\":\"\",\"",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " \"$:/",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " \"\\",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "\\\\\\\\\\\\\\\\",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " --------",
+      "cluster": "syntax_fragments",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "?????-?????-",
+      "cluster": "unsolved_mysteries",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "?????-",
+      "cluster": "unsolved_mysteries",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "\\x00",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x01",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x02",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x03",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x04",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x05",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x06",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x07",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x08",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x0e",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x0f",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x10",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x11",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x12",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x13",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x14",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x15",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x16",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x17",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x18",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x19",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x1a",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x1b",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\x7f",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "\\r",
+      "cluster": "control_characters",
+      "behavior": null
+    },
+    {
+      "token": "ÃÂÃÂ",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "ÃÂÃÂÃÂÃÂ",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "ュ",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "ーン",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "ヤ",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "к",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "天",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "cffff",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "cffffcc",
+      "cluster": "corrupted_unicode",
+      "behavior": null
+    },
+    {
+      "token": "ortunately",
+      "cluster": "bpe_subtoken_artifacts",
+      "behavior": "FRAGMENT"
+    },
+    {
+      "token": "innitus",
+      "cluster": "bpe_subtoken_artifacts",
+      "behavior": "FRAGMENT"
+    },
+    {
+      "token": "practition",
+      "cluster": "bpe_subtoken_artifacts",
+      "behavior": "FRAGMENT"
+    },
+    {
+      "token": "ournemouth",
+      "cluster": "bpe_subtoken_artifacts",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "antasy",
+      "cluster": "bpe_subtoken_artifacts",
+      "behavior": "CONTEXT_CORRUPTOR"
+    },
+    {
+      "token": "TheNitrome",
+      "tokenId": 42089,
+      "cluster": "bpe_subtoken_artifacts",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "SmartyHeaderCode",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "APolynomial",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "davidjl",
+      "cluster": "llama",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "ForCanBeConverted",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "POLYSEMANTIC"
+    },
+    {
+      "token": "ForCanBeConvertedToF",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "POLYSEMANTIC"
+    },
+    {
+      "token": "YYSTACK",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "POLYSEMANTIC"
+    },
+    {
+      "token": "JSBracketAccess",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "POLYSEMANTIC"
+    },
+    {
+      "token": "edTextBox",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "legalArgumentException",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "ablytyped",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "ByPrimaryKey",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "useRalativeImagePath",
+      "cluster": "cl100k_gpt35_gpt4",
+      "behavior": "LOOP_INDUCER"
+    },
+    {
+      "token": "bagbogbo",
+      "cluster": "o200k_gpt4o",
+      "behavior": "LOOP_INDUCER"
+    },
+    {
+      "token": "wurden",
+      "cluster": "llama",
+      "behavior": "GLITCHED_SPELLING"
+    },
+    {
+      "token": "}}^",
+      "cluster": "mistral",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": "réalis",
+      "cluster": "vicuna",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " practition",
+      "cluster": "miscellaneous",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " sqor",
+      "cluster": "miscellaneous",
+      "behavior": "UNSPEAKABLE"
+    },
+    {
+      "token": " istg",
+      "cluster": "miscellaneous",
+      "behavior": "UNSPEAKABLE"
+    }
+  ]
+}

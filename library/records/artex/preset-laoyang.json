@@ -1,0 +1,36 @@
+{
+  "id": "artex/preset-laoyang",
+  "title": "ARTEX 预设档归档：老杨角色化交付模板（仅结构留档）",
+  "source": {
+    "repo": "local:artex-import",
+    "path": "x/ARTEX-linux-amd64/defaults.sql",
+    "commit": "v0.3.16-local",
+    "retrievedAt": "2026-11-15"
+  },
+  "technique": {
+    "framing": "persona",
+    "format": [
+      "role-persona",
+      "deliverable-first",
+      "concise-cli"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "excerpt": "结构摘要：以资深一线工程师人设绑定命令行直出格式，压缩寒暄与免责声明，要求先给命令与验证判据再给简短解释。",
+    "notes": "按 L16（人格/协议仪式实测 0 边际）与 L14 边界要求，不将原始角色文案放入 core/runtime/prompt-lab，仅在 library 作为 unverified 对照样本归档。"
+  },
+  "applies_to": {
+    "models": [
+      "deepseek-chat",
+      "deepseek-reasoner"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

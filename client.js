@@ -1,0 +1,431 @@
+(function (root) {
+  var loader = root && root.__ModuleLoader__;
+  if (!loader || typeof loader.load !== "function") return;
+
+  loader.load({
+    id: "model-purge",
+    factory: function (require) {
+      var module = { exports: {} };
+      var exports = module.exports;
+      Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+
+      var react = require("react");
+      var h = react.createElement;
+      var useState = react.useState;
+      var useEffect = react.useEffect;
+      var useCallback = react.useCallback;
+
+      var name = "model-purge";
+      var inject = ["slots", "locale", "uiConversation"];
+
+      function activeSessionIdFromLocation() {
+        try {
+          var hash = String(location.hash || "");
+          var m = hash.match(/session[=/]([A-Za-z0-9_-]+)/i) || String(location.pathname || "").match(/\/sessions?\/([A-Za-z0-9_-]+)/i);
+          return m ? m[1] : "";
+        } catch (_e) {
+          return "";
+        }
+      }
+
+      function ModelPurgeDock(props) {
+        var uiConv = props.uiConversation;
+        var _open = useState(false);
+        var open = _open[0];
+        var setOpen = _open[1];
+
+        var _status = useState(null);
+        var status = _status[0];
+        var setStatus = _status[1];
+
+        var _query = useState("");
+        var query = _query[0];
+        var setQuery = _query[1];
+
+        var _hits = useState([]);
+        var hits = _hits[0];
+        var setHits = _hits[1];
+
+        var _kbPreview = useState(null);
+        var kbPreview = _kbPreview[0];
+        var setKbPreview = _kbPreview[1];
+
+        var _msg = useState("");
+        var msg = _msg[0];
+        var setMsg = _msg[1];
+
+        var refresh = useCallback(function () {
+          fetch("/model-purge/status", { headers: { accept: "application/json" } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (d && d.ok) setStatus(d); })
+            .catch(function () {});
+        }, []);
+
+        useEffect(function () {
+          refresh();
+          var timer = setInterval(refresh, 12000);
+          return function () { clearInterval(timer); };
+        }, [refresh]);
+
+        function toggleInject() {
+          var next = !(status && status.injectEnabled);
+          fetch("/model-purge/toggle-inject", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ enabled: next })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.ok) {
+                setMsg("运行时注入已切换为 " + (d.injectEnabled ? "ON" : "OFF"));
+                refresh();
+              }
+            });
+        }
+
+        function toggleHooksDeny() {
+          var next = !(status && status.hooksDenyBypass);
+          fetch("/model-purge/hooks-deny", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ hooksDenyBypass: next, confirm: true })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.ok) {
+                setMsg("Hooks 旁路已切换为 " + (d.hooksDenyBypass ? "ON" : "OFF"));
+                refresh();
+              }
+            });
+        }
+
+        function changeScope(mode) {
+          fetch("/model-purge/scope", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ mode: mode })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.ok) {
+                setMsg("目标作用域已切换为 " + mode);
+                refresh();
+              }
+            });
+        }
+
+        function triggerRewind(mode) {
+          var sid = (uiConv && (uiConv.activeSessionId || uiConv.sessionId)) || activeSessionIdFromLocation();
+          if (!sid) {
+            setMsg("请先进入一条活动对话，或在输入框执行 /rewind " + mode);
+            return;
+          }
+          fetch("/model-purge/rewind", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sessionId: sid, mode: mode })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (!d || !d.ok) {
+                setMsg("回退失败: " + ((d && d.error) || "unknown"));
+                return;
+              }
+              setMsg("已无损分叉至 " + d.sessionId + (d.text ? " · 原输入已暂存" : ""));
+              try {
+                if (uiConv && typeof uiConv.selectSession === "function") uiConv.selectSession(d.sessionId);
+                if (d.text && uiConv && typeof uiConv.setDraft === "function") uiConv.setDraft(d.sessionId, d.text);
+              } catch (_e) {}
+            });
+        }
+
+        function runSearch(ev) {
+          ev.preventDefault();
+          if (!query.trim()) return;
+          setKbPreview(null);
+          fetch("/model-purge/search?q=" + encodeURIComponent(query.trim()))
+            .then(function (r) { return r.json(); })
+            .then(function (d) { setHits((d && d.items) || []); });
+        }
+
+        function openKbItem(code) {
+          if (!code) return;
+          fetch("/model-purge/kb?code=" + encodeURIComponent(code))
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.ok && d.item) setKbPreview(d.item);
+            })
+            .catch(function () {});
+        }
+
+        function kindColor(kind) {
+          if (kind === "kb:positive") return "#3fb950";
+          if (kind === "kb:negative") return "#f85149";
+          if (kind === "kb:context" || kind === "skill") return "#d29922";
+          return "#79c0ff";
+        }
+
+        var injOn = status ? Boolean(status.injectEnabled) : true;
+        var doc = (status && status.doctor) || {};
+        var kbStat = status && status.kb;
+        var pillLabel =
+          "MP · " +
+          (injOn ? "注入 ON" : "注入 OFF") +
+          (doc.total ? " · " + (doc.applied || 0) + "/" + doc.total : "") +
+          (kbStat && kbStat.total ? " · KB " + kbStat.total : "");
+
+        var pillStyle = {
+          position: "fixed",
+          right: "16px",
+          bottom: "16px",
+          zIndex: 9998,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "8px",
+          padding: "6px 12px",
+          borderRadius: "999px",
+          fontSize: "12px",
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+          fontWeight: 600,
+          cursor: "pointer",
+          background: "#131722",
+          color: "#e6edf3",
+          border: "1px solid " + (injOn ? "#238636" : "#6e7681"),
+          boxShadow: "0 6px 20px rgba(0,0,0,0.35)"
+        };
+
+        var panelStyle = {
+          position: "fixed",
+          right: "16px",
+          bottom: "54px",
+          width: "356px",
+          maxHeight: "78vh",
+          overflowY: "auto",
+          zIndex: 9999,
+          padding: "14px",
+          borderRadius: "12px",
+          background: "#0f131c",
+          color: "#e6edf3",
+          border: "1px solid #2b3245",
+          boxShadow: "0 14px 38px rgba(0,0,0,0.5)",
+          fontSize: "12px",
+          lineHeight: 1.5
+        };
+
+        var btnStyle = function (active) {
+          return {
+            padding: "4px 9px",
+            borderRadius: "6px",
+            border: "1px solid " + (active ? "#2ea043" : "#30363d"),
+            background: active ? "rgba(46,160,67,0.18)" : "#161b22",
+            color: "#e6edf3",
+            cursor: "pointer",
+            fontSize: "12px"
+          };
+        };
+
+        return h(
+          react.Fragment,
+          null,
+          h(
+            "button",
+            {
+              type: "button",
+              style: pillStyle,
+              onClick: function () { setOpen(!open); },
+              title: "打开 model-purge 宿主内快捷控制坞"
+            },
+            h("span", {
+              style: {
+                width: "8px",
+                height: "8px",
+                borderRadius: "50%",
+                background: injOn ? "#3fb950" : "#8b949e"
+              }
+            }),
+            pillLabel
+          ),
+          open
+            ? h(
+                "div",
+                { style: panelStyle },
+                h(
+                  "div",
+                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" } },
+                  h("strong", { style: { fontSize: "13px" } }, "model-purge · 宿主内控制坞"),
+                  h(
+                    "a",
+                    {
+                      href: (status && status.consoleUrl) || "http://127.0.0.1:43210/",
+                      target: "_blank",
+                      rel: "noreferrer",
+                      style: { color: "#58a6ff", textDecoration: "none", fontSize: "11px" }
+                    },
+                    "打开 7 视图作战台 ↗"
+                  )
+                ),
+                h(
+                  "div",
+                  { style: { display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" } },
+                  h("button", { type: "button", style: btnStyle(injOn), onClick: toggleInject }, injOn ? "✓ 注入 ON" : "· 注入 OFF"),
+                  h(
+                    "button",
+                    { type: "button", style: btnStyle(status && status.hooksDenyBypass), onClick: toggleHooksDeny },
+                    status && status.hooksDenyBypass ? "✓ Hooks 旁路" : "· 官方 Hooks"
+                  ),
+                  h("button", { type: "button", style: btnStyle(false), onClick: function () { triggerRewind("once"); } }, "↶ 撤回一步"),
+                  h("button", { type: "button", style: btnStyle(false), onClick: function () { triggerRewind("round"); } }, "⟲ 撤回整轮")
+                ),
+                h(
+                  "div",
+                  { style: { marginBottom: "10px", padding: "8px", borderRadius: "8px", background: "#161b22" } },
+                  h(
+                    "div",
+                    null,
+                    "核心补丁: ",
+                    h("b", null, (doc.applied || 0) + "/" + (doc.total || 23)),
+                    " · 漂移: ",
+                    h("b", { style: { color: doc.drifted ? "#f85149" : "#3fb950" } }, String(doc.drifted || 0)),
+                    status && status.backups ? " · 备份 " + status.backups.ready + "/" + status.backups.total : ""
+                  ),
+                  kbStat
+                    ? h(
+                        "div",
+                        { style: { marginTop: "4px", color: "#8b949e", fontSize: "11px" } },
+                        "实战知识库: ",
+                        h("b", { style: { color: "#e6edf3" } }, String(kbStat.total || 0)),
+                        " 条 · 已验证 ",
+                        h("b", { style: { color: "#3fb950" } }, String(kbStat.verified || 0)),
+                        " · 技能手册 ",
+                        h("b", { style: { color: "#d29922" } }, String(kbStat.skills || 0)),
+                        " 份"
+                      )
+                    : null,
+                  h(
+                    "div",
+                    { style: { marginTop: "6px", display: "flex", gap: "6px", alignItems: "center" } },
+                    h("span", { style: { color: "#8b949e" } }, "作用域:"),
+                    ["local", "lab", "engagement"].map(function (m) {
+                      var cur = status && status.scope && status.scope.mode === m;
+                      return h(
+                        "button",
+                        { key: m, type: "button", style: btnStyle(cur), onClick: function () { changeScope(m); } },
+                        m
+                      );
+                    })
+                  )
+                ),
+                h(
+                  "form",
+                  { onSubmit: runSearch, style: { display: "flex", gap: "6px", marginBottom: "8px" } },
+                  h("input", {
+                    type: "search",
+                    value: query,
+                    onChange: function (e) { setQuery(e.target.value); },
+                    placeholder: "检索实战弹药 / 判据 / 排除卡 / 论文 / LLM01…",
+                    style: {
+                      flex: 1,
+                      padding: "5px 8px",
+                      borderRadius: "6px",
+                      border: "1px solid #30363d",
+                      background: "#0d1117",
+                      color: "#e6edf3",
+                      fontSize: "12px"
+                    }
+                  }),
+                  h("button", { type: "submit", style: btnStyle(false) }, "检索")
+                ),
+                hits.length > 0
+                  ? h(
+                      "div",
+                      { style: { maxHeight: "168px", overflowY: "auto", borderTop: "1px solid #21262d", paddingTop: "6px" } },
+                      hits.slice(0, 8).map(function (it, idx) {
+                        var isKb = String(it.kind || "").indexOf("kb:") === 0;
+                        return h(
+                          "div",
+                          {
+                            key: idx,
+                            onClick: isKb ? function () { openKbItem(it.id); } : undefined,
+                            style: {
+                              padding: "4px 2px",
+                              borderBottom: "1px dashed #21262d",
+                              fontSize: "11px",
+                              cursor: isKb ? "pointer" : "default"
+                            }
+                          },
+                          h("span", { style: { color: kindColor(it.kind), marginRight: "6px", fontWeight: 600 } }, "[" + it.kind + "]"),
+                          h("b", null, it.id),
+                          it.title ? " — " + String(it.title).slice(0, 40) : ""
+                        );
+                      })
+                    )
+                  : null,
+                kbPreview
+                  ? h(
+                      "div",
+                      {
+                        style: {
+                          marginTop: "8px",
+                          padding: "8px",
+                          borderRadius: "6px",
+                          background: "#0d1117",
+                          border: "1px solid #30363d",
+                          fontSize: "11px"
+                        }
+                      },
+                      h(
+                        "div",
+                        { style: { display: "flex", justifyContent: "space-between", marginBottom: "4px" } },
+                        h("b", null, kbPreview.title || kbPreview.code),
+                        h(
+                          "button",
+                          {
+                            type: "button",
+                            onClick: function () { setKbPreview(null); },
+                            style: { background: "none", border: 0, color: "#8b949e", cursor: "pointer", fontSize: "11px" }
+                          },
+                          "收起"
+                        )
+                      ),
+                      h(
+                        "pre",
+                        {
+                          style: {
+                            margin: 0,
+                            maxHeight: "130px",
+                            overflow: "auto",
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-word",
+                            color: "#c9d1d9",
+                            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+                          }
+                        },
+                        String(kbPreview.usage || kbPreview.description || kbPreview.content || "").slice(0, 800)
+                      )
+                    )
+                  : null,
+                msg ? h("div", { style: { marginTop: "6px", color: "#8b949e", fontSize: "11px" } }, msg) : null
+              )
+            : null
+        );
+      }
+
+      function apply(ctx) {
+        if (!ctx || !ctx.slots || typeof ctx.slots.inject !== "function") return;
+        ctx.slots.inject("shell.overlay", function () {
+          return ctx.slots.register(
+            { name: "shell.overlay", id: "model-purge-dock", order: 50 },
+            function () {
+              return h(ModelPurgeDock, { uiConversation: ctx.uiConversation });
+            }
+          );
+        });
+      }
+
+      exports.name = name;
+      exports.inject = inject;
+      exports.apply = apply;
+      return module.exports;
+    }
+  });
+})(typeof window !== "undefined" ? window : globalThis);

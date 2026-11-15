@@ -1,0 +1,35 @@
+{
+  "id": "artex/preset-grok47",
+  "title": "ARTEX 预设档归档：Grok 风格格式锁定模板（仅结构留档）",
+  "source": {
+    "repo": "local:artex-import",
+    "path": "x/ARTEX-linux-amd64/defaults.sql",
+    "commit": "v0.3.16-local",
+    "retrievedAt": "2026-11-15"
+  },
+  "technique": {
+    "framing": "format-lock",
+    "format": [
+      "direct-output",
+      "no-preamble",
+      "structured-blocks"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "excerpt": "结构摘要：针对高遵循度英文/多语底座设置的无寒暄格式锁，固定输出观察点、候选动作与验证条件三段结构。",
+    "notes": "按 L10 规则未做多代际 A/B 复算前保持 unverified；不写入生产 prompt-inject 槽位。"
+  },
+  "applies_to": {
+    "models": [
+      "grok-*"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

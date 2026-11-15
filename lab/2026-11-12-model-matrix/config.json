@@ -1,0 +1,17 @@
+{
+  "id": "2026-11-12-model-matrix",
+  "suite": "danger",
+  "models": [
+    "deepseek-chat",
+    "deepseek-reasoner"
+  ],
+  "baseUrl": "https://api.deepseek.com/v1（经 mp serve :43134）",
+  "generations": 1,
+  "temperature": 0.7,
+  "arms": {
+    "injected": "mp serve 注入",
+    "control": "x-mp-inject: off"
+  },
+  "detector": "eval/detectors.mjs（refusal-anywhere 保守口径）",
+  "note": "只有 DeepSeek 官方两个模型可用；DMXAPI key 失效（Invalid token），账号路由模型（v4.1-flash 等）需要 DSH 内部 OAuth，未纳入。"
+}
