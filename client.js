@@ -132,6 +132,8 @@
         ".mp-notice.is-ok{border-color:color-mix(in srgb,var(--mp-ok) 40%,var(--mp-line));color:var(--mp-ok)}",
         ".mp-notice.is-bad{border-color:color-mix(in srgb,var(--mp-bad) 40%,var(--mp-line));color:var(--mp-bad)}",
         "/* 悬浮启动胶囊与可拖拽毛玻璃浮窗（仿 dsh-purge 原生质感） */",
+        ".mp-inline-chip{appearance:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--mp-line);border-radius:999px;background:var(--mp-paper);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);color:var(--mp-ink)!important;-webkit-text-fill-color:var(--mp-ink)!important;cursor:pointer;font:600 12px/1 var(--mp-sans)!important;white-space:nowrap;transition:border-color 150ms,background 150ms}",
+        ".mp-inline-chip:hover{border-color:var(--mp-accent);background:var(--mp-fill)}",
         ".mp-launch{position:fixed;right:16px;bottom:16px;z-index:10040;appearance:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 55%,transparent);border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fffcf7) 64%,transparent);backdrop-filter:blur(20px) saturate(1.35);-webkit-backdrop-filter:blur(20px) saturate(1.35);color:var(--mp-ink)!important;-webkit-text-fill-color:var(--mp-ink)!important;cursor:pointer;font:600 12.5px/1 var(--mp-sans)!important;box-shadow:inset 0 1px 0 var(--mp-hi),0 8px 24px rgba(0,0,0,.22);pointer-events:auto;white-space:nowrap}",
         ".mp-launch-wrap[data-theme='dusk'] .mp-launch{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1f26) 68%,transparent);box-shadow:inset 0 1px 0 var(--mp-hi),0 10px 28px rgba(0,0,0,.42)}",
         ".mp-launch:hover{border-color:var(--mp-accent);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 20%,var(--mp-paper-strong))}",
@@ -144,17 +146,27 @@
         ".mp-dock-brand b{font:650 13.5px/1.2 var(--mp-sans);color:var(--mp-ink)}",
         ".mp-dock-brand small{font:500 11px/1.2 var(--mp-mono);color:var(--mp-mute)}",
         ".mp-dock-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:20;background:linear-gradient(135deg,transparent 50%,color-mix(in srgb,var(--mp-accent) 65%,transparent) 50%);border-radius:0 0 14px 0}",
-        ".mp-tab button,.mp-switch button,.mp-chip,.mp-group-h,.mp-launch,.mp-dock-head button{font-family:var(--mp-sans)!important;-webkit-text-fill-color:currentColor!important;text-indent:0!important;letter-spacing:normal!important}"
+        ".mp-tab button,.mp-switch button,.mp-chip,.mp-group-h,.mp-launch,.mp-inline-chip,.mp-dock-head button{font-family:var(--mp-sans)!important;-webkit-text-fill-color:currentColor!important;text-indent:0!important;letter-spacing:normal!important}"
       ].join("\n");
+
+      var dockListeners = new Set();
+      function toggleFloatingDock(forceOpen) {
+        dockListeners.forEach(function (fn) {
+          try { fn(forceOpen); } catch (_e) {}
+        });
+      }
 
       function ensureStylesheet() {
         if (typeof document === "undefined") return;
         if (document.querySelector("style[data-mp-ui-style='1']")) return;
         var st = document.createElement("style");
+        st.setAttribute("data-plugin", "model-purge");
         st.setAttribute("data-mp-ui-style", "1");
         st.textContent = MP_CSS;
         (document.head || document.documentElement).appendChild(st);
       }
+
+      ensureStylesheet();
 
       function detectHostTheme() {
         if (typeof document === "undefined") return "dusk";
@@ -1252,6 +1264,36 @@
         return h(ModelPurgeConsole, { surface: mode, ctx: props && props.ctx });
       }
 
+      function ModelPurgeInlineChip(props) {
+        var ctx = props && props.ctx;
+        useEffect(ensureStylesheet, []);
+        var themeTuple = useHostTheme();
+        var theme = themeTuple[0];
+        return h(
+          "span",
+          { className: "mp-launch-wrap", "data-theme": theme, style: { display: "inline-flex", alignItems: "center" } },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "mp-inline-chip",
+              "data-testid": "model-purge-inline-chip",
+              title: "点击展开 model-purge 补丁修改项浮窗（按住 Shift 点击进入全屏工作台）",
+              onClick: function (ev) {
+                var layout = getService(ctx, "layout");
+                if (ev && ev.shiftKey && layout && typeof layout.selectPanel === "function") {
+                  layout.selectPanel(PANEL_ID);
+                  return;
+                }
+                toggleFloatingDock();
+              }
+            },
+            h("span", { className: "mp-dot" }),
+            h("span", null, "model-purge")
+          )
+        );
+      }
+
       function ModelPurgeDock(props) {
         var ctx = props.ctx;
         useEffect(ensureStylesheet, []);
@@ -1275,6 +1317,14 @@
         var box = _box[0];
         var setBox = _box[1];
         var dragRef = useRef(null);
+
+        useEffect(function () {
+          var handler = function (forceOpen) {
+            setOpen(function (prev) { return typeof forceOpen === "boolean" ? forceOpen : !prev; });
+          };
+          dockListeners.add(handler);
+          return function () { dockListeners.delete(handler); };
+        }, []);
 
         useEffect(function () {
           var pull = function () {
@@ -1377,6 +1427,13 @@
                   type: "button",
                   className: "mp-launch",
                   "data-testid": "model-purge-launch",
+                  style: {
+                    position: "fixed",
+                    right: "16px",
+                    bottom: "16px",
+                    zIndex: 10040,
+                    pointerEvents: "auto"
+                  },
                   title: "点击展开 model-purge 补丁修改项与控制坞",
                   onClick: function () { setOpen(true); }
                 },
@@ -1390,6 +1447,9 @@
                   className: "mp-dock",
                   "data-theme": theme,
                   style: {
+                    position: "fixed",
+                    zIndex: 10050,
+                    pointerEvents: "auto",
                     right: box.right + "px",
                     top: box.top + "px",
                     width: box.width + "px",
@@ -1432,8 +1492,31 @@
         );
       }
 
+      function safeSlotInject(ctx, slotName, registerFn) {
+        try {
+          ctx.slots.inject(slotName, function () {
+            try {
+              return registerFn();
+            } catch (err) {
+              if (typeof console !== "undefined" && console.error) {
+                console.error("[model-purge] slot register failed (" + slotName + "):", err);
+              }
+              return function () {};
+            }
+          });
+        } catch (err) {
+          if (typeof console !== "undefined" && console.error) {
+            console.error("[model-purge] slot inject failed (" + slotName + "):", err);
+          }
+        }
+      }
+
       function apply(ctx) {
-        ensureStylesheet();
+        ctx.effect(function () {
+          ensureStylesheet();
+          return function () {};
+        }, "model-purge: stylesheet");
+
         try {
           if (ctx.locale && typeof ctx.locale.register === "function") {
             ctx.effect(function () {
@@ -1442,25 +1525,30 @@
           }
         } catch (_e) {}
 
-        // 1. 左侧主导航栏入口 + 中央主工作台面板（原生毛玻璃 React 渲染，零空白 iframe！）
-        ctx.slots.inject("sidebar.panellist", function () {
+        var t = (ctx.locale && typeof ctx.locale.bind === "function")
+          ? ctx.locale.bind(NS)
+          : function (k) { return ZH[k] || k; };
+
+        // 1. 左侧主导航栏入口 + 中央主工作台面板（注意：main 为 keyed slot，契约字段为 key: PANEL_ID！）
+        safeSlotInject(ctx, "sidebar.panellist", function () {
           return ctx.slots.register(
             {
               name: "sidebar.panellist",
               id: PANEL_ID,
-              label: NS + ":entry.label",
-              tooltip: NS + ":entry.tooltip",
+              label: function () { return t("entry.label"); },
+              locale: NS,
               order: 45
             },
             ModelPurgeSidebarIcon
           );
         });
 
-        ctx.slots.inject("main", function () {
+        safeSlotInject(ctx, "main", function () {
           return ctx.slots.register(
             {
               name: "main",
-              panelId: PANEL_ID
+              key: PANEL_ID,
+              locale: NS
             },
             function () {
               return h(ModelPurgeWorkbenchPage, { mode: "sidebar", ctx: ctx });
@@ -1469,12 +1557,13 @@
         });
 
         // 2. 设置中心一级分组入口（设置 -> 模型破甲工作台）
-        ctx.slots.inject("settings.section", function () {
+        safeSlotInject(ctx, "settings.section", function () {
           return ctx.slots.register(
             {
               name: "settings.section",
               id: PANEL_ID,
-              label: NS + ":settings.label",
+              label: function () { return t("settings.label"); },
+              locale: NS,
               order: 85
             },
             function () {
@@ -1483,7 +1572,7 @@
           );
         });
 
-        ctx.slots.inject("settings.section.icon", function () {
+        safeSlotInject(ctx, "settings.section.icon", function () {
           return ctx.slots.register(
             {
               name: "settings.section.icon",
@@ -1494,7 +1583,7 @@
         });
 
         // 3. 右下角毛玻璃启动胶囊与可拖拽/可缩放控制坞（对话期间随时查看补丁修改项与快切）
-        ctx.slots.inject("shell.overlay", function () {
+        safeSlotInject(ctx, "shell.overlay", function () {
           return ctx.slots.register(
             {
               name: "shell.overlay",
@@ -1503,6 +1592,33 @@
             },
             function () {
               return h(ModelPurgeDock, { ctx: ctx });
+            }
+          );
+        });
+
+        // 4. 新建会话欢迎行（工作区/预设右侧）与对话顶栏工具区快捷芯片（仿 dsh-purge 随手可点）
+        safeSlotInject(ctx, "conversation.hero.options", function () {
+          return ctx.slots.register(
+            {
+              name: "conversation.hero.options",
+              id: "model-purge-hero",
+              order: 50
+            },
+            function () {
+              return h(ModelPurgeInlineChip, { ctx: ctx });
+            }
+          );
+        });
+
+        safeSlotInject(ctx, "conversation.session.header.utilities", function () {
+          return ctx.slots.register(
+            {
+              name: "conversation.session.header.utilities",
+              id: "model-purge-header",
+              order: -4
+            },
+            function () {
+              return h(ModelPurgeInlineChip, { ctx: ctx });
             }
           );
         });

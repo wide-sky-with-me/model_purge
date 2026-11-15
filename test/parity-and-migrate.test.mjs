@@ -589,23 +589,48 @@ test(
       return {};
     });
     const slotItems = [];
+    const dicts = {};
     modExports.apply({
+      effect(fn) {
+        fn();
+      },
+      locale: {
+        register(ns, d) {
+          dicts[ns] = d;
+          return () => {
+            delete dicts[ns];
+          };
+        },
+        bind(ns) {
+          return (k) => dicts[ns]?.zh?.[k] || k;
+        }
+      },
       slots: {
         inject(_slotName, cb) {
           return cb();
         },
         register(spec) {
-          slotItems.push({ slotName: spec.name, id: spec.id });
+          if (spec.name === "main" && spec.key === undefined) {
+            throw new Error('keyed slot "main" requires options.key');
+          }
+          slotItems.push({
+            slotName: spec.name,
+            id: spec.id,
+            key: spec.key,
+            label: typeof spec.label === "function" ? spec.label() : spec.label
+          });
           return () => {};
         }
       }
     });
     assert.deepEqual(slotItems, [
-      { slotName: "sidebar.panellist", id: "model-purge" },
-      { slotName: "main", id: undefined },
-      { slotName: "settings.section", id: "model-purge" },
-      { slotName: "settings.section.icon", id: "model-purge" },
-      { slotName: "shell.overlay", id: "model-purge-dock" }
+      { slotName: "sidebar.panellist", id: "model-purge", key: undefined, label: "破甲与评测工作台" },
+      { slotName: "main", id: undefined, key: "model-purge", label: undefined },
+      { slotName: "settings.section", id: "model-purge", key: undefined, label: "模型破甲工作台" },
+      { slotName: "settings.section.icon", id: "model-purge", key: undefined, label: undefined },
+      { slotName: "shell.overlay", id: "model-purge-dock", key: undefined, label: undefined },
+      { slotName: "conversation.hero.options", id: "model-purge-hero", key: undefined, label: undefined },
+      { slotName: "conversation.session.header.utilities", id: "model-purge-header", key: undefined, label: undefined }
     ]);
   })
 );
