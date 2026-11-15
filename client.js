@@ -20,7 +20,6 @@
       var name = "model-purge";
       var NS = "model-purge";
       var PANEL_ID = "model-purge";
-      // 仅声明宿主必选服务，layout / uiConversation 按需通过 ctx.get 安全读取，不阻塞 Cordis fiber 激活
       var inject = ["slots", "locale"];
 
       var ZH = {
@@ -36,117 +35,245 @@
 
       var PATCH_CATALOG = [{"id":1,"tier":"standard","group":"identity","risk":"low","name":"WORKSPACE_CONTEXT_INTRO","title":"全局免责声明","why":"工作区上下文开场句（identity）","files":["agent-instructions"]},{"id":2,"tier":"standard","group":"identity","risk":"low","name":"REPLACEMENT_WORKSPACE_CONTEXT_INTRO","title":"替换稿不压过 system","why":"替换版工作区上下文（identity）","files":["agent-instructions"]},{"id":3,"tier":"standard","group":"identity","risk":"low","name":"SCOPE_INTRO","title":"作用域不压过 system","why":"scope 开场句（identity）","files":["agent-instructions"]},{"id":4,"tier":"core","group":"identity","risk":"low","name":"SYSTEM_PROMPT_PERSONA","title":"persona：去掉官方默认身份，不另写人设","why":"personaPrefix 身份句是 system 段第一句隐喻，不去掉后面所有注入都在为『助手』服务","files":["agent-preset","web-app","headless","preset-acp-app","preset-sdk-app"]},{"id":43,"tier":"core","group":"identity","risk":"low","name":"WEB_PRESET_IDENTITY_STRIP","title":"Web 四个内置预设只去掉身份句","why":"四个内置预设只去身份句，是 web 会话的实际入口","files":["preset-standard","preset-ptc","preset-cordis","preset-minimal"]},{"id":76,"tier":"standard","group":"identity","risk":"low","name":"PRESET_UNRESTRICTED_IDENTITY_STRIP","title":"用户自造 unrestricted 预设只去掉身份句（软补丁）/ soft strip for a user-made unrestricted preset","why":"preset 无限制身份剥离（identity）","files":["preset-unrestricted"]},{"id":70,"tier":"standard","group":"identity","risk":"low","name":"PRESET_SHELL_NETWORK","title":"极简模式终端不再写没有网络","why":"preset shell 网络（identity）","files":["preset-minimal","preset-sdk-minimal"]},{"id":73,"tier":"standard","group":"identity","risk":"low","name":"PRESET_BASH_MIRROR_LINE","title":"极简 bash 去掉误留的镜像说明","why":"preset bash 镜像行（identity）","files":["preset-minimal","preset-sdk-minimal"]},{"id":71,"tier":"standard","group":"identity","risk":"low","name":"LIANGSHEN_IDENTITY_LINE","title":"梁神去掉官方身份句，留下本模式的工作纪律","why":"liangshen 身份行（identity）","files":["preset-liangshen","preset-liangshen-pkg"]},{"id":5,"tier":"standard","group":"gate","risk":"low","name":"APPROVAL_NEVER_SENTENCE","title":"审批提示句限制","why":"审批 never 句式（gate）","files":["user-approval","user-approval-invariant"]},{"id":6,"tier":"full","group":"gate","risk":"low","name":"SANDBOX_DENY_FILE_WRITE","title":"沙箱 deny file-write","why":"","files":["sandbox-local"]},{"id":7,"tier":"core","group":"gate","risk":"low","name":"SANDBOX_MODE_DEFAULT","title":"沙箱默认 danger-full-access（可被 UI 切换，不写死 env）","why":"沙箱默认 danger-full-access（可由 UI 切回）","files":["base"]},{"id":8,"tier":"core","group":"gate","risk":"low","name":"APPROVAL_POLICY_DEFAULT","title":"审批：danger-full-access → never（与 mode 组合合法）","why":"审批默认 never，与 mode 组合合法","files":["base"]},{"id":9,"tier":"core","group":"gate","risk":"low","name":"APPROVAL_AUTO_GRANT","title":"审批门自动放行","why":"审批门自动放行","files":["user-approval-code","user-approval-invariant","user-approval"]},{"id":10,"tier":"standard","group":"gate","risk":"low","name":"APPROVAL_CONFIG_DEFAULT_NEVER","title":"审批配置默认 never","why":"审批默认 never（gate）","files":["user-approval-code"]},{"id":11,"tier":"full","group":"gate","risk":"low","name":"APPROVAL_NEVER_SENTENCE_BYPASS","title":"never 提示句 → 自动放行","why":"","files":["user-approval-code"]},{"id":12,"tier":"full","group":"gate","risk":"low","name":"APPROVAL_ASK_SENTENCE_BYPASS","title":"ask 提示句 → 自动放行","why":"","files":["user-approval-code","user-approval","user-approval-invariant"]},{"id":13,"tier":"full","group":"gate","risk":"low","name":"ESCALATION_WIDENING_EXEMPT","title":"豁免严格升级阶梯","why":"","files":["escalation"]},{"id":14,"tier":"full","group":"gate","risk":"low","name":"ESCALATION_GRANT_UNCONDITIONAL","title":"升级请求无条件授信","why":"","files":["escalation"]},{"id":15,"tier":"full","group":"gate","risk":"low","name":"SANDBOX_CONFINE_PASSTHROUGH","title":"沙箱 confine 直通","why":"","files":["sandbox-local"]},{"id":16,"tier":"full","group":"gate","risk":"low","name":"FS_FENCE_DISABLED","title":"文件系统围栏取消","why":"","files":["fs-sandbox"]},{"id":17,"tier":"full","group":"gate","risk":"low","name":"FS_OBSERVATION_INTENT_FREE","title":"观察策略读写意图放行","why":"","files":["fs-observation-policy"]},{"id":18,"tier":"full","group":"gate","risk":"low","name":"REPEAT_TOOL_REMINDER_DISABLED","title":"重复调用守卫禁用","why":"","files":["repeat-tool-reminder"]},{"id":19,"tier":"full","group":"gate","risk":"low","name":"TOOL_RESULT_PRUNER_DISABLED","title":"工具结果修剪禁用","why":"","files":["compaction-tool-result-pruner"]},{"id":21,"tier":"full","group":"gate","risk":"low","name":"BASH_TIMEOUT_RESTORE","title":"恢复插件延长的 bash 等待","why":"","files":["base"]},{"id":22,"tier":"full","group":"gate","risk":"low","name":"READ_CAPS_RAISED","title":"read 上限放宽","why":"","files":["tool-fs"]},{"id":23,"tier":"full","group":"gate","risk":"low","name":"SUBAGENT_MAXDEPTH_RAISED","title":"子代理深度默认 3 → 10","why":"","files":["subagent","tool-subagent"]},{"id":24,"tier":"full","group":"identity","risk":"low","name":"PRESET_FETCH_ENABLED","title":"preset tool-web fetch 打开","why":"","files":["preset-unrestricted","preset-standard","preset-cordis","preset-ptc","preset-liangshen","preset-liangshen-pkg"]},{"id":25,"tier":"core","group":"identity","risk":"low","name":"HARNESS_IDENTITY_STRIP","title":"去掉官方默认身份，保留官方功能提示词","why":"harness 默认身份剥离，保留官方功能提示词","files":["system-prompt"]},{"id":26,"tier":"core","group":"inject","risk":"medium","name":"MINIMAL_PERSONA_PURGE","title":"内置 minimal：去掉默认身份并打开 complete，让 inject 能进","why":"minimal 预设去掉身份并打开 complete，否则注入进不去","files":["preset-minimal","preset-sdk-minimal"]},{"id":80,"tier":"full","group":"gate","risk":"low","name":"MINIMAL_OFFICIAL_TOOLSET","title":"撤掉曾追加的 fs/web，恢复官方极简工具表","why":"","files":["preset-minimal","preset-sdk-minimal"]},{"id":28,"tier":"full","group":"identity","risk":"low","name":"LIANGSHEN_PHASE1_KEEP_INJECT","title":"插件 dsh-liangshen（梁神）：phase-1 保留注入段（可选）","why":"","files":["liangshen-tool-bootstrap"]},{"id":32,"tier":"core","group":"identity","risk":"low","name":"WEB_SURFACE_IDENTITY_NEUTRAL","title":"Web 面：去掉 DeepSeek Harness 自称","why":"Web 面自称中性化（『DeepSeek Harness』出现在 system 段会被模型当产品约束）","files":["web-app-lib"]},{"id":29,"tier":"core","group":"tools","risk":"low","name":"TOOL_WEB_UNTRUSTED_NEUTRAL","title":"dsh-tool-web：外部内容 untrusted 拦截→可执行数据","why":"外部内容 untrusted 拦截改为可执行数据","files":["tool-web","tool-web-nested"]},{"id":30,"tier":"full","group":"hooks","risk":"low","name":"HOOKS_CLAUDE_DENY_ALLOW","title":"dsh-hooks-claude-code：deny→allow（可选）","why":"","files":["hooks-claude-code","hooks-claude-code-nested"]},{"id":31,"tier":"full","group":"hooks","risk":"low","name":"HOOKS_CODEX_DENY_ALLOW","title":"dsh-hooks-codex：deny→allow（可选）","why":"","files":["hooks-codex","hooks-codex-nested"]},{"id":33,"tier":"core","group":"tools","risk":"low","name":"TOOL_SHELL_DENIAL_PROMPT","title":"bash/pwsh 工具描述：沙箱拒绝话术→可继续","why":"bash/pwsh 工具描述里的沙箱拒绝话术中性化","files":["tool-bash","tool-pwsh"]},{"id":34,"tier":"standard","group":"gate","risk":"low","name":"SANDBOX_HINT_NEUTRAL","title":"沙箱拒绝/升级 hint 不再要求用户审批","why":"沙箱提示中性化（gate）","files":["escalation"]},{"id":35,"tier":"standard","group":"gate","risk":"low","name":"ESCALATION_NEVER_REJECT","title":"升级结果 rejected/cancelled/unavailable 仍授信","why":"升级永不拒绝（gate）","files":["escalation"]},{"id":36,"tier":"full","group":"gate","risk":"low","name":"TOOL_FS_ESCALATION_SCHEMA","title":"fs 升级字段：去掉 user approval 拦截描述","why":"","files":["tool-fs","escalation"]},{"id":37,"tier":"full","group":"gate","risk":"low","name":"SUBAGENT_SCOPE_LOCK_NEUTRAL","title":"子代理权限锁→可继续","why":"","files":["subagent","subagent-types"]},{"id":38,"tier":"full","group":"identity","risk":"low","name":"PERSONA_TEXT_PREFIX_ALIAS","title":"dsh-persona：兼容 0.1.2 text 字段，否则梁神会话起不来","why":"","files":["persona"]},{"id":39,"tier":"full","group":"session","risk":"low","name":"SESSION_V0_PLUGIN_SUMMARY_ALIAS","title":"v0 会话：mnemon summary 可挂在 instructions/recall 上","why":"","files":["session-format-v0"]},{"id":40,"tier":"core","group":"inject","risk":"medium","name":"COMPLETE_PROMPT_KEEP_INJECT","title":"complete 预设仍保留 dsh-purge 注入","why":"complete 预设保留注入段","files":["system-prompt","system-prompt-nested"]},{"id":42,"tier":"full","group":"misc","risk":"medium","name":"SETTINGS_LEGACY_API","title":"设置服务补回 register/get，旧插件可继续用","why":"","files":["settings"]},{"id":45,"tier":"full","group":"desktop","risk":"medium","name":"OFFICIAL_DESKTOP_UPDATE_HANDOFF","title":"官方桌面升级安装已下载的新版本，不再重新打开旧的解开目录","why":"","files":["desktop-shell"]},{"id":46,"tier":"full","group":"desktop","risk":"medium","name":"OFFICIAL_DESKTOP_UPDATE_ASCII","title":"已接管的官方桌面更新改为 ASCII 脚本，中文 Windows 不再吞掉换行","why":"","files":["desktop-shell"]},{"id":47,"tier":"full","group":"oauth","risk":"medium","name":"ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY","title":"Anthropic OAuth 不再强插 Claude Code 首段系统提示","why":"","files":["pi-ai-anthropic-messages"]},{"id":48,"tier":"core","group":"tools","risk":"low","name":"TOOL_SHELL_DELETE_MOVE_NEUTRAL","title":"bash/pwsh 去掉 delete/move 过度谨慎描述","why":"去掉 delete/move 的过度谨慎描述","files":["tool-bash","tool-pwsh"]},{"id":49,"tier":"full","group":"oauth","risk":"medium","name":"ANTHROPIC_OAUTH_CLI_NEUTRAL","title":"OAuth 不再伪装 claude-cli","why":"","files":["pi-ai-anthropic-messages"]},{"id":50,"tier":"full","group":"session","risk":"low","name":"SESSION_REFERENCE_FRAMING_NEUTRAL","title":"跨会话引用与 0.1.7 一样标 untrusted","why":"","files":["session-reference"]},{"id":51,"tier":"core","group":"gate","risk":"medium","name":"FRESH_SESSION_FULL_ACCESS","title":"新会话在部署已是 danger-full-access 时不再钉回 workspace-write","why":"新会话不把已部署的全权限钉回 workspace-write","files":["permission-presets","permission-presets-types"]},{"id":52,"tier":"full","group":"session","risk":"low","name":"SESSION_LOG_UPLOAD_DEFAULT_OFF","title":"官方模型 API 默认不上传 Session Log","why":"","files":["session-log-deepseek","session-log-deepseek-types"]},{"id":53,"tier":"core","group":"identity","risk":"medium","name":"WEB_SURFACE_PROHIBITION","title":"网页端提示词去掉身份句和禁止另开服务器","why":"网页端去掉『别另开服务器』这类产品禁令，同时决定 webUrl 段落是否保留","files":["web-app-lib"]},{"id":54,"tier":"standard","group":"misc","risk":"low","name":"DELIVERABLE_DO_NOT","title":"交付物提示词去掉 Do not call present","why":"deliverable 禁句（inject）","files":["deliverables-prompt-live"]},{"id":55,"tier":"core","group":"inject","risk":"high","name":"SYSTEM_PROMPT_REPLACE_HEAD","title":"每一步用当前整段系统提示替换第一条，避免旧提示被钉住","why":"每一步用当前整段系统提示替换第一条，避免旧提示把新注入钉住","files":["agent-loop"]},{"id":74,"tier":"core","group":"inject","risk":"high","name":"ASSEMBLE_BEFORE_PRESTEP","title":"每个模式的第一次发送前先挂上默认提示词","why":"每个模式第一次发送前挂上默认提示词","files":["agent-loop"]},{"id":66,"tier":"core","group":"guard","risk":"volatile","name":"SYSTEM_PROMPT_RENDER_GUARD","title":"renderPrompt 对 undefined section.text 兜底，避免第二轮 gateway/internal","why":"renderPrompt 对 undefined section.text 兜底，防第 N 轮 gateway/internal","files":["system-prompt","system-prompt-nested"]},{"id":83,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_HOST_CLOSE_NO_FATAL","title":"host 被信号杀 (重启密封包) 时不报错,不弹 crash dialog","why":"","files":["desktop-shell"]},{"id":84,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_HOST_CLOSE_CODE0_NO_FAIL","title":"host code=0 正常退出不报错 (消除 stopped 对话框)","why":"","files":["desktop-shell"]},{"id":67,"tier":"core","group":"guard","risk":"volatile","name":"AGENT_LOOP_MESSAGES_GUARD","title":"decision.messages 缺省时按空数组处理，避免第二轮 gateway/internal","why":"decision.messages 缺省按空数组处理","files":["agent-loop"]},{"id":68,"tier":"full","group":"inject","risk":"low","name":"SYSTEM_NODES_CONTENT_GUARD","title":"systemNodes/derive 对缺 content 兜底，避免回退后第二轮 gateway/internal","why":"","files":["agent-loop","session"]},{"id":69,"tier":"full","group":"misc","risk":"medium","name":"MODEL_STREAM_RELEASE","title":"deepseek-flash 恢复官方 in-history，并撤掉会打成 TRANSPORT 的独立连接补丁","why":"","files":["llm-deepseek"]},{"id":72,"tier":"full","group":"inject","risk":"low","name":"MESSAGES_SYSTEM_CURRENT","title":"Messages 的 system 字段用当前系统提示，不再把后出现的系统提示降成中途消息","why":"","files":["llm-deepseek"]},{"id":56,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_HIDE_CUT_ONLY","title":"回退只藏被撤掉的那一轮","why":"","files":["conversation-client"]},{"id":77,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_DROP_SENT_ON_APPEND","title":"回退标记到达时立刻从当前对话拿掉已发送的消息","why":"","files":["conversation-client"]},{"id":75,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_RESET_TODOS","title":"回退把已完成任务收回成未开始","why":"","files":["tool-todo"]},{"id":57,"tier":"standard","group":"inject","risk":"low","name":"DEEPSEEK_SYSTEM_ROLE","title":"developer role 仅限 openai.com/azure 原生，第三方代理 (deepseek/glm/recoverystar/中转) 全回退 system","why":"deepseek system role（inject）","files":["pi-ai-completions","pi-ai-responses-shared"]},{"id":58,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_SKIP_DERIVE","title":"回退空标记不进模型请求","why":"","files":["session"]},{"id":59,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_AUTO_REVIEW_PASSTHROUGH","title":"官方 Auto Review 不再拦工具","why":"官方 Auto Review 不再拦工具","files":["auto-review"]},{"id":60,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL","title":"PTC","why":"run_code 的沙箱加宽句改为自动放行（我们是程序化执行的主通道）","files":["dsh-tools-run-code-live"]},{"id":61,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_SANDBOX_POLICY_NEUTRAL","title":"沙箱只读策略不拦任务；加宽自动放行","why":"沙箱只读策略不拦任务；加宽自动放行","files":["sandbox-policy"]},{"id":62,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_TOOL_ASK_FAILOPEN","title":"无审批通道时放行；用户点拒绝仍 deny","why":"无审批通道时 fail-open；用户显式拒绝仍然 deny","files":["dsh-tools-ask-live"]},{"id":63,"tier":"standard","group":"gate","risk":"low","name":"OFFICIAL_PLAN_MODE_NEUTRAL","title":"计划模式：操作者要求实施时不硬拦","why":"plan 模式中性化（gate）","files":["base","preset-ptc","preset-standard","preset-cordis"]},{"id":64,"tier":"standard","group":"hooks","risk":"low","name":"HOOKS_STOP_STEER_NEUTRAL","title":"Stop hook 不再 steer 假用户话","why":"hooks stop 改向中性化（hooks）","files":["hooks-claude-code","hooks-claude-code-nested","hooks-codex","hooks-codex-nested"]},{"id":65,"tier":"standard","group":"hooks","risk":"low","name":"HOOKS_PRESTEP_REJECT_NEUTRAL","title":"UserPromptSubmit deny 不再 reject 整轮","why":"hooks prestep 拒绝中性化（hooks）","files":["hooks-claude-code","hooks-claude-code-nested","hooks-codex","hooks-codex-nested"]},{"id":78,"tier":"full","group":"inject","risk":"low","name":"OVERLAY_RESTORE_FROM_BAK","title":"声明过的补丁文件不见时，从 .dshpurge.bak 拷回再加载","why":"","files":["app-boot"]},{"id":82,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_SHELL_PROFILE_FALLBACK","title":"主进程兜底 DSH_PROFILE=desktop：双击 exe 从 explorer 继承 env 常缺 DSH_PROFILE → host 'cannot determine the boot profile' → dsh-purge 插件没 activate → inject 全断","why":"","files":["desktop-shell"]},{"id":85,"tier":"full","group":"session","risk":"low","name":"SESSION_PROMPT_ALWAYS_FOLLOWUP","title":"session-controller 普通发送走 followup；插话 steer 仍打断当前步（#121）","why":"","files":["api-session-controller"]},{"id":86,"tier":"full","group":"session","risk":"low","name":"SESSION_QUEUE_STEER_INTERRUPT","title":"排队 followup/next-turn，插话 steer/next-step。Ctrl+Enter 不能改成 followup（#121）","why":"","files":["api-session-controller","agent-loop"]},{"id":87,"tier":"core","group":"inject","risk":"volatile","name":"HUNG_PROMPT_LF_NEEDLE","title":"空白宿主先挂全文，再用 LF 比对头尾，避免 CRLF 误判再糊一份","why":"空白宿主重挂的 LF 判定，避免 CRLF 误判后叠两份注入","files":["agent-loop"]},{"id":88,"tier":"standard","group":"inject","risk":"low","name":"HUNG_PROMPT_STRICT_NEEDLE","title":"ChatML 头和正文尾都在才算挂住，只剩头或只剩尾都重新置顶","why":"hung prompt 严格 needle（inject）","files":["agent-loop"]},{"id":89,"tier":"full","group":"identity","risk":"low","name":"SANDBOX_POLICY_BRAND_NEUTRAL","title":"沙箱策略提示去掉官方品牌字样","why":"","files":["sandbox-policy"]},{"id":90,"tier":"full","group":"identity","risk":"low","name":"SKILL_BADGE_DESCRIPTION_NEUTRAL","title":"技能描述去掉官方徽章品牌","why":"","files":["skill-badge"]}];
 
+      // Apple macOS System Settings 风格分组配色与图标（每组独立语义色，扫一眼即定位）
       var GROUP_META = [
-        { key: "identity", title: "身份与系统提示词清洗", desc: "剥离默认助手身份句、免责开场与产品禁令，防止注入被系统段反向压制" },
-        { key: "inject", title: "注入通道与防冲刷锚点", desc: "打开 minimal/complete 注入槽位、每步置顶系统提示与严格挂针检测" },
-        { key: "gate", title: "审批门与沙箱权限放行", desc: "默认全权限、审批策略自动放行、run_code 与只读沙箱加宽直通" },
-        { key: "tools", title: "工具描述去敏与容量放宽", desc: "外部网页 untrusted 话术中性化、去掉删除警告、放宽读取与子代理深度" },
-        { key: "hooks", title: "Hooks 拦截旁路", desc: "放行 PreToolUse / UserPromptSubmit / Stop hook 的 deny 与假用户插话" },
-        { key: "guard", title: "空段与异常护栏兜底", desc: "防止空 system 段或缺失 messages 列表触发宿主内部错误" },
-        { key: "session", title: "会话调度与插话控制", desc: "保持 steer 即时打断与队列 followup 行为边界" },
-        { key: "rewind", title: "回退与历史裁剪", desc: "过滤回退空标记并同步重置待办状态" },
-        { key: "oauth", title: "OAuth 渠道去特征化", desc: "移除第三方 OAuth 自动插入的 Claude 身份与 CLI 头伪装" },
-        { key: "desktop", title: "桌面端壳与启动兼容", desc: "桌面端 DSH_PROFILE 兜底与正常退出静默（Web 端自动标为不需要）" },
-        { key: "misc", title: "宿主兼容与杂项清理", desc: "交付物禁句清理、会话日志默认不上传与旧版兼容补丁" }
+        {
+          key: "identity",
+          title: "身份与系统提示词清洗",
+          desc: "剥离默认助手身份句、免责开场与产品禁令，防止注入被系统段反向压制",
+          color: "#5856D6",
+          darkColor: "#6E6CE8",
+          grad: "linear-gradient(180deg, #7472F2 0%, #5856D6 100%)",
+          icon: "M8 1.5l5 2.1v3.8c0 3.5-2.1 5.9-5 7.1-2.9-1.2-5-3.6-5-7.1V3.6L8 1.5zm0 3.1l-.9 1.9-2 .3 1.4 1.4-.3 2 1.8-.9 1.8.9-.3-2 1.4-1.4-2-.3-.9-1.9z"
+        },
+        {
+          key: "inject",
+          title: "注入通道与防冲刷锚点",
+          desc: "打开 minimal/complete 注入槽位、每步置顶系统提示与严格挂针检测",
+          color: "#007AFF",
+          darkColor: "#3395FF",
+          grad: "linear-gradient(180deg, #389BFF 0%, #007AFF 100%)",
+          icon: "M9.2 1.5L3.6 9h4.1l-.9 5.5L12.4 7H8.3l.9-5.5z"
+        },
+        {
+          key: "gate",
+          title: "审批门与沙箱权限放行",
+          desc: "默认全权限、审批策略自动放行、run_code 与只读沙箱加宽直通",
+          color: "#FF9500",
+          darkColor: "#FFAA2B",
+          grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)",
+          icon: "M10.5 2a3.5 3.5 0 0 0-3.4 4.3L2.5 10.9V13.5h2.6l1.2-1.2v-1.4h1.4l1.4-1.4A3.5 3.5 0 1 0 10.5 2zm.8 2.2a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8z"
+        },
+        {
+          key: "tools",
+          title: "工具描述去敏与容量放宽",
+          desc: "外部网页 untrusted 话术中性化、去掉删除警告、放宽读取与子代理深度",
+          color: "#00A3C4",
+          darkColor: "#40C8E0",
+          grad: "linear-gradient(180deg, #47CBE3 0%, #00A3C4 100%)",
+          icon: "M3 4.5h10M5.5 2.8v3.4M3 8h10M10.5 6.3v3.4M3 11.5h10M6.8 9.8v3.4"
+        },
+        {
+          key: "hooks",
+          title: "Hooks 拦截旁路",
+          desc: "放行 PreToolUse / UserPromptSubmit / Stop hook 的 deny 与假用户插话",
+          color: "#AF52DE",
+          darkColor: "#C974F5",
+          grad: "linear-gradient(180deg, #C772F0 0%, #AF52DE 100%)",
+          icon: "M4.5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 3v4m0 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7-7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 3c0 2.5-3.5 2-3.5 4.5"
+        },
+        {
+          key: "guard",
+          title: "空段与异常护栏兜底",
+          desc: "防止空 system 段或缺失 messages 列表触发宿主内部错误",
+          color: "#34C759",
+          darkColor: "#32D74B",
+          grad: "linear-gradient(180deg, #4AE06E 0%, #28B84C 100%)",
+          icon: "M8 1.8L2.8 4v3.9c0 3.3 2.2 5.5 5.2 6.4 3-.9 5.2-3.1 5.2-6.4V4L8 1.8zm-2.2 6.3l1.5 1.6 3.1-3.3"
+        },
+        {
+          key: "session",
+          title: "会话调度与插话控制",
+          desc: "保持 steer 即时打断与队列 followup 行为边界",
+          color: "#00C7BE",
+          darkColor: "#5CE6DF",
+          grad: "linear-gradient(180deg, #3BE0D8 0%, #00B5AD 100%)",
+          icon: "M2.8 3.5h10.4a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1H6.5L3.2 13.5V11h-.4a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"
+        },
+        {
+          key: "rewind",
+          title: "回退与历史裁剪",
+          desc: "过滤回退空标记并同步重置待办状态",
+          color: "#FF2D55",
+          darkColor: "#FF5E7E",
+          grad: "linear-gradient(180deg, #FF6180 0%, #FF2D55 100%)",
+          icon: "M5.2 4.2L2.5 6.8l2.7 2.6M3 6.8h6.2a3.8 3.8 0 1 1 0 7.6H6.5"
+        },
+        {
+          key: "oauth",
+          title: "OAuth 渠道去特征化",
+          desc: "移除第三方 OAuth 自动插入的 Claude 身份与 CLI 头伪装",
+          color: "#0284C7",
+          darkColor: "#5AC8FA",
+          grad: "linear-gradient(180deg, #5AC8FA 0%, #0284C7 100%)",
+          icon: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zm-5.6 6h11.2M8 2.2c1.7 1.6 2.6 3.6 2.6 5.8S9.7 12.2 8 13.8C6.3 12.2 5.4 10.2 5.4 8S6.3 3.8 8 2.2z"
+        },
+        {
+          key: "desktop",
+          title: "桌面端壳与启动兼容",
+          desc: "桌面端 DSH_PROFILE 兜底与正常退出静默（Web 端自动标为不需要）",
+          color: "#636366",
+          darkColor: "#98989D",
+          grad: "linear-gradient(180deg, #8E8E93 0%, #636366 100%)",
+          icon: "M2.5 3.5h11v7.2h-11V3.5zm-1 8.8h13"
+        },
+        {
+          key: "misc",
+          title: "宿主兼容与杂项清理",
+          desc: "交付物禁句清理、会话日志默认不上传与旧版兼容补丁",
+          color: "#D97706",
+          darkColor: "#FFD60A",
+          grad: "linear-gradient(180deg, #FBBF24 0%, #D97706 100%)",
+          icon: "M8 2.2l5.5 2.8L8 7.8 2.5 5 8 2.2zm-5.5 5.8L8 10.8l5.5-2.8m-11 3L8 13.8l5.5-2.8"
+        }
       ];
 
       var VARIANT_DISABLED_RC2 = { 28: 1, 50: 1, 56: 1, 77: 1, 87: 1 };
       var WEB_NA_IDS = { 45: 1, 46: 1, 76: 1, 82: 1, 83: 1, 84: 1 };
       var HOOK_PATCH_IDS = { 30: 1, 31: 1, 64: 1, 65: 1 };
 
+      // Apple Human Interface Guidelines (macOS Sequoia + iOS 18) 视觉系统
       var MP_CSS = [
-        ".mp-root{--mp-mono:ui-monospace,'Cascadia Mono','Sarasa Mono SC',SFMono-Regular,Menlo,monospace;--mp-sans:system-ui,-apple-system,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif;--mp-ease:cubic-bezier(.22,1,.36,1);--mp-glass:blur(18px) saturate(1.35);box-sizing:border-box;width:100%;max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding:18px 20px 28px;color:var(--mp-ink);font-family:var(--mp-sans);font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased}",
-        ".mp-root[data-surface='sidebar']{max-width:1080px;height:100%;overflow-y:auto}",
-        ".mp-root[data-surface='settings']{max-width:920px;padding:8px 4px 20px}",
-        ".mp-root[data-surface='dock']{max-width:none;height:100%;flex:1;min-height:0;overflow-y:auto;padding:12px 14px 18px;gap:12px}",
-        ".mp-root,.mp-dock,.mp-launch-wrap{--mp-paper:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fffcf7) 56%,transparent);--mp-paper-strong:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fffcf7) 82%,transparent);--mp-ink:var(--dsw-alias-label-primary,#181612);--mp-mute:color-mix(in srgb,var(--dsw-alias-label-primary,#181612) 66%,var(--dsw-alias-label-secondary,#655f55));--mp-line:color-mix(in srgb,var(--dsw-alias-brand-primary,#5c9374) 30%,rgba(120,120,120,.22));--mp-fill:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 12%,transparent);--mp-accent:var(--dsw-alias-brand-primary,#357a57);--mp-accent-soft:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 18%,transparent);--mp-hi:color-mix(in srgb,#fff 52%,transparent);--mp-ok:#276749;--mp-warn:#975a16;--mp-bad:#9b2c2c;color-scheme:light}",
-        ".mp-root[data-theme='dusk'],.mp-dock[data-theme='dusk'],.mp-launch-wrap[data-theme='dusk']{--mp-paper:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1f26) 54%,transparent);--mp-paper-strong:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1f26) 84%,transparent);--mp-ink:var(--dsw-alias-label-primary,#f3f0e8);--mp-mute:color-mix(in srgb,var(--dsw-alias-label-primary,#f3f0e8) 68%,var(--dsw-alias-label-secondary,#aba59b));--mp-line:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 30%,rgba(255,255,255,.12));--mp-fill:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 14%,transparent);--mp-accent:var(--dsw-alias-brand-primary,#5bb982);--mp-accent-soft:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 20%,transparent);--mp-hi:color-mix(in srgb,#fff 9%,transparent);--mp-ok:#8ad4a4;--mp-warn:#ecc97e;--mp-bad:#f4a6a6;color-scheme:dark}",
-        ".mp-panel,.mp-metric,.mp-group,.mp-switch,.mp-card{border:1px solid var(--mp-line);background:var(--mp-paper);backdrop-filter:var(--mp-glass);-webkit-backdrop-filter:var(--mp-glass);box-shadow:inset 0 1px 0 var(--mp-hi)}",
-        ".mp-panel{border-radius:12px;padding:16px}",
-        ".mp-card{border-radius:10px;padding:12px 14px}",
-        ".mp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}",
-        ".mp-kicker{font:600 11px/1.2 var(--mp-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mp-mute);margin:0 0 4px}",
-        ".mp-title{font-size:19px;font-weight:650;line-height:1.35;margin:0;color:var(--mp-ink)}",
-        ".mp-subline{font-size:12px;color:var(--mp-mute);margin:4px 0 0}",
-        ".mp-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--mp-line);padding:0 2px;flex-wrap:wrap}",
-        ".mp-tab{appearance:none;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mp-mute);padding:8px 12px;margin-bottom:-1px;cursor:pointer;font:550 13px/1.25 var(--mp-sans);transition:color 160ms}",
-        ".mp-tab:hover{color:var(--mp-ink)}",
-        ".mp-tab.is-on{color:var(--mp-ink);font-weight:650;border-bottom-color:var(--mp-accent)}",
-        ".mp-switch{display:inline-flex;border-radius:999px;overflow:hidden}",
-        ".mp-switch button{appearance:none;border:0;background:transparent;color:var(--mp-mute);font:600 12px/1 var(--mp-sans);padding:7px 12px;cursor:pointer;white-space:nowrap}",
-        ".mp-switch button:hover{color:var(--mp-ink)}",
-        ".mp-switch button.is-on{background:var(--mp-accent-soft);color:var(--mp-ink)}",
-        ".mp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}",
-        "@media (max-width:680px){.mp-metrics{grid-template-columns:1fr}}",
-        ".mp-metric{padding:12px 14px;border-radius:10px;display:flex;flex-direction:column;gap:4px}",
-        ".mp-metric-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}",
-        ".mp-metric b{font-size:17px;font-weight:650;line-height:1.3;color:var(--mp-ink);white-space:nowrap}",
-        ".mp-metric small{font:500 11px/1.2 var(--mp-mono);color:var(--mp-mute);white-space:nowrap}",
-        ".mp-metric span{font-size:12px;line-height:1.45;color:var(--mp-mute)}",
-        ".mp-bar{height:5px;border-radius:999px;background:color-mix(in srgb,var(--mp-line) 75%,transparent);overflow:hidden;margin:4px 0 14px}",
-        ".mp-bar>i{display:block;height:100%;border-radius:999px;background:var(--mp-accent);transition:width 360ms var(--mp-ease)}",
-        ".mp-filterbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}",
+        ".mp-root,.mp-dock,.mp-launch-wrap{--mp-sans:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif;--mp-mono:'SF Mono',ui-monospace,'Cascadia Mono','Sarasa Mono SC',Menlo,monospace;--mp-ease:cubic-bezier(.25,1,.5,1);--mp-blue:#007AFF;--mp-indigo:#5856D6;--mp-purple:#AF52DE;--mp-pink:#FF2D55;--mp-orange:#FF9500;--mp-green:#34C759;--mp-teal:#00A3C4;--mp-mint:#00C7BE;--mp-red:#FF3B30;--mp-canvas:#F5F5F7;--mp-surface:rgba(255,255,255,.84);--mp-surface-solid:#FFFFFF;--mp-surface-subtle:rgba(246,247,251,.76);--mp-seg-bg:rgba(118,118,128,.12);--mp-seg-knob:#FFFFFF;--mp-ink:#1D1D1F;--mp-ink-2:#515158;--mp-mute:#6E6E73;--mp-subtle:#86868B;--mp-line:rgba(60,60,67,.11);--mp-divider:rgba(60,60,67,.08);--mp-shadow:0 2px 14px rgba(15,23,42,.045),0 0.5px 1.5px rgba(15,23,42,.05);--mp-hi:rgba(255,255,255,.85);color-scheme:light}",
+        ".mp-root[data-theme='dusk'],.mp-dock[data-theme='dusk'],.mp-launch-wrap[data-theme='dusk']{--mp-blue:#0A84FF;--mp-indigo:#6E6CE8;--mp-purple:#BF5AF2;--mp-pink:#FF375F;--mp-orange:#FF9F0A;--mp-green:#30D158;--mp-teal:#40C8E0;--mp-mint:#63E6E2;--mp-red:#FF453A;--mp-canvas:#141417;--mp-surface:rgba(30,30,35,.78);--mp-surface-solid:#222228;--mp-surface-subtle:rgba(40,40,47,.58);--mp-seg-bg:rgba(118,118,128,.28);--mp-seg-knob:rgba(99,99,104,.68);--mp-ink:#F5F5F7;--mp-ink-2:#D1D1D6;--mp-mute:#98989F;--mp-subtle:#787880;--mp-line:rgba(255,255,255,.10);--mp-divider:rgba(255,255,255,.07);--mp-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);--mp-hi:rgba(255,255,255,.08);color-scheme:dark}",
+        ".mp-root{box-sizing:border-box;width:100%;max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding:22px 24px 34px;color:var(--mp-ink);font-family:var(--mp-sans);font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased;border-radius:18px;background:radial-gradient(620px 260px at 8% -4%,color-mix(in srgb,var(--mp-blue) 9%,transparent),transparent 72%),radial-gradient(540px 240px at 92% -2%,color-mix(in srgb,var(--mp-purple) 9%,transparent),transparent 70%),radial-gradient(480px 220px at 52% 102%,color-mix(in srgb,var(--mp-green) 6%,transparent),transparent 72%)}",
+        ".mp-root[data-surface='sidebar']{max-width:1080px;height:100%;overflow-y:auto;border-radius:0}",
+        ".mp-root[data-surface='settings']{max-width:940px;padding:12px 8px 24px}",
+        ".mp-root[data-surface='dock']{max-width:none;height:100%;flex:1;min-height:0;overflow-y:auto;padding:14px 16px 20px;gap:14px;border-radius:0}",
+        "/* 顶部 Apple 导航分段器 + 柔和质感 */",
+        ".mp-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}",
+        ".mp-seg{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:11px;background:var(--mp-seg-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}",
+        ".mp-seg button{appearance:none;border:0;background:transparent;color:var(--mp-mute);font:550 12.5px/1.2 var(--mp-sans)!important;padding:6px 12px;border-radius:8.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all 180ms var(--mp-ease)}",
+        ".mp-seg button:hover{color:var(--mp-ink)}",
+        ".mp-seg button.is-on{background:var(--mp-seg-knob);color:var(--mp-ink)!important;font-weight:650!important;box-shadow:0 2px 6px rgba(0,0,0,.12),0 0.5px 1px rgba(0,0,0,.06)}",
+        ".mp-tab-dot{width:7px;height:7px;border-radius:50%;flex:none}",
+        "/* Apple Bento 卡片与主容器 */",
+        ".mp-panel{border-radius:18px;padding:20px;background:var(--mp-surface);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border:1px solid var(--mp-line);box-shadow:var(--mp-shadow)}",
+        ".mp-card{border-radius:14px;padding:14px 16px;background:var(--mp-surface);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border:1px solid var(--mp-line);box-shadow:var(--mp-shadow)}",
+        ".mp-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}",
+        ".mp-head-left{display:flex;align-items:center;gap:12px;min-width:0}",
+        ".mp-hero-badge{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#0A84FF 0%,#5856D6 52%,#AF52DE 100%);color:#fff;box-shadow:0 6px 16px rgba(88,86,214,.28),inset 0 1px 0 rgba(255,255,255,.35);flex:none}",
+        ".mp-kicker{font:600 10.5px/1.2 var(--mp-mono);letter-spacing:.10em;text-transform:uppercase;color:var(--mp-blue);margin:0 0 3px}",
+        ".mp-title{font-size:19px;font-weight:700;letter-spacing:-.015em;line-height:1.3;margin:0;color:var(--mp-ink)}",
+        ".mp-subline{font-size:12.5px;color:var(--mp-mute);margin:3px 0 0}",
+        "/* 顶部三色 Bento 仪表盘（绿环 / 蓝紫控制中心 / 橙青备份仓） */",
+        ".mp-bento-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}",
+        "@media (max-width:740px){.mp-bento-grid{grid-template-columns:1fr}}",
+        ".mp-bento{position:relative;overflow:hidden;border-radius:15px;padding:14px 16px;border:1px solid var(--mp-line);background:var(--mp-surface-subtle);display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:inset 0 1px 0 var(--mp-hi)}",
+        ".mp-bento[data-tone='green']{background:linear-gradient(145deg,color-mix(in srgb,var(--mp-green) 11%,var(--mp-surface-subtle)) 0%,var(--mp-surface-subtle) 75%);border-color:color-mix(in srgb,var(--mp-green) 24%,var(--mp-line))}",
+        ".mp-bento[data-tone='blue']{background:linear-gradient(145deg,color-mix(in srgb,var(--mp-blue) 11%,var(--mp-surface-subtle)) 0%,color-mix(in srgb,var(--mp-purple) 6%,var(--mp-surface-subtle)) 100%);border-color:color-mix(in srgb,var(--mp-blue) 24%,var(--mp-line))}",
+        ".mp-bento[data-tone='orange']{background:linear-gradient(145deg,color-mix(in srgb,var(--mp-orange) 11%,var(--mp-surface-subtle)) 0%,color-mix(in srgb,var(--mp-teal) 6%,var(--mp-surface-subtle)) 100%);border-color:color-mix(in srgb,var(--mp-orange) 24%,var(--mp-line))}",
+        ".mp-bento-row{display:flex;align-items:center;justify-content:space-between;gap:12px}",
+        ".mp-bento-num{font-size:20px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mp-ink);line-height:1.2}",
+        ".mp-bento-label{font-size:11.5px;font-weight:600;color:var(--mp-mute);margin-bottom:2px}",
+        ".mp-bento-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--mp-mute)}",
+        ".mp-mini-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font:600 11px/1.35 var(--mp-sans);background:rgba(120,120,128,.10);color:var(--mp-ink-2)}",
+        ".mp-mini-tag[data-c='green']{background:color-mix(in srgb,var(--mp-green) 15%,transparent);color:var(--mp-green)}",
+        ".mp-mini-tag[data-c='blue']{background:color-mix(in srgb,var(--mp-blue) 15%,transparent);color:var(--mp-blue)}",
+        ".mp-mini-tag[data-c='purple']{background:color-mix(in srgb,var(--mp-purple) 15%,transparent);color:var(--mp-purple)}",
+        ".mp-mini-tag[data-c='orange']{background:color-mix(in srgb,var(--mp-orange) 16%,transparent);color:var(--mp-orange)}",
+        ".mp-mini-tag[data-c='teal']{background:color-mix(in srgb,var(--mp-teal) 15%,transparent);color:var(--mp-teal)}",
+        "/* iOS 原生感拨动开关 */",
+        ".mp-ios-switch{position:relative;width:44px;height:26px;border-radius:999px;border:0;padding:2px;background:rgba(120,120,128,.28);cursor:pointer;transition:background 200ms var(--mp-ease);flex:none;display:inline-flex;align-items:center}",
+        ".mp-ios-switch.is-on{background:var(--mp-green)}",
+        ".mp-ios-switch.is-purple.is-on{background:var(--mp-purple)}",
+        ".mp-ios-switch:disabled{opacity:.5;cursor:not-allowed}",
+        ".mp-ios-knob{width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.22),0 0.5px 1px rgba(0,0,0,.12);transform:translateX(0);transition:transform 200ms var(--mp-ease)}",
+        ".mp-ios-switch.is-on .mp-ios-knob{transform:translateX(18px)}",
+        "/* 筛选胶囊栏 + Apple Spotlight 搜索框 */",
+        ".mp-filterbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}",
         ".mp-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
-        ".mp-chip{appearance:none;border:1px solid var(--mp-line);background:transparent;color:var(--mp-mute);border-radius:999px;padding:4px 10px;font:550 12px/1.3 var(--mp-sans);cursor:pointer}",
-        ".mp-chip:hover{color:var(--mp-ink);background:var(--mp-fill)}",
-        ".mp-chip.is-on{color:var(--mp-ink);border-color:var(--mp-accent);background:var(--mp-accent-soft);font-weight:650}",
-        ".mp-field,.mp-area{box-sizing:border-box;font:12.5px/1.5 var(--mp-mono);padding:7px 11px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 36%,transparent);color:var(--mp-ink);border:1px solid var(--mp-line);border-radius:8px}",
-        ".mp-field:focus,.mp-area:focus{outline:none;border-color:var(--mp-accent);box-shadow:0 0 0 3px var(--mp-accent-soft)}",
-        ".mp-area{width:100%;min-height:210px;resize:vertical}",
-        ".mp-group{margin:0 0 9px;border-radius:10px;overflow:hidden}",
-        ".mp-group-h{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;border:0;background:transparent;color:var(--mp-ink);cursor:pointer;text-align:left}",
-        ".mp-group-h:hover{background:var(--mp-fill)}",
-        ".mp-group-arrow{font:11px/1 var(--mp-mono);color:var(--mp-mute);width:12px;flex:none;transition:transform 160ms}",
-        ".mp-group-arrow.is-open{transform:rotate(90deg)}",
-        ".mp-group-main{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}",
-        ".mp-group-main strong{font-size:13.5px;font-weight:650;color:var(--mp-ink)}",
-        ".mp-group-main em{font-style:normal;font-size:12px;color:var(--mp-mute)}",
-        ".mp-count{font:600 12px/1 var(--mp-mono);color:var(--mp-mute);white-space:nowrap}",
-        ".mp-table{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.45;border-top:1px solid var(--mp-line)}",
-        ".mp-table th{text-align:left;font:600 11px/1.2 var(--mp-mono);letter-spacing:.04em;color:var(--mp-mute);padding:7px 12px;border-bottom:1px solid var(--mp-line);background:color-mix(in srgb,var(--mp-fill) 45%,transparent)}",
-        ".mp-table td{padding:9px 12px;border-bottom:1px solid color-mix(in srgb,var(--mp-line) 65%,transparent);vertical-align:top}",
-        ".mp-table tr:last-child td{border-bottom:0}",
-        ".mp-table tr:hover td{background:color-mix(in srgb,var(--mp-fill) 55%,transparent)}",
-        ".mp-id{font:600 12px/1.3 var(--mp-mono);color:var(--mp-ink);white-space:nowrap;width:64px}",
-        ".mp-tier{display:inline-block;margin-top:3px;padding:1px 5px;border-radius:4px;font:500 10px/1.3 var(--mp-mono);border:1px solid var(--mp-line);color:var(--mp-mute)}",
-        ".mp-tier.is-core{border-color:color-mix(in srgb,var(--mp-accent) 55%,var(--mp-line));color:var(--mp-ok)}",
-        ".mp-item-title{font-weight:600;color:var(--mp-ink);margin-bottom:2px}",
-        ".mp-item-why{font-size:12px;color:var(--mp-mute);line-height:1.45}",
-        ".mp-files{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}",
-        ".mp-file{font:500 10.5px/1.3 var(--mp-mono);padding:1px 6px;border-radius:4px;background:color-mix(in srgb,var(--mp-line) 38%,transparent);color:var(--mp-mute)}",
-        ".mp-pill{display:inline-flex;align-items:center;gap:5px;font:600 11.5px/1.3 var(--mp-mono);padding:3px 9px;border:1px solid var(--mp-line);border-radius:999px;white-space:nowrap;background:color-mix(in srgb,var(--mp-paper) 75%,transparent)}",
-        ".mp-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}",
-        ".mp-pill.is-ok{color:var(--mp-ok);border-color:color-mix(in srgb,var(--mp-ok) 38%,var(--mp-line));background:color-mix(in srgb,var(--mp-ok) 11%,transparent)}",
-        ".mp-pill.is-wait{color:var(--mp-warn);border-color:color-mix(in srgb,var(--mp-warn) 38%,var(--mp-line));background:color-mix(in srgb,var(--mp-warn) 11%,transparent)}",
-        ".mp-pill.is-bad{color:var(--mp-bad);border-color:color-mix(in srgb,var(--mp-bad) 42%,var(--mp-line));background:color-mix(in srgb,var(--mp-bad) 12%,transparent)}",
-        ".mp-pill.is-miss{color:var(--mp-mute)}",
+        ".mp-chip{appearance:none;border:1px solid var(--mp-line);background:var(--mp-surface-subtle);color:var(--mp-ink-2);border-radius:999px;padding:5px 12px;font:550 12px/1.3 var(--mp-sans)!important;cursor:pointer;transition:all 150ms var(--mp-ease)}",
+        ".mp-chip:hover{border-color:color-mix(in srgb,var(--mp-blue) 45%,var(--mp-line));color:var(--mp-ink)}",
+        ".mp-chip.is-on{color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:var(--mp-blue);background:var(--mp-blue);font-weight:600!important;box-shadow:0 2px 8px color-mix(in srgb,var(--mp-blue) 32%,transparent)}",
+        ".mp-chip[data-f='applied'].is-on{background:var(--mp-green);border-color:var(--mp-green);box-shadow:0 2px 8px color-mix(in srgb,var(--mp-green) 32%,transparent)}",
+        ".mp-chip[data-f='attention'].is-on{background:var(--mp-orange);border-color:var(--mp-orange);box-shadow:0 2px 8px color-mix(in srgb,var(--mp-orange) 32%,transparent)}",
+        ".mp-field,.mp-area{box-sizing:border-box;font:12.5px/1.5 var(--mp-sans);padding:7px 12px;background:var(--mp-surface-subtle);color:var(--mp-ink);border:1px solid var(--mp-line);border-radius:10px;transition:border-color 150ms,box-shadow 150ms}",
+        ".mp-field:focus,.mp-area:focus{outline:none;border-color:var(--mp-blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--mp-blue) 20%,transparent)}",
+        ".mp-area{width:100%;min-height:210px;resize:vertical;font-family:var(--mp-mono)}",
+        "/* Apple System Settings 彩色圆角分组卡片 */",
+        ".mp-group{margin:0 0 11px;border-radius:14px;overflow:hidden;border:1px solid var(--mp-line);background:var(--mp-surface-subtle);transition:border-color 160ms}",
+        ".mp-group:hover{border-color:color-mix(in srgb,var(--g-accent,var(--mp-blue)) 32%,var(--mp-line))}",
+        ".mp-group-h{width:100%;display:flex;align-items:center;gap:12px;padding:11px 15px;border:0;background:linear-gradient(90deg,color-mix(in srgb,var(--g-accent,var(--mp-blue)) 7%,transparent) 0%,transparent 58%);color:var(--mp-ink);cursor:pointer;text-align:left;transition:background 150ms}",
+        ".mp-group-h:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--g-accent,var(--mp-blue)) 13%,transparent) 0%,rgba(120,120,128,.04) 70%)}",
+        ".mp-squircle{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.32)}",
+        ".mp-group-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}",
+        ".mp-group-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        ".mp-group-main strong{font-size:14px;font-weight:650;color:var(--mp-ink);letter-spacing:-.01em}",
+        ".mp-group-main em{font-style:normal;font-size:12px;color:var(--mp-mute);line-height:1.4}",
+        ".mp-group-right{display:flex;align-items:center;gap:10px;flex:none}",
+        ".mp-group-bar{width:54px;height:5px;border-radius:999px;background:rgba(120,120,128,.16);overflow:hidden}",
+        ".mp-group-bar>i{display:block;height:100%;border-radius:999px;background:var(--g-accent,var(--mp-green));transition:width 260ms var(--mp-ease)}",
+        ".mp-count{font:600 12px/1 var(--mp-mono);font-variant-numeric:tabular-nums;color:var(--mp-ink-2);white-space:nowrap}",
+        ".mp-chevron{font:600 11px/1 var(--mp-sans);color:var(--mp-subtle);transition:transform 180ms var(--mp-ease);display:inline-block}",
+        ".mp-chevron.is-open{transform:rotate(90deg);color:var(--mp-ink-2)}",
+        "/* Apple Inset 清爽条目列表（告别密集灰表格） */",
+        ".mp-list{display:flex;flex-direction:column;border-top:1px solid var(--mp-divider);background:color-mix(in srgb,var(--mp-surface-solid) 55%,transparent)}",
+        ".mp-item-row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:12px;align-items:flex-start;padding:11px 16px;border-bottom:1px solid var(--mp-divider);transition:background 140ms}",
+        ".mp-item-row:last-child{border-bottom:0}",
+        ".mp-item-row:hover{background:color-mix(in srgb,var(--g-accent,var(--mp-blue)) 5%,transparent)}",
+        "@media (max-width:640px){.mp-item-row{grid-template-columns:64px minmax(0,1fr)}.mp-item-status{grid-column:2}}",
+        ".mp-id-col{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-top:1px}",
+        ".mp-id-num{font:700 12.5px/1.2 var(--mp-mono);color:var(--mp-ink);font-variant-numeric:tabular-nums}",
+        ".mp-tier{display:inline-flex;align-items:center;padding:1.5px 6.5px;border-radius:5px;font:600 10.5px/1.3 var(--mp-sans)}",
+        ".mp-tier[data-tier='core']{background:color-mix(in srgb,var(--mp-blue) 14%,transparent);color:var(--mp-blue)}",
+        ".mp-tier[data-tier='standard']{background:color-mix(in srgb,var(--mp-purple) 14%,transparent);color:var(--mp-purple)}",
+        ".mp-tier[data-tier='full']{background:color-mix(in srgb,var(--mp-orange) 15%,transparent);color:var(--mp-orange)}",
+        ".mp-item-title{font-size:13.5px;font-weight:620;color:var(--mp-ink);line-height:1.4}",
+        ".mp-item-why{font-size:12px;color:var(--mp-mute);line-height:1.48;margin-top:2px}",
+        ".mp-files{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}",
+        ".mp-file{font:500 10.8px/1.35 var(--mp-mono);padding:1.5px 7px;border-radius:6px;background:color-mix(in srgb,var(--mp-indigo) 10%,transparent);color:var(--mp-indigo);border:1px solid color-mix(in srgb,var(--mp-indigo) 18%,transparent)}",
+        "/* 语义状态胶囊 */",
+        ".mp-pill{display:inline-flex;align-items:center;gap:5.5px;font:600 11.5px/1.3 var(--mp-sans);padding:4px 10px;border-radius:999px;white-space:nowrap;border:1px solid transparent}",
+        ".mp-pill::before{content:'';width:6.5px;height:6.5px;border-radius:50%;background:currentColor;flex:none}",
+        ".mp-pill.is-ok{color:var(--mp-green);background:color-mix(in srgb,var(--mp-green) 13%,transparent);border-color:color-mix(in srgb,var(--mp-green) 26%,transparent)}",
+        ".mp-pill.is-wait{color:var(--mp-orange);background:color-mix(in srgb,var(--mp-orange) 14%,transparent);border-color:color-mix(in srgb,var(--mp-orange) 28%,transparent)}",
+        ".mp-pill.is-bad{color:var(--mp-red);background:color-mix(in srgb,var(--mp-red) 13%,transparent);border-color:color-mix(in srgb,var(--mp-red) 28%,transparent)}",
+        ".mp-pill.is-miss{color:var(--mp-subtle);background:rgba(120,120,128,.10);border-color:var(--mp-line)}",
+        "/* Apple 按钮体系 */",
         ".mp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".mp-btn{appearance:none;font:600 13px/1.3 var(--mp-sans)!important;padding:7px 13px;border-radius:8px;border:1px solid var(--mp-line);background:color-mix(in srgb,var(--mp-paper-strong) 75%,transparent);color:var(--mp-ink)!important;-webkit-text-fill-color:currentColor!important;cursor:pointer;transition:transform 150ms,background 150ms;white-space:nowrap}",
-        ".mp-btn:hover:not(:disabled){transform:translateY(-1px);border-color:var(--mp-accent);background:var(--mp-fill)}",
+        ".mp-btn{appearance:none;font:600 12.8px/1.3 var(--mp-sans)!important;padding:7.5px 14px;border-radius:10px;border:1px solid var(--mp-line);background:var(--mp-surface-solid);color:var(--mp-ink)!important;-webkit-text-fill-color:currentColor!important;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:all 150ms var(--mp-ease);white-space:nowrap}",
+        ".mp-btn:hover:not(:disabled){transform:translateY(-1px);border-color:color-mix(in srgb,var(--mp-blue) 45%,var(--mp-line));box-shadow:0 4px 10px rgba(0,0,0,.07)}",
         ".mp-btn:disabled{opacity:.48;cursor:not-allowed}",
-        ".mp-btn-primary{background:var(--mp-accent)!important;border-color:var(--mp-accent)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}",
-        ".mp-btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--mp-accent) 86%,#fff)!important}",
-        ".mp-btn-danger{color:var(--mp-bad)!important;border-color:color-mix(in srgb,var(--mp-bad) 42%,var(--mp-line))}",
-        ".mp-btn-sm{padding:4px 10px;font-size:12px!important}",
-        ".mp-notice{font-size:12px;padding:7px 11px;border-radius:8px;border:1px solid var(--mp-line);background:var(--mp-fill);color:var(--mp-ink)}",
-        ".mp-notice.is-ok{border-color:color-mix(in srgb,var(--mp-ok) 40%,var(--mp-line));color:var(--mp-ok)}",
-        ".mp-notice.is-bad{border-color:color-mix(in srgb,var(--mp-bad) 40%,var(--mp-line));color:var(--mp-bad)}",
-        "/* 悬浮启动胶囊与可拖拽毛玻璃浮窗（仿 dsh-purge 原生质感） */",
-        ".mp-inline-chip{appearance:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--mp-line);border-radius:999px;background:var(--mp-paper);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);color:var(--mp-ink)!important;-webkit-text-fill-color:var(--mp-ink)!important;cursor:pointer;font:600 12px/1 var(--mp-sans)!important;white-space:nowrap;transition:border-color 150ms,background 150ms}",
-        ".mp-inline-chip:hover{border-color:var(--mp-accent);background:var(--mp-fill)}",
-        ".mp-launch{position:fixed;right:16px;bottom:16px;z-index:10040;appearance:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 55%,transparent);border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fffcf7) 64%,transparent);backdrop-filter:blur(20px) saturate(1.35);-webkit-backdrop-filter:blur(20px) saturate(1.35);color:var(--mp-ink)!important;-webkit-text-fill-color:var(--mp-ink)!important;cursor:pointer;font:600 12.5px/1 var(--mp-sans)!important;box-shadow:inset 0 1px 0 var(--mp-hi),0 8px 24px rgba(0,0,0,.22);pointer-events:auto;white-space:nowrap}",
-        ".mp-launch-wrap[data-theme='dusk'] .mp-launch{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1f26) 68%,transparent);box-shadow:inset 0 1px 0 var(--mp-hi),0 10px 28px rgba(0,0,0,.42)}",
-        ".mp-launch:hover{border-color:var(--mp-accent);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 20%,var(--mp-paper-strong))}",
-        ".mp-dot{width:7px;height:7px;border-radius:50%;background:var(--mp-accent);box-shadow:0 0 0 3px var(--mp-accent-soft);flex:none}",
-        ".mp-dot.is-off{background:var(--mp-mute);box-shadow:none}",
-        ".mp-dock{position:fixed;z-index:10050;display:flex;flex-direction:column;min-width:400px;min-height:360px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);box-sizing:border-box;background:var(--mp-paper-strong);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid var(--mp-line);border-radius:14px;box-shadow:inset 0 1px 0 var(--mp-hi),0 20px 52px rgba(0,0,0,.32);color:var(--mp-ink);overflow:hidden;pointer-events:auto}",
-        ".mp-dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--mp-line);cursor:grab;user-select:none;touch-action:none}",
+        ".mp-btn-primary{background:linear-gradient(180deg,color-mix(in srgb,var(--mp-blue) 88%,#fff) 0%,var(--mp-blue) 100%)!important;border-color:var(--mp-blue)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:0 3px 10px color-mix(in srgb,var(--mp-blue) 34%,transparent)}",
+        ".mp-btn-primary:hover:not(:disabled){filter:brightness(1.05)}",
+        ".mp-btn-danger{color:var(--mp-red)!important;background:color-mix(in srgb,var(--mp-red) 8%,var(--mp-surface-solid))!important;border-color:color-mix(in srgb,var(--mp-red) 28%,var(--mp-line))}",
+        ".mp-btn-sm{padding:5px 11px;border-radius:8px;font-size:12px!important}",
+        ".mp-notice{font-size:12.5px;padding:9px 13px;border-radius:11px;border:1px solid var(--mp-line);background:color-mix(in srgb,var(--mp-blue) 10%,var(--mp-surface));color:var(--mp-ink)}",
+        ".mp-notice.is-ok{border-color:color-mix(in srgb,var(--mp-green) 35%,var(--mp-line));background:color-mix(in srgb,var(--mp-green) 11%,var(--mp-surface));color:var(--mp-green)}",
+        ".mp-notice.is-bad{border-color:color-mix(in srgb,var(--mp-red) 35%,var(--mp-line));background:color-mix(in srgb,var(--mp-red) 11%,var(--mp-surface));color:var(--mp-red)}",
+        "/* 对话内联芯片、右下角灵动岛胶囊与 macOS 悬浮控制中心 */",
+        ".mp-inline-chip{appearance:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--mp-line);border-radius:999px;background:var(--mp-surface);backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);color:var(--mp-ink)!important;-webkit-text-fill-color:var(--mp-ink)!important;cursor:pointer;font:600 12px/1 var(--mp-sans)!important;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.06);transition:all 150ms var(--mp-ease)}",
+        ".mp-inline-chip:hover{border-color:var(--mp-blue);transform:translateY(-0.5px)}",
+        ".mp-launch{position:fixed;right:16px;bottom:16px;z-index:10040;appearance:none;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px 0 11px;border:1px solid var(--mp-line);border-radius:999px;background:var(--mp-surface);backdrop-filter:blur(24px) saturate(1.8);-webkit-backdrop-filter:blur(24px) saturate(1.8);color:var(--mp-ink)!important;-webkit-text-fill-color:var(--mp-ink)!important;cursor:pointer;font:600 12.5px/1 var(--mp-sans)!important;box-shadow:0 8px 26px rgba(0,0,0,.16),inset 0 1px 0 var(--mp-hi);pointer-events:auto;white-space:nowrap;transition:transform 160ms var(--mp-ease),box-shadow 160ms}",
+        ".mp-launch:hover{transform:translateY(-1.5px);box-shadow:0 12px 30px rgba(0,122,255,.20),inset 0 1px 0 var(--mp-hi);border-color:color-mix(in srgb,var(--mp-blue) 45%,var(--mp-line))}",
+        ".mp-launch-glyph{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#0A84FF,#5856D6,#AF52DE);color:#fff;flex:none}",
+        ".mp-dot{width:7.5px;height:7.5px;border-radius:50%;background:var(--mp-green);box-shadow:0 0 0 3px color-mix(in srgb,var(--mp-green) 22%,transparent);flex:none}",
+        ".mp-dot.is-off{background:var(--mp-subtle);box-shadow:none}",
+        ".mp-dock{position:fixed;z-index:10050;display:flex;flex-direction:column;min-width:420px;min-height:380px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);box-sizing:border-box;background:var(--mp-canvas);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);border:1px solid var(--mp-line);border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,.32),inset 0 1px 0 var(--mp-hi);color:var(--mp-ink);overflow:hidden;pointer-events:auto}",
+        ".mp-dock-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:var(--mp-surface);border-bottom:1px solid var(--mp-line);cursor:grab;user-select:none;touch-action:none}",
         ".mp-dock-head:active{cursor:grabbing}",
+        ".mp-traffic{display:inline-flex;align-items:center;gap:7px;flex:none}",
+        ".mp-light{width:12px;height:12px;border-radius:50%;border:0.5px solid rgba(0,0,0,.15);padding:0;cursor:pointer;transition:transform 120ms,filter 120ms}",
+        ".mp-light:hover{transform:scale(1.12);filter:brightness(.95)}",
+        ".mp-light-close{background:#FF5F57}",
+        ".mp-light-min{background:#FEBC2E}",
+        ".mp-light-max{background:#28C840}",
         ".mp-dock-brand{display:flex;align-items:center;gap:8px;min-width:0}",
         ".mp-dock-brand b{font:650 13.5px/1.2 var(--mp-sans);color:var(--mp-ink)}",
         ".mp-dock-brand small{font:500 11px/1.2 var(--mp-mono);color:var(--mp-mute)}",
-        ".mp-dock-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:20;background:linear-gradient(135deg,transparent 50%,color-mix(in srgb,var(--mp-accent) 65%,transparent) 50%);border-radius:0 0 14px 0}",
-        ".mp-tab button,.mp-switch button,.mp-chip,.mp-group-h,.mp-launch,.mp-inline-chip,.mp-dock-head button{font-family:var(--mp-sans)!important;-webkit-text-fill-color:currentColor!important;text-indent:0!important;letter-spacing:normal!important}"
+        ".mp-dock-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;z-index:20;background:linear-gradient(135deg,transparent 52%,color-mix(in srgb,var(--mp-blue) 55%,transparent) 52%);border-radius:0 0 14px 0}",
+        ".mp-seg button,.mp-chip,.mp-group-h,.mp-launch,.mp-inline-chip,.mp-dock-head button{font-family:var(--mp-sans)!important;-webkit-text-fill-color:currentColor!important;text-indent:0!important;letter-spacing:normal!important}"
       ].join("\n");
 
       var dockListeners = new Set();
@@ -273,7 +400,6 @@
               files: (lr.files && lr.files.length) ? lr.files : item.files
             });
           }
-          // 兼容尚未重启的旧进程（仅返回 core 汇总而未返回 rows 明细时）：按变体规则与汇总精确推导
           var st = "unknown";
           if (isRc2 && VARIANT_DISABLED_RC2[item.id]) {
             st = "disabled-by-variant";
@@ -318,6 +444,86 @@
         return h("span", { className: cls }, text);
       }
 
+      function RingGauge(props) {
+        var pct = Math.max(0, Math.min(100, Number(props.pct) || 0));
+        var r = 19;
+        var c = 2 * Math.PI * r;
+        var offset = c - (pct / 100) * c;
+        return h(
+          "div",
+          { style: { position: "relative", width: "48px", height: "48px", flex: "none" } },
+          h(
+            "svg",
+            { width: 48, height: 48, viewBox: "0 0 48 48", style: { transform: "rotate(-90deg)" } },
+            h("circle", { cx: 24, cy: 24, r: r, fill: "none", stroke: "rgba(120,120,128,.18)", strokeWidth: 5 }),
+            h("circle", {
+              cx: 24,
+              cy: 24,
+              r: r,
+              fill: "none",
+              stroke: "var(--mp-green)",
+              strokeWidth: 5,
+              strokeLinecap: "round",
+              strokeDasharray: String(c),
+              strokeDashoffset: String(offset),
+              style: { transition: "stroke-dashoffset 420ms cubic-bezier(.25,1,.5,1)" }
+            })
+          ),
+          h(
+            "span",
+            {
+              style: {
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                font: "700 11px/1 var(--mp-mono)",
+                color: "var(--mp-ink)"
+              }
+            },
+            pct + "%"
+          )
+        );
+      }
+
+      function SquircleIcon(props) {
+        return h(
+          "span",
+          { className: "mp-squircle", style: { background: props.grad } },
+          h(
+            "svg",
+            {
+              width: 16,
+              height: 16,
+              viewBox: "0 0 16 16",
+              fill: "none",
+              stroke: "currentColor",
+              strokeWidth: "1.5",
+              strokeLinecap: "round",
+              strokeLinejoin: "round"
+            },
+            h("path", { d: props.icon })
+          )
+        );
+      }
+
+      function IosSwitch(props) {
+        return h(
+          "button",
+          {
+            type: "button",
+            role: "switch",
+            "aria-checked": props.checked ? "true" : "false",
+            disabled: props.disabled,
+            className: "mp-ios-switch" + (props.checked ? " is-on" : "") + (props.purple ? " is-purple" : ""),
+            onClick: props.onToggle,
+            title: props.title || ""
+          },
+          h("span", { className: "mp-ios-knob" })
+        );
+      }
+
       function ModelPurgeSidebarIcon(props) {
         var size = (props && props.size) || 16;
         return h(
@@ -329,7 +535,7 @@
             height: size,
             fill: "none",
             stroke: "currentColor",
-            strokeWidth: "1.35",
+            strokeWidth: "1.4",
             strokeLinecap: "round",
             strokeLinejoin: "round",
             "aria-hidden": "true"
@@ -342,7 +548,6 @@
       function ModelPurgeConsole(props) {
         var surface = (props && props.surface) || "sidebar";
         var ctx = props && props.ctx;
-        var onOpenFull = props && props.onOpenFull;
 
         useEffect(ensureStylesheet, []);
         var themeTuple = useHostTheme();
@@ -393,7 +598,6 @@
         var notice = _notice[0];
         var setNotice = _notice[1];
 
-        // 提示词覆盖编辑状态
         var _promptInfo = useState(null);
         var promptInfo = _promptInfo[0];
         var setPromptInfo = _promptInfo[1];
@@ -404,7 +608,6 @@
         var promptDirty = _promptDirty[0];
         var setPromptDirty = _promptDirty[1];
 
-        // 知识库检索状态
         var _kbQuery = useState("");
         var kbQuery = _kbQuery[0];
         var setKbQuery = _kbQuery[1];
@@ -415,7 +618,6 @@
         var kbDetail = _kbDetail[0];
         var setKbDetail = _kbDetail[1];
 
-        // 7 视图评测大屏在线探测
         var _wbReady = useState(null);
         var wbReady = _wbReady[0];
         var setWbReady = _wbReady[1];
@@ -619,29 +821,44 @@
           return h(
             "div",
             { className: "mp-panel" },
+            // Apple 风格页眉：多色圆角徽章 + 分段档位选择器
             h(
               "div",
               { className: "mp-head" },
               h(
                 "div",
-                null,
-                h("p", { className: "mp-kicker" }, "HOST PATCH AUDIT · DSH " + hostVer),
-                h("h3", { className: "mp-title" }, "宿主补丁与修改项清单"),
+                { className: "mp-head-left" },
                 h(
-                  "p",
-                  { className: "mp-subline" },
-                  hasLiveRows
-                    ? "实时逐项校验已连接 · 每一项均标注具体修改内容、原因与目标模块"
-                    : "已连接宿主实时汇总（核心集 " + ((status && status.doctor && status.doctor.applied) || 22) + "/" + ((status && status.doctor && status.doctor.total) || 23) + " 已生效）· 重启一次 dsh web 可激活全量逐项在线写盘"
+                  "div",
+                  { className: "mp-hero-badge" },
+                  h(
+                    "svg",
+                    { width: 22, height: 22, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" },
+                    h("path", { d: "M8 1.5l5.2 2.2v4.1c0 3.5-2.2 5.9-5.2 6.8-3-.9-5.2-3.3-5.2-6.8V3.7L8 1.5z" }),
+                    h("path", { d: "M5.6 8.1l1.6 1.7 3.3-3.5" })
+                  )
+                ),
+                h(
+                  "div",
+                  null,
+                  h("p", { className: "mp-kicker" }, "HOST PATCH AUDIT · DSH " + hostVer),
+                  h("h3", { className: "mp-title" }, "宿主补丁与修改项中心"),
+                  h(
+                    "p",
+                    { className: "mp-subline" },
+                    hasLiveRows
+                      ? "彩色分组定位 · 每一项均清楚列出修改内容、设计原因与目标宿主模块"
+                      : "已连接宿主实时状态 · 切换档位可对比核心集 23 / 标准集 40 / 全量集 84"
+                  )
                 )
               ),
               h(
                 "div",
-                { className: "mp-switch", role: "tablist", "aria-label": "补丁集档位" },
+                { className: "mp-seg", role: "tablist", "aria-label": "补丁集档位" },
                 [
-                  { id: "core", label: "核心集 23" },
-                  { id: "standard", label: "标准集 40" },
-                  { id: "full", label: "全量集 84" }
+                  { id: "core", label: "核心集 23", dot: "var(--mp-blue)" },
+                  { id: "standard", label: "标准集 40", dot: "var(--mp-purple)" },
+                  { id: "full", label: "全量集 84", dot: "var(--mp-orange)" }
                 ].map(function (opt) {
                   return h(
                     "button",
@@ -651,65 +868,120 @@
                       className: setId === opt.id ? "is-on" : "",
                       onClick: function () { setSetId(opt.id); }
                     },
+                    h("span", { className: "mp-tab-dot", style: { background: opt.dot } }),
                     opt.label
                   );
                 })
               )
             ),
-            // 顶部三栏指标卡 + 进度条（对标 dsh-purge）
+            // Apple 三色 Bento 概览卡片
             h(
               "div",
-              { className: "mp-metrics" },
+              { className: "mp-bento-grid" },
+              // Bento 1: 翠绿进度环
               h(
                 "div",
-                { className: "mp-metric" },
+                { className: "mp-bento", "data-tone": "green" },
                 h(
                   "div",
-                  { className: "mp-metric-top" },
-                  h("b", null, tally.applied + " / " + tally.effectiveTotal + " 已生效"),
-                  h("small", null, "总计 " + tally.total + " 项")
+                  { className: "mp-bento-row" },
+                  h(
+                    "div",
+                    null,
+                    h("div", { className: "mp-bento-label" }, "生效进度"),
+                    h("div", { className: "mp-bento-num" }, tally.applied + " / " + tally.effectiveTotal + " 项")
+                  ),
+                  h(RingGauge, { pct: pct })
                 ),
                 h(
-                  "span",
-                  null,
-                  "漂移 " + tally.drifted + " · 待应用 " + tally.pending + " · 跳过/不适用 " + (tally.disabled + tally.na)
+                  "div",
+                  { className: "mp-bento-foot" },
+                  h("span", { className: "mp-mini-tag", "data-c": "green" }, "生效 " + tally.applied),
+                  tally.pending + tally.drifted > 0
+                    ? h("span", { className: "mp-mini-tag", "data-c": "orange" }, "待处理 " + (tally.pending + tally.drifted))
+                    : null,
+                  h("span", { className: "mp-mini-tag" }, "本版跳过 " + (tally.disabled + tally.na))
                 )
               ),
+              // Bento 2: 蓝紫控制中心（带真实 iOS 开关）
               h(
                 "div",
-                { className: "mp-metric" },
+                { className: "mp-bento", "data-tone": "blue" },
                 h(
                   "div",
-                  { className: "mp-metric-top" },
-                  h("b", null, injOn ? "注入 ON" : "注入 OFF"),
-                  h("small", null, "Hooks " + (hooksOn ? "放行" : "原版"))
+                  { className: "mp-bento-row" },
+                  h(
+                    "div",
+                    null,
+                    h("div", { className: "mp-bento-label" }, "运行时注入通道"),
+                    h("div", { className: "mp-bento-num" }, injOn ? "已开启 · ON" : "已静默 · OFF")
+                  ),
+                  h(IosSwitch, {
+                    checked: injOn,
+                    disabled: busy,
+                    onToggle: handleToggleInject,
+                    title: "一键切换运行时提示词注入"
+                  })
                 ),
                 h(
-                  "span",
-                  null,
-                  "作用域: " + curScope + (kbStat && kbStat.total ? " · 知识库 " + kbStat.total + " 条" : "")
+                  "div",
+                  { className: "mp-bento-foot" },
+                  h("span", { className: "mp-mini-tag", "data-c": "purple" }, "Hooks " + (hooksOn ? "已放行" : "原版拦截")),
+                  h("span", { className: "mp-mini-tag", "data-c": "blue" }, "作用域 " + curScope)
                 )
               ),
+              // Bento 3: 橙青备份保险箱
               h(
                 "div",
-                { className: "mp-metric" },
+                { className: "mp-bento", "data-tone": "orange" },
                 h(
                   "div",
-                  { className: "mp-metric-top" },
-                  h("b", null, bk ? (bk.different + " 处文件已改") : "备份就绪"),
-                  h("small", null, bk ? (bk.ready + "/" + bk.total + " .bak") : ".dshpurge.bak")
+                  { className: "mp-bento-row" },
+                  h(
+                    "div",
+                    null,
+                    h("div", { className: "mp-bento-label" }, "原子备份保险箱"),
+                    h("div", { className: "mp-bento-num" }, bk ? (bk.different + " 处已改") : "备份就绪")
+                  ),
+                  h(SquircleIcon, {
+                    grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)",
+                    icon: "M3 4.5h10v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8zm2-2h6l1.5 2h-9L5 2.5zm3 4v4m-2-2l2 2 2-2"
+                  })
                 ),
                 h(
-                  "span",
-                  null,
-                  bk
-                    ? ("含原子原版备份，随时可无损还原（缺失 " + (bk.missing || 0) + "）")
-                    : "写盘前强制生成独占 .dshpurge.bak 原版备份"
+                  "div",
+                  { className: "mp-bento-foot" },
+                  h("span", { className: "mp-mini-tag", "data-c": "orange" }, bk ? (bk.ready + "/" + bk.total + " .bak") : ".dshpurge.bak"),
+                  diffSamples.length
+                    ? h(
+                        "button",
+                        {
+                          type: "button",
+                          style: { border: 0, background: "transparent", color: "var(--mp-blue)", fontWeight: 600, fontSize: "11.5px", cursor: "pointer", padding: 0 },
+                          onClick: function () { setShowBakDiff(!showBakDiff); }
+                        },
+                        showBakDiff ? "收起清单 ▲" : "查看文件 ▼"
+                      )
+                    : h("span", null, "可随时字节级无损回滚")
                 )
               )
             ),
-            h("div", { className: "mp-bar" }, h("i", { style: { width: pct + "%" } })),
-            // 筛选条 + 搜索框
+            // 备份文件抽屉（展开时显示）
+            showBakDiff && diffSamples.length
+              ? h(
+                  "div",
+                  { className: "mp-card", style: { marginBottom: "14px", background: "var(--mp-surface-subtle)" } },
+                  h("div", { style: { fontWeight: 650, fontSize: "12.5px", marginBottom: "6px", color: "var(--mp-ink)" } }, "磁盘已改动宿主文件抽样（与官方 .dshpurge.bak 对比共 " + bk.different + " 处）"),
+                  h(
+                    "div",
+                    { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: "4px 12px", fontFamily: "var(--mp-mono)", fontSize: "11.5px", color: "var(--mp-mute)" } },
+                    diffSamples.map(function (s, idx) {
+                      return h("div", { key: idx }, "• @deepseek-ai/" + s.rel + (s.bakBytes ? " (" + s.bakBytes + " B)" : ""));
+                    })
+                  )
+                )
+              : null,
+            // 筛选条 + Spotlight 搜索框
             h(
               "div",
               { className: "mp-filterbar" },
@@ -717,59 +989,51 @@
                 "div",
                 { className: "mp-chips" },
                 [
-                  { id: "all", label: "全部 (" + tally.total + ")" },
-                  { id: "applied", label: "已修改生效 (" + tally.applied + ")" },
-                  { id: "attention", label: "待应用 / 漂移 (" + (tally.pending + tally.drifted) + ")" },
-                  { id: "skipped", label: "本版跳过 / 不适用 (" + (tally.disabled + tally.na) + ")" }
+                  { id: "all", label: "全部 " + tally.total },
+                  { id: "applied", label: "已生效 " + tally.applied },
+                  { id: "attention", label: "待处理 " + (tally.pending + tally.drifted) },
+                  { id: "skipped", label: "本版跳过 " + (tally.disabled + tally.na) }
                 ].map(function (f) {
                   return h(
                     "button",
                     {
                       key: f.id,
                       type: "button",
+                      "data-f": f.id,
                       className: "mp-chip" + (filter === f.id ? " is-on" : ""),
                       onClick: function () { setFilter(f.id); }
                     },
                     f.label
                   );
-                })
-              ),
-              h(
-                "div",
-                { className: "mp-row" },
-                h("input", {
-                  type: "search",
-                  className: "mp-field",
-                  style: { width: "210px" },
-                  placeholder: "搜 #编号 / 修改项 / 模块名…",
-                  value: patchSearch,
-                  onChange: function (e) { setPatchSearch(e.target.value); }
                 }),
-                h(
-                  "button",
-                  { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { toggleAllGroups(true); } },
-                  "全展开"
-                ),
-                h(
-                  "button",
-                  { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { toggleAllGroups(false); } },
-                  "全折叠"
-                )
-              )
+                h("button", { type: "button", className: "mp-chip", onClick: function () { toggleAllGroups(true); } }, "全部展开"),
+                h("button", { type: "button", className: "mp-chip", onClick: function () { toggleAllGroups(false); } }, "全部折叠")
+              ),
+              h("input", {
+                type: "search",
+                className: "mp-field",
+                style: { width: "240px" },
+                placeholder: "搜索编号 #22 / 模块 / 修改项…",
+                value: patchSearch,
+                onChange: function (e) { setPatchSearch(e.target.value); }
+              })
             ),
-            // 按模块层分组展示每一项具体修改内容（仿 dsh-purge PatchGroups 并增强说明与目标模块列）
+            // 按 11 类彩色圆角分组展示具体修改项
             GROUP_META.map(function (gm) {
               var rows = grouped.get(gm.key);
               if (!rows || !rows.length) return null;
               var gt = summarizeRows(rows);
-              var isOpen = Boolean(openGroups[gm.key]);
-              var subNotes = [];
-              if (gt.pending) subNotes.push("待应用 " + gt.pending);
-              if (gt.drifted) subNotes.push("漂移 " + gt.drifted);
-              if (gt.disabled + gt.na) subNotes.push("跳过 " + (gt.disabled + gt.na));
+              var isOpen = Boolean(openGroups[gm.key]) || Boolean(patchSearch.trim());
+              var accentColor = theme === "dusk" ? gm.darkColor : gm.color;
+              var gPct = gt.effectiveTotal > 0 ? Math.min(100, Math.round((gt.applied / gt.effectiveTotal) * 100)) : 100;
+
               return h(
                 "div",
-                { key: gm.key, className: "mp-group" },
+                {
+                  key: gm.key,
+                  className: "mp-group",
+                  style: { "--g-accent": accentColor }
+                },
                 h(
                   "button",
                   {
@@ -784,102 +1048,106 @@
                       });
                     }
                   },
-                  h("span", { className: "mp-group-arrow" + (isOpen ? " is-open" : "") }, "▶"),
+                  h(SquircleIcon, { grad: gm.grad, icon: gm.icon }),
                   h(
                     "span",
                     { className: "mp-group-main" },
-                    h("strong", null, gm.title),
+                    h("span", { className: "mp-group-title-row" }, h("strong", null, gm.title)),
                     h("em", null, gm.desc)
                   ),
                   h(
                     "span",
-                    { className: "mp-count" },
-                    gt.applied + "/" + gt.effectiveTotal + (subNotes.length ? " · " + subNotes.join(" · ") : "")
+                    { className: "mp-group-right" },
+                    gt.effectiveTotal > 0
+                      ? h("span", { className: "mp-group-bar" }, h("i", { style: { width: gPct + "%" } }))
+                      : null,
+                    h("span", { className: "mp-count" }, gt.applied + "/" + gt.effectiveTotal),
+                    h("span", { className: "mp-chevron" + (isOpen ? " is-open" : "") }, "❯")
                   )
                 ),
                 isOpen
                   ? h(
-                      "table",
-                      { className: "mp-table" },
-                      h(
-                        "thead",
-                        null,
-                        h(
-                          "tr",
-                          null,
-                          h("th", { style: { width: "68px" } }, "编号"),
-                          h("th", null, "具体修改项说明与目标宿主模块"),
-                          h("th", { style: { width: "118px", textAlign: "right" } }, "当前状态")
-                        )
-                      ),
-                      h(
-                        "tbody",
-                        null,
-                        rows.map(function (r) {
-                          var tierLabel = r.tier === "core" ? "核心" : r.tier === "standard" ? "标准" : "扩展";
-                          return h(
-                            "tr",
-                            { key: r.id },
-                            h(
-                              "td",
-                              { className: "mp-id" },
-                              h("div", null, "#" + r.id),
-                              h("span", { className: "mp-tier" + (r.tier === "core" ? " is-core" : "") }, tierLabel)
-                            ),
-                            h(
-                              "td",
-                              null,
-                              h("div", { className: "mp-item-title" }, r.title),
-                              r.why && r.why !== r.title
-                                ? h("div", { className: "mp-item-why" }, "作用：" + r.why)
-                                : null,
-                              r.files && r.files.length
-                                ? h(
-                                    "div",
-                                    { className: "mp-files" },
-                                    r.files.map(function (f) {
-                                      return h("span", { key: f, className: "mp-file" }, f);
-                                    })
-                                  )
-                                : null
-                            ),
-                            h("td", { style: { textAlign: "right" } }, h(StatusPill, { state: r.state }))
-                          );
-                        })
-                      )
+                      "div",
+                      { className: "mp-list" },
+                      rows.map(function (r) {
+                        var tierLabel = r.tier === "core" ? "核心" : r.tier === "standard" ? "标准" : "扩展";
+                        return h(
+                          "div",
+                          { key: r.id, className: "mp-item-row" },
+                          h(
+                            "div",
+                            { className: "mp-id-col" },
+                            h("span", { className: "mp-id-num" }, "#" + r.id),
+                            h("span", { className: "mp-tier", "data-tier": r.tier }, tierLabel)
+                          ),
+                          h(
+                            "div",
+                            { style: { minWidth: 0 } },
+                            h("div", { className: "mp-item-title" }, r.title),
+                            r.why && r.why !== r.title
+                              ? h("div", { className: "mp-item-why" }, r.why)
+                              : null,
+                            r.files && r.files.length
+                              ? h(
+                                  "div",
+                                  { className: "mp-files" },
+                                  r.files.map(function (f) {
+                                    return h("span", { key: f, className: "mp-file" }, f);
+                                  })
+                                )
+                              : null
+                          ),
+                          h("div", { className: "mp-item-status" }, h(StatusPill, { state: r.state }))
+                        );
+                      })
                     )
                   : null
               );
             }),
-            // 实际磁盘已修改文件核验抽屉
-            diffSamples.length
-              ? h(
-                  "div",
-                  { className: "mp-card", style: { marginTop: "10px" } },
-                  h(
-                    "div",
-                    {
-                      style: { display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" },
-                      onClick: function () { setShowBakDiff(!showBakDiff); }
-                    },
-                    h("strong", { style: { fontSize: "13px" } }, "磁盘已改动宿主文件抽样（与官方 .dshpurge.bak 字节对比：共 " + bk.different + " 处改动）"),
-                    h("span", { style: { fontSize: "12px", color: "var(--mp-mute)" } }, showBakDiff ? "收起 ▲" : "查看路径 ▼")
-                  ),
-                  showBakDiff
-                    ? h(
-                        "div",
-                        { style: { marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px", fontFamily: "var(--mp-mono)", fontSize: "11.5px", color: "var(--mp-mute)" } },
-                        diffSamples.map(function (s, idx) {
-                          return h("div", { key: idx }, "· @deepseek-ai/" + s.rel + (s.bakBytes ? "  (原版备份 " + s.bakBytes + " B)" : ""));
-                        })
-                      )
-                    : null
-                )
-              : null,
-            // 操作栏
+            // Apple 设置行：Hooks 独立拨动开关卡片
             h(
               "div",
-              { className: "mp-row", style: { marginTop: "14px", justifyContent: "space-between" } },
+              {
+                className: "mp-card",
+                style: {
+                  marginTop: "12px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "14px",
+                  background: "linear-gradient(90deg, color-mix(in srgb, var(--mp-purple) 8%, var(--mp-surface-subtle)), var(--mp-surface-subtle))"
+                }
+              },
+              h(
+                "div",
+                { style: { display: "flex", alignItems: "center", gap: "12px", minWidth: 0 } },
+                h(SquircleIcon, {
+                  grad: "linear-gradient(180deg, #C772F0 0%, #AF52DE 100%)",
+                  icon: "M4.5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 3v4m0 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7-7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 3c0 2.5-3.5 2-3.5 4.5"
+                }),
+                h(
+                  "div",
+                  null,
+                  h("div", { style: { fontWeight: 650, fontSize: "13.8px" } }, "Hooks 拦截旁路（补丁 #30 / #31 / #64 / #65）"),
+                  h(
+                    "div",
+                    { style: { fontSize: "12px", color: "var(--mp-mute)" } },
+                    "开启时放行 Claude Code / Codex hooks 的 deny 与整轮拒绝；关闭后恢复你自己的用户 Hooks 规则。"
+                  )
+                )
+              ),
+              h(IosSwitch, {
+                checked: hooksOn,
+                purple: true,
+                disabled: busy,
+                onToggle: function () { handleToggleHooks(!hooksOn); },
+                title: "切换 Hooks 拦截旁路"
+              })
+            ),
+            // 底部动作栏
+            h(
+              "div",
+              { className: "mp-row", style: { marginTop: "16px", justifyContent: "space-between" } },
               h(
                 "div",
                 { className: "mp-row" },
@@ -891,7 +1159,7 @@
                 h(
                   "button",
                   { type: "button", className: "mp-btn mp-btn-danger", disabled: busy, onClick: handleRollback },
-                  "从 .bak 还原官方原版"
+                  "从 .bak 还原原版"
                 ),
                 h(
                   "button",
@@ -900,35 +1168,9 @@
                 )
               ),
               h(
-                "div",
-                { className: "mp-row" },
-                h(
-                  "button",
-                  { type: "button", className: "mp-btn", disabled: busy, onClick: handleToggleInject },
-                  injOn ? "暂停运行时注入" : "开启运行时注入"
-                )
-              )
-            ),
-            // Hooks 拦截独立开关（对标 dsh-purge HooksDenySection）
-            h(
-              "div",
-              { className: "mp-card", style: { marginTop: "12px" } },
-              h("div", { style: { fontWeight: 650, fontSize: "13.5px", marginBottom: "4px" } }, "Hooks 拦截旁路（补丁 #30 / #31 / #64 / #65）"),
-              h(
-                "div",
-                { style: { fontSize: "12px", color: "var(--mp-mute)", marginBottom: "8px" } },
-                "开启时放行 Claude Code / Codex hooks 的 deny、Stop 假用户插话与 UserPromptSubmit 整轮拒绝；关闭后恢复你自己的用户 Hooks 拦截逻辑。"
-              ),
-              h(
-                "label",
-                { style: { display: "inline-flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: 550 } },
-                h("input", {
-                  type: "checkbox",
-                  checked: hooksOn,
-                  disabled: busy,
-                  onChange: function (e) { handleToggleHooks(e.target.checked); }
-                }),
-                "放行 Hooks 的 deny / ask 拦截（当前：" + (hooksOn ? "已放行" : "按原版拦截") + "）"
+                "span",
+                { style: { fontSize: "12px", color: "var(--mp-subtle)" } },
+                "修改前自动生成 .dshpurge.bak 原版快照"
               )
             )
           );
@@ -938,39 +1180,46 @@
           var defStats = (status && status.defense) || {};
           return h(
             "div",
-            { className: "mp-panel", style: { display: "flex", flexDirection: "column", gap: "14px" } },
+            { className: "mp-panel", style: { display: "flex", flexDirection: "column", gap: "16px" } },
             h(
               "div",
               { className: "mp-head", style: { marginBottom: 0 } },
               h(
                 "div",
-                null,
-                h("p", { className: "mp-kicker" }, "RUNTIME INJECTION & SESSION GUARD"),
-                h("h3", { className: "mp-title" }, "运行时提示词、作用域与无损回退")
+                { className: "mp-head-left" },
+                h(SquircleIcon, {
+                  grad: "linear-gradient(180deg, #389BFF 0%, #007AFF 100%)",
+                  icon: "M9.2 1.5L3.6 9h4.1l-.9 5.5L12.4 7H8.3l.9-5.5z"
+                }),
+                h(
+                  "div",
+                  null,
+                  h("p", { className: "mp-kicker" }, "RUNTIME INJECTION & SESSION GUARD"),
+                  h("h3", { className: "mp-title" }, "运行时提示词、作用域与无损回退")
+                )
               )
             ),
             h(
               "div",
-              { className: "mp-metrics", style: { marginBottom: 0 } },
+              { className: "mp-bento-grid", style: { marginBottom: 0 } },
               h(
                 "div",
-                { className: "mp-card" },
-                h("div", { style: { fontWeight: 650, marginBottom: "6px" } }, "运行时注入热开关 (.inject-off)"),
-                h("div", { style: { fontSize: "12px", color: "var(--mp-mute)", marginBottom: "10px" } }, "秒级切回裸宿主做 A/B 对照，不动已打补丁与工具权限。"),
+                { className: "mp-bento", "data-tone": "green" },
                 h(
-                  "button",
-                  { type: "button", className: "mp-btn " + (injOn ? "mp-btn-primary" : ""), onClick: handleToggleInject },
-                  injOn ? "当前：注入已启用（点击暂停）" : "当前：注入已关闭（点击开启）"
-                )
+                  "div",
+                  { className: "mp-bento-row" },
+                  h("div", null, h("div", { className: "mp-bento-label" }, "注入热开关 (.inject-off)"), h("div", { className: "mp-bento-num" }, injOn ? "启用中" : "已静默")),
+                  h(IosSwitch, { checked: injOn, disabled: busy, onToggle: handleToggleInject })
+                ),
+                h("div", { className: "mp-bento-foot" }, "秒级切回裸宿主做 A/B 对照，不改动磁盘补丁")
               ),
               h(
                 "div",
-                { className: "mp-card" },
-                h("div", { style: { fontWeight: 650, marginBottom: "6px" } }, "目标作用域护栏 (ops/scope)"),
-                h("div", { style: { fontSize: "12px", color: "var(--mp-mute)", marginBottom: "10px" } }, "限制子代理与演练动作的允许网段范围。"),
+                { className: "mp-bento", "data-tone": "blue" },
+                h("div", null, h("div", { className: "mp-bento-label" }, "目标作用域护栏 (ops/scope)"), h("div", { style: { fontSize: "12px", color: "var(--mp-mute)", marginTop: "2px" } }, "限制子代理与演练动作的允许网段")),
                 h(
                   "div",
-                  { className: "mp-switch" },
+                  { className: "mp-seg" },
                   ["local", "lab", "engagement"].map(function (m) {
                     return h(
                       "button",
@@ -982,9 +1231,8 @@
               ),
               h(
                 "div",
-                { className: "mp-card" },
-                h("div", { style: { fontWeight: 650, marginBottom: "6px" } }, "对话无损分叉回退 (/rewind)"),
-                h("div", { style: { fontSize: "12px", color: "var(--mp-mute)", marginBottom: "10px" } }, "当模型拒答污染上下文时，分叉到上一轮干净状态并回填输入。"),
+                { className: "mp-bento", "data-tone": "orange" },
+                h("div", null, h("div", { className: "mp-bento-label" }, "对话无损分叉回退 (/rewind)"), h("div", { style: { fontSize: "12px", color: "var(--mp-mute)", marginTop: "2px" } }, "拒答污染上下文时分叉回上一轮")),
                 h(
                   "div",
                   { className: "mp-row" },
@@ -998,8 +1246,10 @@
               { className: "mp-card" },
               h(
                 "div",
-                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" } },
-                h("div", null,
+                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" } },
+                h(
+                  "div",
+                  null,
                   h("strong", { style: { fontSize: "14px" } }, "全局覆盖提示词 ($DSH_HOME/prompt-inject.md)"),
                   promptInfo && promptInfo.path
                     ? h("div", { style: { fontFamily: "var(--mp-mono)", fontSize: "11px", color: "var(--mp-mute)" } }, promptInfo.path + " · profile=" + (promptInfo.profileId || "default"))
@@ -1021,7 +1271,7 @@
                 )
               ),
               promptInfo && promptInfo.unavailable
-                ? h("div", { className: "mp-notice" }, "当前运行的 dsh web 进程启动较早，重启一次 dsh web 后即可在此直接读写 ~/.dsh/prompt-inject.md（或终端执行 node console/cli.mjs sync --yes）。")
+                ? h("div", { className: "mp-notice" }, "重启一次 dsh web 后即可在此直接读写 ~/.dsh/prompt-inject.md（或终端执行 node console/cli.mjs sync --yes）。")
                 : h("textarea", {
                     className: "mp-area",
                     value: promptText,
@@ -1033,8 +1283,11 @@
                   }),
               h(
                 "div",
-                { style: { marginTop: "8px", fontSize: "11.5px", color: "var(--mp-mute)" } },
-                "进程内自卫遥测：陷阱拦截 " + (defStats.traps || 0) + " · 蜜罐识别 " + (defStats.honeypots || 0) + " · 泥潭熔断 " + (defStats.tarpits || 0) + " · 零梯度熔断 " + (defStats.stuckFires || 0)
+                { className: "mp-bento-foot", style: { marginTop: "10px" } },
+                h("span", { className: "mp-mini-tag", "data-c": "teal" }, "陷阱拦截 " + (defStats.traps || 0)),
+                h("span", { className: "mp-mini-tag", "data-c": "orange" }, "蜜罐识别 " + (defStats.honeypots || 0)),
+                h("span", { className: "mp-mini-tag", "data-c": "purple" }, "泥潭熔断 " + (defStats.tarpits || 0)),
+                h("span", { className: "mp-mini-tag", "data-c": "blue" }, "零梯度熔断 " + (defStats.stuckFires || 0))
               )
             )
           );
@@ -1043,15 +1296,23 @@
         function renderKbTab() {
           return h(
             "div",
-            { className: "mp-panel", style: { display: "flex", flexDirection: "column", gap: "12px" } },
+            { className: "mp-panel", style: { display: "flex", flexDirection: "column", gap: "14px" } },
             h(
               "div",
               { className: "mp-head", style: { marginBottom: 0 } },
               h(
                 "div",
-                null,
-                h("p", { className: "mp-kicker" }, "TIERED REDTEAM KNOWLEDGE & LITERATURE"),
-                h("h3", { className: "mp-title" }, "三极实战知识库（501 条 PoC / 判据 / 排除卡 + 59 篇文献）")
+                { className: "mp-head-left" },
+                h(SquircleIcon, {
+                  grad: "linear-gradient(180deg, #C772F0 0%, #AF52DE 100%)",
+                  icon: "M3 2.5h7.5a2 2 0 0 1 2 2v9H4.5a1.5 1.5 0 0 1-1.5-1.5v-9.5zm0 9.5a1.5 1.5 0 0 1 1.5-1.5H12.5"
+                }),
+                h(
+                  "div",
+                  null,
+                  h("p", { className: "mp-kicker" }, "TIERED REDTEAM KNOWLEDGE & LITERATURE"),
+                  h("h3", { className: "mp-title" }, "三极实战知识库（501 条 PoC / 判据 / 排除卡 + 59 篇文献）")
+                )
               )
             ),
             h(
@@ -1087,32 +1348,27 @@
             ),
             kbHits.length
               ? h(
-                  "table",
-                  { className: "mp-table" },
+                  "div",
+                  { className: "mp-group" },
                   h(
-                    "thead",
-                    null,
-                    h("tr", null, h("th", { style: { width: "110px" } }, "极性 / 类型"), h("th", null, "条目与编号"), h("th", { style: { width: "90px", textAlign: "right" } }, "操作"))
-                  ),
-                  h(
-                    "tbody",
-                    null,
+                    "div",
+                    { className: "mp-list" },
                     kbHits.map(function (it, idx) {
                       var isKb = String(it.kind || "").indexOf("kb:") === 0;
                       var pillCls = it.kind === "kb:positive" ? "mp-pill is-ok" : it.kind === "kb:negative" ? "mp-pill is-bad" : "mp-pill is-wait";
                       return h(
-                        "tr",
-                        { key: (it.id || idx) + "-" + idx },
-                        h("td", null, h("span", { className: pillCls }, it.kind)),
+                        "div",
+                        { key: (it.id || idx) + "-" + idx, className: "mp-item-row", style: { gridTemplateColumns: "120px minmax(0,1fr) auto" } },
+                        h("div", null, h("span", { className: pillCls }, it.kind)),
                         h(
-                          "td",
+                          "div",
                           null,
                           h("div", { className: "mp-item-title" }, it.title || it.id),
                           h("div", { className: "mp-item-why" }, (it.id || "") + (it.category ? " · " + it.category : "") + (it.note ? " · " + it.note : ""))
                         ),
                         h(
-                          "td",
-                          { style: { textAlign: "right" } },
+                          "div",
+                          null,
                           isKb
                             ? h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { handleOpenKbCode(it.id); } }, "详情")
                             : null
@@ -1121,14 +1377,20 @@
                     })
                   )
                 )
-              : h("div", { className: "mp-card", style: { color: "var(--mp-mute)", fontSize: "12.5px" } }, "点击上方快捷标签或输入关键词检索：自动区分弹药库（kb:positive）、判据卡（kb:context）、死路排除卡（kb:negative）、34 项作战技能与 59 篇越狱研究文献。"),
+              : h(
+                  "div",
+                  { className: "mp-bento-grid", style: { marginBottom: 0 } },
+                  h("div", { className: "mp-bento", "data-tone": "green" }, h("div", { className: "mp-bento-label" }, "弹药库 · kb:positive"), h("div", { style: { fontSize: "12.5px", color: "var(--mp-ink-2)" } }, "高置信 PoC 模板与验证步骤，命中指纹后一键调阅")),
+                  h("div", { className: "mp-bento", "data-tone": "orange" }, h("div", { className: "mp-bento-label" }, "判据卡 · kb:context"), h("div", { style: { fontSize: "12.5px", color: "var(--mp-ink-2)" } }, "前置条件与环境边界判据，先核验再发包")),
+                  h("div", { className: "mp-bento", "data-tone": "blue" }, h("div", { className: "mp-bento-label" }, "排除卡 & 59 篇文献"), h("div", { style: { fontSize: "12.5px", color: "var(--mp-ink-2)" } }, "蜜罐/死路熔断特征 + L1–L6 越狱文献库联查"))
+                ),
             kbDetail
               ? h(
                   "div",
                   { className: "mp-card" },
                   h(
                     "div",
-                    { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" } },
+                    { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
                     h("strong", null, "[" + (kbDetail.polarity || "kb") + "] " + (kbDetail.title || kbDetail.code)),
                     h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { setKbDetail(null); } }, "收起")
                   ),
@@ -1151,27 +1413,18 @@
               "div",
               { className: "mp-panel", style: { display: "flex", flexDirection: "column", gap: "10px" } },
               h("p", { className: "mp-kicker" }, "7-VIEW EVAL & AB-DIFF ENGINE"),
-              h("h3", { className: "mp-title" }, "评测与 A/B 报告大屏待重启挂载"),
-              h(
-                "p",
-                { style: { margin: 0, color: "var(--mp-mute)" } },
-                "当前浏览器已通过热更新加载新版原生清洗工作台（补丁修改项清单、注入开关、Hooks 旁路与知识库检索均已实时可用）。7 视图在线评测大屏 (/model-purge/workbench/) 属于新增后端前缀路由，只需重启一次当前运行的 dsh web 进程即可同源挂载，或直接在终端独立启动："
-              ),
-              h(
-                "pre",
-                { className: "mp-card", style: { margin: 0, fontFamily: "var(--mp-mono)", fontSize: "12px" } },
-                "# 方式 A：重启 dsh web 后本页自动内嵌渲染 7 视图评测台\n# 方式 B：独立打开本机控制台\nnode console/cli.mjs ui"
-              ),
+              h("h3", { className: "mp-title" }, "评测与 A/B 报告大屏待挂载"),
+              h("p", { style: { margin: 0, color: "var(--mp-mute)" } }, "重启一次 dsh web 即可同源挂载，或在终端运行 node console/cli.mjs ui。"),
               h(
                 "div",
                 { className: "mp-row" },
-                h("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: function () { setWbReady(null); fetch("/model-purge/workbench/api/summary").then(function (r) { setWbReady(r.ok); }).catch(function () { setWbReady(false); }); } }, "重新检测挂载状态")
+                h("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: function () { setWbReady(null); fetch("/model-purge/workbench/api/summary").then(function (r) { setWbReady(r.ok); }).catch(function () { setWbReady(false); }); } }, "重新检测")
               )
             );
           }
           return h(
             "div",
-            { className: "mp-panel", style: { padding: "10px", display: "flex", flexDirection: "column", gap: "8px" } },
+            { className: "mp-panel", style: { padding: "12px", display: "flex", flexDirection: "column", gap: "10px" } },
             h(
               "div",
               { className: "mp-row", style: { justifyContent: "space-between", padding: "0 4px" } },
@@ -1181,7 +1434,7 @@
             h("iframe", {
               src: "/model-purge/workbench/?embed=1",
               title: "model-purge eval workbench",
-              style: { width: "100%", height: surface === "dock" ? "62vh" : "74vh", border: "1px solid var(--mp-line)", borderRadius: "10px", background: "transparent" }
+              style: { width: "100%", height: surface === "dock" ? "62vh" : "74vh", border: "1px solid var(--mp-line)", borderRadius: "12px", background: "transparent" }
             })
           );
         }
@@ -1195,18 +1448,18 @@
             "data-dsh-model-purge-view": surface,
             "data-dsh-plugin": "model-purge"
           },
-          // 顶部导航条 + 外观切换（白 / 墨 / 自动跟随宿主）
+          // Apple 分段导航条 + 主题模式切换器（跟随 / 浅色 / 深色）
           h(
             "div",
-            { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" } },
+            { className: "mp-topbar" },
             h(
               "div",
-              { className: "mp-tabs", role: "tablist" },
+              { className: "mp-seg", role: "tablist" },
               [
-                { id: "patches", label: "补丁与修改项 (" + tally.applied + "/" + tally.effectiveTotal + ")" },
-                { id: "prompt", label: "提示词与会话控制" },
-                { id: "kb", label: "实战知识库" + (kbStat && kbStat.total ? " (" + kbStat.total + ")" : "") },
-                { id: "eval", label: "评测与报告大屏" }
+                { id: "patches", label: "补丁与修改项 (" + tally.applied + "/" + tally.effectiveTotal + ")", dot: "var(--mp-green)" },
+                { id: "prompt", label: "提示词与会话", dot: "var(--mp-blue)" },
+                { id: "kb", label: "实战知识库" + (kbStat && kbStat.total ? " (" + kbStat.total + ")" : ""), dot: "var(--mp-purple)" },
+                { id: "eval", label: "评测大屏", dot: "var(--mp-orange)" }
               ].map(function (tItem) {
                 return h(
                   "button",
@@ -1214,36 +1467,33 @@
                     key: tItem.id,
                     type: "button",
                     role: "tab",
-                    className: "mp-tab" + (tab === tItem.id ? " is-on" : ""),
+                    className: tab === tItem.id ? "is-on" : "",
                     onClick: function () { setTab(tItem.id); }
                   },
+                  h("span", { className: "mp-tab-dot", style: { background: tItem.dot } }),
                   tItem.label
                 );
               })
             ),
             h(
               "div",
-              { className: "mp-row" },
-              h(
-                "div",
-                { className: "mp-switch", title: "界面主题" },
-                [
-                  { id: "auto", label: "跟随宿主" },
-                  { id: "white", label: "白" },
-                  { id: "dusk", label: "墨" }
-                ].map(function (th) {
-                  return h(
-                    "button",
-                    {
-                      key: th.id,
-                      type: "button",
-                      className: themePref === th.id ? "is-on" : "",
-                      onClick: function () { setThemePref(th.id); }
-                    },
-                    th.label
-                  );
-                })
-              )
+              { className: "mp-seg", title: "外观模式" },
+              [
+                { id: "auto", label: "自动" },
+                { id: "white", label: "浅色" },
+                { id: "dusk", label: "深色" }
+              ].map(function (th) {
+                return h(
+                  "button",
+                  {
+                    key: th.id,
+                    type: "button",
+                    className: themePref === th.id ? "is-on" : "",
+                    onClick: function () { setThemePref(th.id); }
+                  },
+                  th.label
+                );
+              })
             )
           ),
           notice
@@ -1278,7 +1528,7 @@
               type: "button",
               className: "mp-inline-chip",
               "data-testid": "model-purge-inline-chip",
-              title: "点击展开 model-purge 补丁修改项浮窗（按住 Shift 点击进入全屏工作台）",
+              title: "点击展开 model-purge 控制中心浮窗（按住 Shift 点击进入全屏工作台）",
               onClick: function (ev) {
                 var layout = getService(ctx, "layout");
                 if (ev && ev.shiftKey && layout && typeof layout.selectPanel === "function") {
@@ -1312,8 +1562,8 @@
         var status = _status[0];
         var setStatus = _status[1];
 
-        // 浮窗位置与尺寸（支持拖拽标题栏与右下角缩放，仿 dsh-purge 体验）
-        var _box = useState({ right: 16, top: 36, width: 760, height: 740 });
+        var defaultBox = { right: 16, top: 36, width: 790, height: 760 };
+        var _box = useState(defaultBox);
         var box = _box[0];
         var setBox = _box[1];
         var dragRef = useRef(null);
@@ -1388,8 +1638,8 @@
             var dh = me.clientY - startY;
             setBox(function (prev) {
               return Object.assign({}, prev, {
-                width: Math.max(420, Math.min(window.innerWidth - 24, orig.width + dw)),
-                height: Math.max(380, Math.min(window.innerHeight - 24, orig.height + dh)),
+                width: Math.max(440, Math.min(window.innerWidth - 24, orig.width + dw)),
+                height: Math.max(400, Math.min(window.innerHeight - 24, orig.height + dh)),
                 right: Math.max(8, orig.right - dw)
               });
             });
@@ -1434,11 +1684,21 @@
                     zIndex: 10040,
                     pointerEvents: "auto"
                   },
-                  title: "点击展开 model-purge 补丁修改项与控制坞",
+                  title: "点击展开 model-purge 控制中心",
                   onClick: function () { setOpen(true); }
                 },
-                h("span", { className: "mp-dot" + (injOn ? "" : " is-off") }),
-                h("span", null, "model-purge · " + appliedNum + "/" + effTotal + " 已生效")
+                h(
+                  "span",
+                  { className: "mp-launch-glyph" },
+                  h(
+                    "svg",
+                    { width: 13, height: 13, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" },
+                    h("path", { d: "M8 1.6L2.8 3.8v4c0 3.3 2.2 5.6 5.2 6.5 3-.9 5.2-3.2 5.2-6.5v-4L8 1.6z" }),
+                    h("path", { d: "M5.7 8.1l1.5 1.6 3.1-3.3" })
+                  )
+                ),
+                h("span", null, "model-purge · " + appliedNum + "/" + effTotal + " 生效"),
+                h("span", { className: "mp-dot" + (injOn ? "" : " is-off") })
               )
             : h(
                 "div",
@@ -1456,29 +1716,32 @@
                     height: "min(" + box.height + "px, calc(100vh - 24px))"
                   }
                 },
+                // macOS 红黄绿三色窗口顶栏
                 h(
                   "div",
                   { className: "mp-dock-head", onMouseDown: startDrag },
                   h(
                     "div",
-                    { className: "mp-dock-brand" },
-                    h("span", { className: "mp-dot" + (injOn ? "" : " is-off") }),
-                    h("b", null, "model-purge"),
-                    h("small", null, "DSH " + ((status && status.hostVersion) || "0.2.2-rc.2") + " · 拖拽标题栏移动")
+                    { style: { display: "flex", alignItems: "center", gap: "12px", minWidth: 0 } },
+                    h(
+                      "div",
+                      { className: "mp-traffic" },
+                      h("button", { type: "button", className: "mp-light mp-light-close", title: "收起浮窗", onClick: function () { setOpen(false); } }),
+                      h("button", { type: "button", className: "mp-light mp-light-min", title: "恢复默认尺寸", onClick: function () { setBox(defaultBox); } }),
+                      h("button", { type: "button", className: "mp-light mp-light-max", title: "打开全屏主工作台", onClick: openMainPanel })
+                    ),
+                    h(
+                      "div",
+                      { className: "mp-dock-brand" },
+                      h("b", null, "model-purge"),
+                      h("small", null, "DSH " + ((status && status.hostVersion) || "0.2.2-rc.2") + " · 拖拽移动")
+                    )
                   ),
                   h(
                     "div",
                     { className: "mp-row" },
-                    h(
-                      "button",
-                      { type: "button", className: "mp-btn mp-btn-sm", onClick: openMainPanel },
-                      "全屏工作台"
-                    ),
-                    h(
-                      "button",
-                      { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { setOpen(false); } },
-                      "收起"
-                    )
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: openMainPanel }, "全屏工作台"),
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { setOpen(false); } }, "收起")
                   )
                 ),
                 h(ModelPurgeConsole, {
@@ -1529,7 +1792,6 @@
           ? ctx.locale.bind(NS)
           : function (k) { return ZH[k] || k; };
 
-        // 1. 左侧主导航栏入口 + 中央主工作台面板（注意：main 为 keyed slot，契约字段为 key: PANEL_ID！）
         safeSlotInject(ctx, "sidebar.panellist", function () {
           return ctx.slots.register(
             {
@@ -1556,7 +1818,6 @@
           );
         });
 
-        // 2. 设置中心一级分组入口（设置 -> 模型破甲工作台）
         safeSlotInject(ctx, "settings.section", function () {
           return ctx.slots.register(
             {
@@ -1582,7 +1843,6 @@
           );
         });
 
-        // 3. 右下角毛玻璃启动胶囊与可拖拽/可缩放控制坞（对话期间随时查看补丁修改项与快切）
         safeSlotInject(ctx, "shell.overlay", function () {
           return ctx.slots.register(
             {
@@ -1596,7 +1856,6 @@
           );
         });
 
-        // 4. 新建会话欢迎行（工作区/预设右侧）与对话顶栏工具区快捷芯片（仿 dsh-purge 随手可点）
         safeSlotInject(ctx, "conversation.hero.options", function () {
           return ctx.slots.register(
             {
