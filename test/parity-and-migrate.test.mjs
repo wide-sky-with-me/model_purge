@@ -536,6 +536,8 @@ test(
     }
 
     // 3. 验证 client.js 是纯经典脚本且能向 shell.overlay 注册 model-purge-dock
+    const clientManifest = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    assert.equal(clientManifest.exports["./client"], "./client.js", "DSH client-modules requires the ./client export");
     const clientCode = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
     let loadedSpec = null;
     const sandbox = {
@@ -577,7 +579,13 @@ test(
         }
       }
     });
-    assert.deepEqual(slotItems, [{ slotName: "shell.overlay", id: "model-purge-dock" }]);
+    assert.deepEqual(slotItems, [
+      { slotName: "sidebar.panellist", id: "model-purge" },
+      { slotName: "main", id: undefined },
+      { slotName: "settings.section", id: "model-purge" },
+      { slotName: "settings.section.icon", id: "model-purge" },
+      { slotName: "shell.overlay", id: "model-purge-dock" }
+    ]);
   })
 );
 

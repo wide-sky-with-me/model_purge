@@ -4,7 +4,7 @@
  *
  * 顺序按「先便宜的、先本地的」：
  *   1. library validate      记录 schema 与 evidence 完整性（毫秒级）
- *   2. npm test              51 项单测（秒级）
+ *   2. npm test              160 项单测（秒级）
  *   3. doctor                核心补丁三态（1~2 秒）
  *   4. report --json         报告可解析（毫秒级）
  *   5. transform dry-run     变换与探针可加载（毫秒级）

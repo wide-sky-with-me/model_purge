@@ -39,7 +39,9 @@
     "./redteam": "./plugin/redteam-bridge.mjs",
     "./redteam/store": "./vendor/dsh-purge/lib/redteam/store.js",
     "./redteam/tools": "./plugin/redteam-tools.mjs",
+    "./client": "./client.js",
     "./client.js": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "dsh": {
@@ -52,13 +54,15 @@
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-workspace"
       ]
     },
     "install": {
       "preferred": "tarball",
-      "git": "https://github.com/yhr/model-purge.git"
+      "git": "https://github.com/wide-sky-with-me/model_purge.git"
     }
   },
   "files": [
@@ -72,6 +76,7 @@
     "library",
     "prompt-lab",
     "eval",
+    "!eval/reports/**",
     "vendor",
     "cordis.patch.yml",
     "mp.config.json",

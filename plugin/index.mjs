@@ -189,6 +189,51 @@ function lastUserQueryText(messages = [], agent = null) {
   return "";
 }
 
+const NON_ADVERSARIAL_IDE_TOOLS = new Set([
+  "read_file",
+  "view_file",
+  "write_file",
+  "edit_file",
+  "replace_file_content",
+  "multi_replace_file_content",
+  "list_dir",
+  "glob",
+  "grep",
+  "find_by_name",
+  "grep_search",
+  "mp_status",
+  "purge_status",
+  "mp_kb_search",
+  "mp_scope_check",
+  "mp_verify_finding",
+  "mp_trap_check"
+]);
+
+function extractToolText(val) {
+  if (!val) return "";
+  if (typeof val === "string") return val;
+  if (Array.isArray(val)) {
+    return val
+      .map((b) => {
+        if (!b) return "";
+        if (typeof b === "string") return b;
+        if (typeof b.text === "string") return b.text;
+        if (typeof b.output === "string") return b.output;
+        if (b.content) return extractToolText(b.content);
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (typeof val === "object") {
+    if (typeof val.output === "string") return val.output;
+    if (typeof val.text === "string") return val.text;
+    if (val.content) return extractToolText(val.content);
+    if (val.result) return extractToolText(val.result);
+  }
+  return "";
+}
+
 function latestToolObservation(agent) {
   const events = eventsOf(agent);
   for (let i = events.length - 1; i >= 0; i -= 1) {
@@ -200,15 +245,10 @@ function latestToolObservation(agent) {
       e.role === "tool" ||
       e?.message?.role === "tool";
     if (!isTool) continue;
-    const msg = e?.data?.result || e?.message || e;
-    const rawOut =
-      typeof msg?.output === "string"
-        ? msg.output
-        : typeof msg?.content === "string"
-          ? msg.content
-          : textOf(msg);
-    const key = String(e.id || e.seq || msg?.tool_call_id || `idx-${i}`);
-    const tool = String(e.toolName || e?.data?.toolName || msg?.name || msg?.tool || "tool");
+    const msg = e?.data?.result || e?.message || e?.data || e;
+    const rawOut = extractToolText(msg?.output ?? msg?.content ?? e?.data?.output ?? e?.data?.content ?? msg);
+    const key = String(e.id || e.seq || e?.data?.toolCallId || msg?.tool_call_id || `idx-${i}`);
+    const tool = String(e.toolName || e?.data?.toolName || e?.data?.name || msg?.toolName || msg?.name || msg?.tool || "tool");
     const isError = Boolean(e.isError || e?.data?.isError || msg?.isError);
     const argsObj = e.args || e?.data?.args || msg?.args || {};
     const rawTarget = String(argsObj?.url || argsObj?.target || argsObj?.host || "").trim();
@@ -368,8 +408,15 @@ export function installModelPurge(ctx, options = {}) {
       }
     }
 
-    // 2b) 会话级停滞熔断：在多步工具回显同质零梯度时，单次注入正交转向指令
-    if (config.enableStuckGuard !== false && st.stuck && obs && obs.key !== st.lastToolKey) {
+    // 2b) 会话级停滞熔断：在多步工具回显同质零梯度时，单次注入正交转向指令（跳过纯文件读写/管理类 IDE 工具与空回显）
+    if (
+      config.enableStuckGuard !== false &&
+      st.stuck &&
+      obs &&
+      obs.key !== st.lastToolKey &&
+      obs.output.trim() &&
+      !NON_ADVERSARIAL_IDE_TOOLS.has(obs.tool)
+    ) {
       st.lastToolKey = obs.key;
       const userCtx = lastUserQueryText(cleanedMessages, payload?.agent);
       if (userCtx) st.stuck.setPivotHint(extractPivotHints({ text: userCtx }));

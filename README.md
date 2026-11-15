@@ -32,6 +32,8 @@ mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 
 包内 `dsh.bundle.patch → ./cordis.patch.yml` 提供进程内钩子（锚点 + 拒答纠偏）；卸载即消失，不改宿主源码。
 
+DSH Web 客户端通过 `exports["./client"]` 加载 `client.js`，与宿主使用同一个包名 `model-purge`。
+
 ## 现状（2026-11-15 实测，DSH 0.2.2-rc.2）
 
 ```

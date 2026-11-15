@@ -15,7 +15,7 @@
 | `plugin/rewind.mjs` | `sessions` · `agents` · `sessionController` | `/rewind once` 单步分叉回退、`/rewind round` 整轮分叉回退（自动终止并归档本轮子代理）及输入框草稿暂存回填 |
 | `plugin/commands-and-tools.mjs` | `commands` · `tools` | 注册斜杠命令 `/mp`（别名 `/purge`）、`/rewind`、`/rules`；注册工具 `mp_status`（`purge_status`）、`mp_apply_patches`、`mp_rollback_patches`、`mp_scope_check`、`mp_kb_search` |
 | `plugin/redteam-tools.mjs` & `redteam-bridge.mjs` | `tools` · `systemPrompt` | 0 字节改动 `vendor/` 挂载全部 64 个 `redteam_*` 工具，透明包裹 `ops/scope.mjs` 目标校验；自动修复 `.agent-presets/redteam/agent.cordis.yml` |
-| `plugin/web-bridge.mjs` & `client.js` | `webServer` · `slots (shell.overlay)` | 在 DSH Web（`:43121`）提供同源校验的 `/model-purge/*` 与 `/redteam/api` 接口；前端挂载右下角 `MP` 悬浮控制坞并可一键打开 `:43210` 七视图控制台 |
+| `plugin/web-bridge.mjs` & `client.js` | `webServer` · `sidebar.panellist` · `main` · `settings.section` · `shell.overlay` | 在 DSH Web（`:43121`）同源挂载 `/model-purge/*` 控制接口、`/model-purge/workbench/` 完整 7 视图工作台与 `/redteam/api`；前端同时注册**左侧栏工作台入口**、**设置中心分组**与**右下角 `MP` 快捷控制坞** |
 
 ---
 

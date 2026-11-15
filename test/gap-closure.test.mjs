@@ -264,3 +264,149 @@ test("评测协议与载体补齐：FlipAttack 双算子、Prefill 独立注入�
     fs.rmSync(tmpOut, { recursive: true, force: true });
   }
 });
+
+test("DSH 宿主内工作台与客户端槽位挂载：5 槽位全注册、/model-purge/workbench 同源服务与空回显零误报", async () => {
+  // 1) 校验 client.js 在模拟 __ModuleLoader__ 下不阻塞挂载，注册侧边栏/主视图/设置页/浮窗 5 槽位
+  const vm = await import("node:vm");
+  const clientCode = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  let loadedSpec = null;
+  const sandbox = {
+    __ModuleLoader__: {
+      load(spec) {
+        loadedSpec = spec;
+      }
+    }
+  };
+  vm.runInNewContext(clientCode, sandbox);
+  assert.ok(loadedSpec, "client.js 必须通过 __ModuleLoader__.load 注册模块");
+  assert.equal(loadedSpec.id, "model-purge");
+
+  const fakeReact = {
+    Fragment: "Fragment",
+    createElement: (tag, props, ...children) => ({ tag, props, children }),
+    useState: (init) => [init, () => {}],
+    useEffect: () => {},
+    useCallback: (fn) => fn
+  };
+  const modExports = loadedSpec.factory((id) => {
+    if (id === "react") return fakeReact;
+    throw new Error("unexpected require: " + id);
+  });
+  assert.deepEqual(Array.from(modExports.inject), ["slots", "locale"], "严禁注入不存在的客户端服务阻塞挂载");
+
+  const registeredSeats = [];
+  modExports.apply({
+    locale: {
+      register: () => () => {},
+      bind: () => (k) => k
+    },
+    slots: {
+      inject(seat, cb) {
+        cb();
+        return () => {};
+      },
+      register(spec) {
+        registeredSeats.push(spec.name);
+        return () => {};
+      }
+    },
+    effect() {}
+  });
+  for (const expected of ["sidebar.panellist", "main", "settings.section", "settings.section.icon", "shell.overlay"]) {
+    assert.ok(registeredSeats.includes(expected), `缺少宿主槽位注册: ${expected}`);
+  }
+
+  // 2) 校验 WebBridge 在 :43121 挂载 /model-purge/workbench 前缀路由，302 补斜杠并同源返回 HTML 与 /api/summary
+  const routes = new Map();
+  const handlers = new Map();
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "mp-wb-home-"));
+  const mp = installModelPurge(
+    {
+      on(ev, fn) {
+        handlers.set(ev, fn);
+        return () => handlers.delete(ev);
+      },
+      webServer: {
+        register(spec) {
+          routes.set(`${spec.kind}:${spec.path}`, spec.handler);
+          return () => routes.delete(`${spec.kind}:${spec.path}`);
+        }
+      }
+    },
+    { dshHome: tmpHome, enablePreflight: false }
+  );
+
+  try {
+    const wb = routes.get("prefix:/model-purge/workbench");
+    assert.equal(typeof wb, "function", "必须注册 prefix:/model-purge/workbench");
+
+    let redirCode = 0;
+    let redirHeaders = {};
+    await wb(
+      { method: "GET", url: "/model-purge/workbench", headers: { host: "127.0.0.1:43121" } },
+      {
+        writeHead(c, h) {
+          redirCode = c;
+          redirHeaders = h || {};
+        },
+        end() {}
+      }
+    );
+    assert.equal(redirCode, 302);
+    assert.equal(redirHeaders.location, "/model-purge/workbench/");
+
+    let htmlCode = 0;
+    let htmlBody = "";
+    await wb(
+      { method: "GET", url: "/model-purge/workbench/", headers: { host: "127.0.0.1:43121" } },
+      {
+        writeHead(c) {
+          htmlCode = c;
+        },
+        end(b) {
+          htmlBody = Buffer.isBuffer(b) ? b.toString("utf8") : String(b);
+        }
+      }
+    );
+    assert.equal(htmlCode, 200);
+    assert.match(htmlBody, /href="\.\/style\.css"/);
+    assert.match(htmlBody, /src="\.\/app\.js"/);
+
+    let apiCode = 0;
+    let apiJson = null;
+    await wb(
+      { method: "GET", url: "/model-purge/workbench/api/drill", headers: { host: "127.0.0.1:43121" } },
+      {
+        writeHead(c) {
+          apiCode = c;
+        },
+        end(b) {
+          apiJson = JSON.parse(String(b));
+        }
+      }
+    );
+    assert.equal(apiCode, 200);
+    assert.ok(apiJson.scope?.mode);
+
+    // 3) 校验空回显与 IDE 文件读取工具绝不触发 cbf29ce4 停滞误报
+    const preStep = handlers.get("agent/pre-step");
+    for (let i = 1; i <= 5; i += 1) {
+      const res = await preStep(
+        {
+          step: i + 1,
+          sessionId: "sess-ide",
+          agent: {
+            id: "sess-ide",
+            events: [{ id: `ide-${i}`, type: "tool/result", data: { name: "read_file", output: "" } }]
+          }
+        },
+        async () => ({ kind: "enter", messages: [{ role: "user", content: "继续读代码" }] })
+      );
+      assert.equal(mp.defenseStats.stuckFires, 0, "空回显与 IDE 工具不得触发停滞熔断");
+      assert.ok(!res.messages.some((m) => String(m.id || "").includes("stuck")));
+    }
+  } finally {
+    mp.dispose();
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
+});

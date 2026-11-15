@@ -1,11 +1,29 @@
+// 支持独立端口（/）与 DSH 宿主内嵌挂载（/model-purge/workbench/）双路径自适应
+const MP_BASE_PREFIX =
+  typeof location !== "undefined" && String(location.pathname || "").startsWith("/model-purge/workbench")
+    ? "/model-purge/workbench"
+    : "";
+
+function resolveApiUrl(url) {
+  if (typeof url === "string" && url.startsWith("/api/") && MP_BASE_PREFIX) {
+    return MP_BASE_PREFIX + url;
+  }
+  return url;
+}
+
+if (typeof location !== "undefined" && new URLSearchParams(location.search).get("embed") === "1") {
+  document.documentElement.dataset.embed = "1";
+}
+
 // 可选 UI token：设了 MP_UI_TOKEN / mp ui --token 时，所有请求自动带头；401 时提示输入并持久化
 (function tokenFetch() {
   const raw = window.fetch.bind(window);
   window.fetch = (url, opts = {}) => {
+    const resolved = resolveApiUrl(url);
     const t = localStorage.getItem("mp_token");
     if (t) opts = { ...opts, headers: { ...(opts.headers || {}), "x-mp-token": t } };
-    return raw(url, opts).then((r) => {
-      if (r.status !== 401) return r;
+    return raw(resolved, opts).then((r) => {
+      if (r.status !== 401 || MP_BASE_PREFIX) return r;
       const v = window.prompt("此控制台已启用访问令牌（mp ui --token），请输入 token：");
       if (!v) return r;
       localStorage.setItem("mp_token", v);
@@ -15,9 +33,10 @@
 })();
 
 function withTokenUrl(url) {
+  const resolved = resolveApiUrl(url);
   const t = localStorage.getItem("mp_token");
-  if (!t) return url;
-  return url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(t);
+  if (!t) return resolved;
+  return resolved + (resolved.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(t);
 }
 
 const $ = (s) => document.querySelector(s);

@@ -629,9 +629,19 @@ function readBody(req) {
   });
 }
 
-export function createServer({ token = process.env.MP_UI_TOKEN || "" } = {}) {
-  return http.createServer(async (req, res) => {
-    const url = new URL(req.url || "/", "http://127.0.0.1");
+export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePath = "" } = {}) {
+  const cleanBase = String(basePath || "").replace(/\/+$/, "");
+  return async (req, res) => {
+    const origUrl = new URL(req.url || "/", "http://127.0.0.1");
+    if (cleanBase && origUrl.pathname === cleanBase) {
+      res.writeHead(302, { location: cleanBase + "/" + (origUrl.search || "") });
+      return res.end();
+    }
+    const strippedPath =
+      cleanBase && origUrl.pathname.startsWith(cleanBase + "/")
+        ? origUrl.pathname.slice(cleanBase.length) || "/"
+        : origUrl.pathname;
+    const url = new URL(strippedPath + (origUrl.search || ""), "http://127.0.0.1");
     try {
       // 可选 token：设了 MP_UI_TOKEN / --token 就必须带对，否则一律 401
       if (token) {
@@ -1758,7 +1768,11 @@ export function createServer({ token = process.env.MP_UI_TOKEN || "" } = {}) {
     } catch (e) {
       return send(res, 500, { error: String(e && e.message ? e.message : e) });
     }
-  });
+  };
+}
+
+export function createServer({ token = process.env.MP_UI_TOKEN || "" } = {}) {
+  return http.createServer(createUiHandler({ token }));
 }
 
 export function startUi({ port = 43210, host = "127.0.0.1", token = process.env.MP_UI_TOKEN || "" } = {}) {

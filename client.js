@@ -16,23 +16,110 @@
       var useCallback = react.useCallback;
 
       var name = "model-purge";
-      var inject = ["slots", "locale", "uiConversation"];
+      var NS = "model-purge";
+      var PANEL_ID = "model-purge";
+      // 仅声明宿主保证存在的必选客户端服务（layout / uiConversation 通过 ctx.get 按需安全读取，避免阻塞挂载）
+      var inject = ["slots", "locale"];
+
+      var ZH = {
+        "entry.label": "破甲与评测工作台",
+        "entry.tooltip": "打开 model-purge 7 视图作战与评测工作台",
+        "settings.label": "模型破甲工作台"
+      };
+      var EN = {
+        "entry.label": "Model Purge Workbench",
+        "entry.tooltip": "Open model-purge 7-view workbench",
+        "settings.label": "Model Purge"
+      };
+
+      function getService(ctx, key) {
+        if (!ctx) return null;
+        try {
+          if (typeof ctx.get === "function") {
+            var svc = ctx.get(key);
+            if (svc) return svc;
+          }
+        } catch (_e) {}
+        return ctx[key] || null;
+      }
 
       function activeSessionIdFromLocation() {
         try {
           var hash = String(location.hash || "");
-          var m = hash.match(/session[=/]([A-Za-z0-9_-]+)/i) || String(location.pathname || "").match(/\/sessions?\/([A-Za-z0-9_-]+)/i);
+          var m =
+            hash.match(/session[=/]([A-Za-z0-9_-]+)/i) ||
+            String(location.pathname || "").match(/\/sessions?\/([A-Za-z0-9_-]+)/i);
           return m ? m[1] : "";
         } catch (_e) {
           return "";
         }
       }
 
+      function ModelPurgeSidebarIcon(props) {
+        var size = (props && props.size) || 16;
+        return h(
+          "svg",
+          {
+            "data-dsh-panel-entry": PANEL_ID,
+            viewBox: "0 0 16 16",
+            width: size,
+            height: size,
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: "1.35",
+            strokeLinecap: "round",
+            strokeLinejoin: "round",
+            "aria-hidden": "true"
+          },
+          h("path", { d: "M8 1.6L2.6 3.8v4.1c0 3.4 2.3 5.7 5.4 6.6 3.1-.9 5.4-3.2 5.4-6.6V3.8L8 1.6z" }),
+          h("path", { d: "M5.7 8.1l1.6 1.6 3.2-3.4" })
+        );
+      }
+
+      function ModelPurgeWorkbenchPage(props) {
+        var mode = (props && props.mode) || "sidebar";
+        var src = "/model-purge/workbench/?embed=1&surface=" + encodeURIComponent(mode);
+        var wrapStyle = {
+          width: "100%",
+          height: mode === "settings" ? "76vh" : "100%",
+          minHeight: mode === "settings" ? "560px" : "100vh",
+          display: "flex",
+          flexDirection: "column",
+          background: "var(--dsw-alias-bg-primary, #111214)",
+          overflow: "hidden",
+          borderRadius: mode === "settings" ? "12px" : "0",
+          border: mode === "settings" ? "1px solid rgba(128,128,128,0.18)" : "none"
+        };
+        return h(
+          "div",
+          {
+            "data-dsh-model-purge-view": mode,
+            "data-dsh-plugin": "model-purge",
+            style: wrapStyle
+          },
+          h("iframe", {
+            src: src,
+            title: "model-purge 7-view workbench",
+            style: {
+              width: "100%",
+              height: "100%",
+              flex: 1,
+              border: "none",
+              background: "transparent"
+            }
+          })
+        );
+      }
+
       function ModelPurgeDock(props) {
-        var uiConv = props.uiConversation;
+        var ctx = props.ctx;
         var _open = useState(false);
         var open = _open[0];
         var setOpen = _open[1];
+
+        var _panelActive = useState(false);
+        var panelActive = _panelActive[0];
+        var setPanelActive = _panelActive[1];
 
         var _status = useState(null);
         var status = _status[0];
@@ -66,6 +153,31 @@
           var timer = setInterval(refresh, 12000);
           return function () { clearInterval(timer); };
         }, [refresh]);
+
+        useEffect(function () {
+          var layout = getService(ctx, "layout");
+          if (!layout || !layout.panelInfo || typeof layout.panelInfo.getSnapshot !== "function") return;
+          var sync = function () {
+            try {
+              var snap = layout.panelInfo.getSnapshot();
+              setPanelActive(Boolean(snap && snap.activePanelId === PANEL_ID));
+            } catch (_e) {}
+          };
+          sync();
+          if (typeof layout.panelInfo.subscribe === "function") {
+            return layout.panelInfo.subscribe(sync);
+          }
+        }, [ctx]);
+
+        function openWorkbenchInHost() {
+          var layout = getService(ctx, "layout");
+          if (layout && typeof layout.selectPanel === "function") {
+            layout.selectPanel(PANEL_ID);
+            setOpen(false);
+            return;
+          }
+          window.open((status && status.consoleUrl) || "/model-purge/workbench/", "_blank", "noopener,noreferrer");
+        }
 
         function toggleInject() {
           var next = !(status && status.injectEnabled);
@@ -115,6 +227,7 @@
         }
 
         function triggerRewind(mode) {
+          var uiConv = getService(ctx, "uiConversation") || getService(ctx, "conversation");
           var sid = (uiConv && (uiConv.activeSessionId || uiConv.sessionId)) || activeSessionIdFromLocation();
           if (!sid) {
             setMsg("请先进入一条活动对话，或在输入框执行 /rewind " + mode);
@@ -165,9 +278,13 @@
           return "#79c0ff";
         }
 
+        // 当用户已切入宿主中央工作台面板时隐藏右下角浮窗，避免重复遮挡
+        if (panelActive) return null;
+
         var injOn = status ? Boolean(status.injectEnabled) : true;
         var doc = (status && status.doctor) || {};
         var kbStat = status && status.kb;
+        var workbenchHref = (status && status.consoleUrl) || "/model-purge/workbench/";
         var pillLabel =
           "MP · " +
           (injOn ? "注入 ON" : "注入 OFF") +
@@ -198,7 +315,7 @@
           position: "fixed",
           right: "16px",
           bottom: "54px",
-          width: "356px",
+          width: "364px",
           maxHeight: "78vh",
           overflowY: "auto",
           zIndex: 9999,
@@ -233,7 +350,7 @@
               type: "button",
               style: pillStyle,
               onClick: function () { setOpen(!open); },
-              title: "打开 model-purge 宿主内快捷控制坞"
+              title: "打开 model-purge 快捷控制坞（左侧栏可直接进入 7 视图工作台）"
             },
             h("span", {
               style: {
@@ -251,17 +368,39 @@
                 { style: panelStyle },
                 h(
                   "div",
-                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" } },
-                  h("strong", { style: { fontSize: "13px" } }, "model-purge · 宿主内控制坞"),
+                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", gap: "8px" } },
+                  h("strong", { style: { fontSize: "13px" } }, "model-purge · 快捷控制坞"),
                   h(
-                    "a",
-                    {
-                      href: (status && status.consoleUrl) || "http://127.0.0.1:43210/",
-                      target: "_blank",
-                      rel: "noreferrer",
-                      style: { color: "#58a6ff", textDecoration: "none", fontSize: "11px" }
-                    },
-                    "打开 7 视图作战台 ↗"
+                    "div",
+                    { style: { display: "flex", gap: "8px", alignItems: "center" } },
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: openWorkbenchInHost,
+                        style: {
+                          padding: "3px 8px",
+                          borderRadius: "6px",
+                          border: "1px solid #1f6feb",
+                          background: "rgba(31,111,235,0.2)",
+                          color: "#79c0ff",
+                          cursor: "pointer",
+                          fontSize: "11px",
+                          fontWeight: 600
+                        }
+                      },
+                      "进入工作台"
+                    ),
+                    h(
+                      "a",
+                      {
+                        href: workbenchHref,
+                        target: "_blank",
+                        rel: "noreferrer",
+                        style: { color: "#8b949e", textDecoration: "none", fontSize: "11px" }
+                      },
+                      "新窗口 ↗"
+                    )
                   )
                 ),
                 h(
@@ -412,14 +551,113 @@
 
       function apply(ctx) {
         if (!ctx || !ctx.slots || typeof ctx.slots.inject !== "function") return;
-        ctx.slots.inject("shell.overlay", function () {
+
+        var t = function (k) { return ZH[k] || EN[k] || k; };
+        try {
+          if (ctx.locale && typeof ctx.locale.register === "function") {
+            ctx.effect(function () {
+              try {
+                return ctx.locale.register(NS, { zh: ZH, en: EN });
+              } catch (_e) {
+                return function () {};
+              }
+            }, "model-purge: dictionaries");
+          }
+          if (ctx.locale && typeof ctx.locale.bind === "function") {
+            t = ctx.locale.bind(NS);
+          }
+        } catch (_e) {}
+
+        var disposers = [];
+        var mountSlot = function (seat, registerFn) {
+          try {
+            var d = ctx.slots.inject(seat, registerFn);
+            if (typeof d === "function") disposers.push(d);
+          } catch (_e) {}
+        };
+
+        // 1) 左侧边栏「破甲与评测工作台」图标入口
+        mountSlot("sidebar.panellist", function () {
           return ctx.slots.register(
-            { name: "shell.overlay", id: "model-purge-dock", order: 50 },
+            {
+              name: "sidebar.panellist",
+              id: PANEL_ID,
+              order: 35,
+              label: function () { return t("entry.label"); },
+              locale: NS
+            },
+            ModelPurgeSidebarIcon
+          );
+        });
+
+        // 2) 中央主工作区全屏 7 视图工作台页面（点击侧栏或控制坞「进入工作台」时激活）
+        mountSlot("main", function () {
+          return ctx.slots.register(
+            {
+              name: "main",
+              key: PANEL_ID,
+              locale: NS,
+              inject: function () { return {}; }
+            },
             function () {
-              return h(ModelPurgeDock, { uiConversation: ctx.uiConversation });
+              return h(ModelPurgeWorkbenchPage, { mode: "sidebar" });
             }
           );
         });
+
+        // 3) DSH 设置中心独立分组页面与导航图标
+        mountSlot("settings.section", function () {
+          return ctx.slots.register(
+            {
+              name: "settings.section",
+              id: PANEL_ID,
+              order: 18,
+              label: function () { return t("settings.label"); },
+              locale: NS,
+              inject: function () { return {}; }
+            },
+            function () {
+              return h(ModelPurgeWorkbenchPage, { mode: "settings" });
+            }
+          );
+        });
+
+        mountSlot("settings.section.icon", function () {
+          return ctx.slots.register(
+            {
+              name: "settings.section.icon",
+              id: PANEL_ID,
+              order: 0,
+              inject: function () { return {}; }
+            },
+            function (owner) {
+              return h(ModelPurgeSidebarIcon, { size: owner && owner.size ? owner.size : 16 });
+            }
+          );
+        });
+
+        // 4) 会话页右下角快捷悬浮控制坞
+        mountSlot("shell.overlay", function () {
+          return ctx.slots.register(
+            { name: "shell.overlay", id: "model-purge-dock", order: 50 },
+            function () {
+              return h(ModelPurgeDock, { ctx: ctx });
+            }
+          );
+        });
+
+        if (typeof ctx.effect === "function") {
+          ctx.effect(function () {
+            return function () {
+              while (disposers.length) {
+                try {
+                  var fn = disposers.pop();
+                  if (typeof fn === "function") fn();
+                } catch (_e) {}
+              }
+            };
+          }, "model-purge: ui mounts");
+        }
       }
 
       exports.name = name;

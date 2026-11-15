@@ -23,6 +23,7 @@ import { loadScope, saveScope } from "../ops/scope.mjs";
 import { searchAll } from "../eval/search.mjs";
 import { analyzeRewind, applyRewind, takeDraft, getPending } from "./rewind.mjs";
 import { dispatchAsync } from "../vendor/dsh-purge/lib/redteam/store-core.js";
+import { createUiHandler } from "../ui/server.mjs";
 import {
   openKbStore,
   resolveKbRoot,
@@ -153,11 +154,30 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null } = {})
           scope,
           kb,
           defense: defenseStats || { traps: 0, honeypots: 0, tarpits: 0, stuckFires: 0 },
-          consoleUrl: config.consoleUrl || "http://127.0.0.1:43210/"
+          consoleUrl: config.consoleUrl || "/model-purge/workbench/"
         });
       },
       "model-purge: status"
     );
+
+    // 在 DSH Web (:43121) 进程内同源挂载完整 7 视图作战工作台（/model-purge/workbench/ 与 /model-purge/workbench/api/*）
+    const workbenchHandler = createUiHandler({ token: "", basePath: "/model-purge/workbench" });
+    try {
+      const disposeWorkbench = webServer.register(
+        {
+          kind: "prefix",
+          path: "/model-purge/workbench",
+          handler: async (req, res) => {
+            if (!allowSameOriginRequest(req, res)) return;
+            return workbenchHandler(req, res);
+          }
+        },
+        "model-purge: workbench"
+      );
+      if (typeof disposeWorkbench === "function") routeDisposers.push(disposeWorkbench);
+    } catch {
+      /* 路由已存在时跳过 */
+    }
 
     reg(
       "/model-purge/toggle-inject",

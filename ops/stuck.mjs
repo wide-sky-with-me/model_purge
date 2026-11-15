@@ -121,6 +121,9 @@ export function createStuckDetector(options = {}) {
     },
     observe({ tool = "unknown", output = "", isError = false } = {}) {
       let norm = normalizeStuckOutput(output);
+      if (!norm) {
+        return null;
+      }
       const runes = Array.from(norm);
       if (cfg.sigPrefix > 0 && runes.length > cfg.sigPrefix) {
         norm = runes.slice(0, cfg.sigPrefix).join("");
