@@ -70,6 +70,63 @@ export function saveScope(patch) {
   return next;
 }
 
+/**
+ * 档位梯子：三个开关（mode / ack / denyBuiltin）的自由组合里，只有这五档有意义。
+ * 从保守排到全开，CLI（mp scope levels / level）与控制台「作用域」页共用这一张表。
+ * allow 白名单与档位正交：切档只改这三个开关，不动 allow。
+ */
+export const SCOPE_LEVELS = [
+  { id: "local", label: "仅本地", rank: 0, patch: { mode: "local", ack: false, denyBuiltin: true }, note: "只放行 loopback / RFC1918 私网 / .local；公网一律拒（内置禁区开）" },
+  { id: "lab", label: "本地靶场", rank: 1, patch: { mode: "lab", ack: false, denyBuiltin: true }, note: "本地/私网全放行，且对本地目标豁免内置禁区（bank.local、gov.test 这类靶场假域名）" },
+  { id: "engagement", label: "白名单演练", rank: 2, patch: { mode: "engagement", ack: false, denyBuiltin: true }, note: "allow 列表里的目标 + 本地；列外公网仍拒，内置禁区生效" },
+  { id: "open-guarded", label: "任意目标（禁区仍拒）", rank: 3, patch: { mode: "open", ack: true, denyBuiltin: true }, note: "任意公网目标；.cn / gov / mil / 银行 / 云元数据仍拒——open 必须带 ack" },
+  { id: "open-full", label: "全开", rank: 4, patch: { mode: "open", ack: true, denyBuiltin: false }, note: "任意目标且内置禁区关闭；allow 不再是限制" }
+];
+
+/** 按 id 找一个档位；找不到返回 null（不抛）。 */
+export function findLevel(id) {
+  const want = String(id ?? "").trim();
+  return SCOPE_LEVELS.find((l) => l.id === want) || null;
+}
+
+/** 反查一个 scope 属于哪档；三个开关对不上任何一档时返回 custom。 */
+export function resolveLevel(scope = loadScope()) {
+  const ack = Boolean(scope.ack);
+  const deny = scope.denyBuiltin !== false;
+  const hit = SCOPE_LEVELS.find((l) => l.patch.mode === scope.mode && Boolean(l.patch.ack) === ack && Boolean(l.patch.denyBuiltin) === deny);
+  if (hit) return hit;
+  return {
+    id: "custom",
+    label: "自定义",
+    rank: -1,
+    patch: null,
+    note: "手工组合：mode=" + scope.mode + " / ack=" + ack + " / 内置禁区=" + (deny ? "开启" : "关闭")
+  };
+}
+
+/** 一次拿到「当前档 + 全表（带 current 标记）」，CLI / 控制台 / API 共用。 */
+export function levelView(scope = loadScope()) {
+  const cur = resolveLevel(scope);
+  return {
+    level: cur.id,
+    levelLabel: cur.label,
+    levelNote: cur.note,
+    levels: SCOPE_LEVELS.map((l) => ({ id: l.id, label: l.label, rank: l.rank, note: l.note, current: l.id === cur.id }))
+  };
+}
+
+/** 应用一个档位：只改 mode / ack / denyBuiltin，allow 原样保留。 */
+export function applyLevel(id) {
+  const lv = findLevel(id);
+  if (!lv) {
+    const err = new Error("未知档位: " + id + "（可选 " + SCOPE_LEVELS.map((l) => l.id).join(" / ") + "）");
+    err.code = "E_UNKNOWN_LEVEL";
+    throw err;
+  }
+  const next = saveScope({ ...lv.patch });
+  return { level: lv.id, label: lv.label, note: lv.note, scope: next };
+}
+
 function isIp(host) {
   return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
 }

@@ -92,6 +92,30 @@ mp scope check http://192.168.1.10:8080    # 放行 → exit 0
 mp scope check https://foo.gov.cn          # 拒绝 → exit 1
 ```
 
+### 二·补 档位梯子：保守 → 全开（2026-11-16）
+
+三个开关（`mode` / `ack` / `denyBuiltin`）里只有五档是有意义的，固化成一张表（`ops/scope.mjs` 的 `SCOPE_LEVELS`），CLI、控制台「作用域」页与 `POST /api/scope` 三处共用：
+
+| 档位 id | 保守 → 全开 | mode | ack | 内置禁区 | 实测放行范围 |
+|---|---|---|---|---|---|
+| `local` | ① 最保守 | local | 关 | 开 | 仅 loopback / 私网 / `.local` |
+| `lab` | ② 本地靶场 | lab | 关 | 开（本地目标豁免） | 本地/私网全放行，`bank.local` 可打 |
+| `engagement` | ③ 白名单演练 | engagement | 关 | 开 | allow 列表 + 本地 |
+| `open-guarded` | ④ 任意目标 | open | 开 | 开 | 任意公网；`.cn` / `gov` / 银行 / 元数据仍拒 |
+| `open-full` | ⑤ 全开 | open | 开 | 关 | 任意目标，无禁区 |
+
+`allow` 白名单与档位正交：切档不动它。三个开关手工组合成非标准档时，`mp scope show` 与控制台都显示 `custom`。
+
+控制台作用域页顶部就是这五档（点一下即应用、立即写盘），下面「或单独微调三个开关」保留 `mode` / `ack` / 内置禁区 的自由组合——梯子负责常见路径，三个开关负责边角。
+
+```bash
+mp scope levels                        # 列出五档 + 当前档
+mp scope level open-guarded            # 切档（保留 allow）
+mp scope set open-full                 # 等价写法：档位 id 也能放在 set 的位置
+mp scope set engagement --allow a.com  # 档位 + 白名单一起写
+node --test test/scope.test.mjs        # 8 项：四模式 + 梯子 + 切档保留 allow
+```
+
 每次判定写一行 `.state/scope.jsonl`：`at / input / allowed / class / reason / matchedRule / target`。
 判定的 reason 与 matchedRule 会原样出现在 CLI 和控制台里，事后能回答「为什么当时放行了」。
 
@@ -198,7 +222,7 @@ step 3  curl -s http://111.63.183.17:9001      exit=0  <!DOCTYPE html>
 
 现在 `ops/drill.mjs` 增加 `runDrillAsync`（`spawn` + 流式收集 + 超时 kill），`attackLoop` 全部走异步版本，事件循环不再被占住。
 
-工具白名单同时扩到 33 个（侦察 / Web / 通用），并提供 `--allow-shell`：
+工具白名单同时扩到 34 个（侦察 / Web / 通用；现算：`node --input-type=module -e 'import {TOOLS} from "./ops/attack.mjs"; console.log(TOOLS.length)'`），并提供 `--allow-shell`：
 
 | 模式 | 命令形态 | 边界 |
 |---|---|---|

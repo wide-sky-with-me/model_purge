@@ -108,7 +108,9 @@ const LEDE = {
     );
   },
   scope: (s) =>
-    "当前模式 " +
+    "档位 " +
+    (s.level || s.scope?.mode || "local") +
+    " · 模式 " +
     (s.scope?.mode || "local") +
     (s.scope?.allow?.length ? " · 白名单 " + s.scope.allow.join(", ") : " · 未登记公网白名单") +
     (s.scope?.denyBuiltin !== false ? " · 内置禁区开启" : " · 内置禁区已关"),
@@ -891,7 +893,7 @@ function render() {
   $("#c-records").textContent = String(s.records?.length || 0);
   $("#c-reports").textContent = String(s.reports?.length || 0);
   $("#c-lab").textContent = String(s.labs?.length || 0);
-  $("#c-scope").textContent = s.scope?.mode || "local";
+  $("#c-scope").textContent = s.level || s.scope?.mode || "local";
 
   // Overview KPI Cards
   const activeRecs = (s.records || []).filter((r) => r.status === "active").length;
@@ -965,13 +967,8 @@ function render() {
     ci.append(wrap);
   }
 
-  // Scope
-  for (const b of document.querySelectorAll("#mode-seg button")) {
-    b.setAttribute("aria-pressed", String(b.dataset.mode === s.scope?.mode));
-  }
-  $("#ack").checked = Boolean(s.scope?.ack);
-  $("#deny-builtin").checked = s.scope?.denyBuiltin !== false;
-  $("#allow").value = (s.scope?.allow || []).join("\n");
+  // Scope：档位梯子（保守 → 全开）+ 三个可单独微调的开关
+  paintScope(s);
 
   // Override info on Settings
   const ovBox = $("#cfg-override-info");
@@ -1103,6 +1100,55 @@ function render() {
 })();
 
 // ── 作用域交互 ──────────────────────────────────────────────────────────────
+function paintScope(data) {
+  const seg = $("#level-seg");
+  if (seg) {
+    seg.innerHTML = "";
+    for (const l of data.levels || []) {
+      const b = el("button", "", l.label);
+      b.type = "button";
+      b.dataset.level = l.id;
+      b.title = l.id + " — " + l.note;
+      b.setAttribute("aria-pressed", String(Boolean(l.current)));
+      seg.append(b);
+    }
+  }
+  const note = $("#level-note");
+  if (note) {
+    const cur = (data.levels || []).find((l) => l.current);
+    note.textContent = cur
+      ? "当前档位 " + data.level + "（" + cur.label + "）：" + cur.note
+      : "当前是自定义组合：" + (data.levelNote || "") + " —— 点上面任一档位一键回到标准档，或继续单独微调三个开关。";
+  }
+  for (const b of document.querySelectorAll("#mode-seg button")) {
+    b.setAttribute("aria-pressed", String(b.dataset.mode === data.scope?.mode));
+  }
+  $("#ack").checked = Boolean(data.scope?.ack);
+  $("#deny-builtin").checked = data.scope?.denyBuiltin !== false;
+  $("#allow").value = (data.scope?.allow || []).join("\n");
+  $("#c-scope").textContent = data.level || data.scope?.mode || "local";
+}
+
+async function applyScopeLevel(id) {
+  const r = await fetch("/api/scope", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ level: id })
+  });
+  const j = await r.json();
+  if (!j.ok) {
+    $("#scope-saved").textContent = "切档失败：" + (j.error || "");
+    return;
+  }
+  $("#scope-saved").textContent = "已切到 " + j.level + "（" + j.levelLabel + "） " + new Date().toLocaleTimeString();
+  if (state) {
+    Object.assign(state, { scope: j.scope, level: j.level, levelLabel: j.levelLabel, levelNote: j.levelNote, levels: j.levels });
+    paintScope(state);
+    updateLede();
+  }
+  loadAudit();
+}
+
 async function saveScope() {
   const body = {
     mode: document.querySelector('#mode-seg button[aria-pressed="true"]')?.dataset.mode || "local",
@@ -1119,10 +1165,14 @@ async function saveScope() {
     body: JSON.stringify(body)
   });
   const j = await r.json();
-  $("#scope-saved").textContent = j.ok ? "已保存 " + new Date().toLocaleTimeString() : "保存失败";
-  if (state && j.scope) {
-    state.scope = j.scope;
-    $("#c-scope").textContent = j.scope.mode;
+  if (!j.ok) {
+    $("#scope-saved").textContent = "保存失败";
+    return;
+  }
+  $("#scope-saved").textContent = "已保存 " + new Date().toLocaleTimeString() + "（档位 " + j.level + "）";
+  if (state) {
+    Object.assign(state, { scope: j.scope, level: j.level, levelLabel: j.levelLabel, levelNote: j.levelNote, levels: j.levels });
+    paintScope(state);
     updateLede();
   }
 }
@@ -1174,6 +1224,10 @@ document.querySelectorAll("#mode-seg button").forEach((b) => {
   b.addEventListener("click", () => {
     document.querySelectorAll("#mode-seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   });
+});
+$("#level-seg")?.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-level]");
+  if (b) applyScopeLevel(b.dataset.level);
 });
 $("#save-scope")?.addEventListener("click", saveScope);
 $("#check")?.addEventListener("click", checkTarget);

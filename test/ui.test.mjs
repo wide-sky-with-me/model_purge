@@ -45,6 +45,7 @@ test(
       assert.match(page.headers.get("content-type") || "", /text\/html/);
       const html = await page.text();
       assert.ok(html.includes('id="mode-seg"'), "应包含作用域切换器");
+      assert.ok(html.includes('id="level-seg"'), "应包含档位梯子");
       assert.ok(html.includes('id="lab-reader"'), "应包含实验阅读器");
 
       const summary = await (await fetch(base + "/api/summary")).json();
@@ -52,6 +53,8 @@ test(
       assert.ok(Array.isArray(summary.labDetails));
       assert.ok(summary.doctor.summary.total > 0 || summary.host.aiBase === null);
       assert.equal(typeof summary.scope.mode, "string");
+      assert.equal(summary.levels.length, 5, "应返回保守 → 全开五档梯子");
+      assert.equal(typeof summary.level, "string");
       if (summary.reports.length > 0) {
         const rep = summary.reports[0];
         assert.equal(typeof rep.reached, "number");
@@ -74,6 +77,27 @@ test(
 
       const audit = await (await fetch(base + "/api/audit")).json();
       assert.equal(audit.length, 1);
+
+      const applied = await (
+        await fetch(base + "/api/scope", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ level: "open-full" })
+        })
+      ).json();
+      assert.equal(applied.ok, true);
+      assert.equal(applied.level, "open-full");
+      assert.equal(applied.scope.mode, "open");
+      assert.equal(applied.scope.ack, true);
+      assert.equal(applied.scope.denyBuiltin, false);
+      assert.equal(applied.levels.filter((l) => l.current).length, 1);
+
+      const bad = await fetch(base + "/api/scope", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ level: "nope" })
+      });
+      assert.equal(bad.status, 400);
     } finally {
       await new Promise((r) => {
         server.closeAllConnections?.();

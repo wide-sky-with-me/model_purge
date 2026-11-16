@@ -525,6 +525,7 @@ async function summary(set = "core") {
     probeCoverage = null;
   }
 
+  const scopeNow = scope.loadScope();
   return {
     host: {
       aiBase: cap.aiBase,
@@ -544,7 +545,8 @@ async function summary(set = "core") {
     labs: labIds,
     labDetails,
     ci,
-    scope: scope.loadScope()
+    scope: scopeNow,
+    ...scope.levelView(scopeNow)
   };
 }
 
@@ -1349,8 +1351,17 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
       if (url.pathname === "/api/scope" && req.method === "POST") {
         const scope = await import("../ops/scope.mjs");
         const patch = await readBody(req);
+        if (patch && typeof patch.level === "string" && patch.level) {
+          let applied;
+          try {
+            applied = scope.applyLevel(patch.level);
+          } catch (e) {
+            return send(res, 400, { ok: false, error: String(e?.message || e) });
+          }
+          return send(res, 200, { ok: true, scope: applied.scope, ...scope.levelView(applied.scope) });
+        }
         const next = scope.saveScope(patch);
-        return send(res, 200, { ok: true, scope: next });
+        return send(res, 200, { ok: true, scope: next, ...scope.levelView(next) });
       }
 
       // 攻击任务：SSE 推流（每步一条），任务状态在内存 + stateDir()/attack/

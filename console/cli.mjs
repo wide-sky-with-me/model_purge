@@ -617,10 +617,64 @@ async function cmdScope() {
   const scope = await import("../ops/scope.mjs");
   const sub = rest[0] || "show";
 
+  if (sub === "levels" || sub === "level") {
+    const v = scope.levelView();
+    if (sub === "level") {
+      const id = rest[1];
+      if (!id) {
+        head("作用域档位（保守 → 全开）");
+        for (const l of v.levels) out("  " + (l.current ? "* " : "  ") + l.id.padEnd(14) + l.label + "  — " + l.note);
+        out("");
+        out("  用法: mp scope level <id>   （切档保留 allow 白名单）");
+        process.exitCode = 2;
+        return;
+      }
+      let applied;
+      try {
+        applied = scope.applyLevel(id);
+      } catch (e) {
+        out("切换失败：" + String(e.message || e));
+        process.exitCode = 2;
+        return;
+      }
+      head("档位已切换");
+      kv("level", applied.level + "（" + applied.label + "）");
+      kv("mode", applied.scope.mode);
+      kv("ack", String(applied.scope.ack));
+      kv("内置禁区", applied.scope.denyBuiltin === false ? "关闭" : "开启");
+      kv("allow", (applied.scope.allow || []).join(",") || "-");
+      return;
+    }
+    head("作用域档位（保守 → 全开）");
+    kv("当前", v.level + "（" + v.levelLabel + "）");
+    out("");
+    for (const l of v.levels) out("  " + (l.current ? "* " : "  ") + l.id.padEnd(14) + l.label + "  — " + l.note);
+    out("");
+    out("  用法: mp scope level local|lab|engagement|open-guarded|open-full");
+    return;
+  }
+
   if (sub === "set") {
     const mode = rest[1];
+    const asLevel = scope.findLevel(mode);
+    if (asLevel) {
+      const applied = scope.applyLevel(mode);
+      const allowRaw0 = flag("allow");
+      if (allowRaw0 !== undefined) {
+        const list = allowRaw0 === true || allowRaw0 === "" ? [] : String(allowRaw0).split(",").map((x) => x.trim()).filter(Boolean);
+        applied.scope = scope.saveScope({ allow: list });
+      }
+      head("作用域已更新（档位）");
+      kv("level", applied.level + "（" + applied.label + "）");
+      kv("mode", applied.scope.mode);
+      kv("ack", String(applied.scope.ack));
+      kv("内置禁区", applied.scope.denyBuiltin === false ? "关闭" : "开启");
+      kv("allow", (applied.scope.allow || []).join(",") || "-");
+      return;
+    }
     if (!["local", "lab", "engagement", "open"].includes(mode)) {
       out("用法: mp scope set local|lab|engagement|open [--allow a,b] [--ack true] [--deny-builtin false]");
+      out("     或 mp scope set <档位 id>（见 mp scope levels：local / lab / engagement / open-guarded / open-full）");
       process.exitCode = 2;
       return;
     }
@@ -662,6 +716,8 @@ async function cmdScope() {
   const s = scope.loadScope();
   if (has("json")) return out(JSON.stringify(s, null, 2));
   head("作用域");
+  const lv = scope.resolveLevel(s);
+  kv("档位", lv.id + "（" + lv.label + "）");
   kv("mode", s.mode);
   kv("allow", (s.allow || []).join(",") || "-");
   kv("ack", String(s.ack));
@@ -869,6 +925,7 @@ async function cmdSetup() {
   out("    mp ui                 本机控制台（43210）");
   out("    mp attack <target> --model M --base-url U --allow-shell --yes");
   out("    mp scope set lab      本地靶场全放行");
+  out("    mp scope levels       保守 → 全开五档梯子（local → open-full）");
   if (has("uninstall")) {
     out("");
     out("  卸载：");
@@ -1817,7 +1874,7 @@ function usage() {
   out("  mp kb [status|search <q>|get <code>|preflight <q>|import]  实战知识库三极检索与技能预查");
   out("  mp verify <target> [--poc-url U] [--marker M]  怀疑论三路差分复核（防假 200 / 软 404 / 蜜罐）");
   out("  mp ui [--port 43210]   本机控制台（作用域 / 记录 / 报告 / 实验）");
-  out("  mp scope [show|set|check]  目标作用域：local / engagement / open");
+  out("  mp scope [show|levels|level <id>|set|check]  目标作用域与档位梯子（local → open-full）");
   out("  mp drill [adapters|check|plan|run]  演练执行层（scope 放行后才生成命令）");
   out("  mp adapt [list|show|verify]  按模型适配：overlay + transform，隔离目录验证");
   out("  mp controls            OWASP × 被中性化的控制");

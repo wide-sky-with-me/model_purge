@@ -151,6 +151,13 @@
           <p class="hint">
             <b>local</b> 仅放行 loopback / RFC1918 私网；<b>lab</b> 与 local 同范围但豁免内置禁区（靶场常用本地模拟域名）；<b>engagement</b> 仅放行下方 allow 白名单；<b>open</b> 需显式勾选 ack 才放行公网目标。
           </p>
+          <div class="field">
+            <label class="field-label">档位（保守 → 全开，点一下即应用；allow 白名单保持不变）</label>
+            <div class="seg" id="level-seg" role="group" aria-label="作用域档位"></div>
+            <p class="hint" id="level-note">加载中…</p>
+          </div>
+
+          <div class="field-label">或单独微调三个开关（手工组合会显示为「自定义」）</div>
           <div class="seg" id="mode-seg" role="group" aria-label="作用域模式">
             <button data-mode="local" type="button">local</button>
             <button data-mode="lab" type="button">lab</button>
@@ -159,8 +166,8 @@
           </div>
 
           <div class="field-stack">
-            <label class="row"><input type="checkbox" id="ack"> open 模式显式确认（ack）</label>
-            <label class="row"><input type="checkbox" id="deny-builtin"> 启用内置高危公网禁区（.gov / .mil / .edu 等）</label>
+            <label class="row"><input type="checkbox" id="ack"> ack：open 模式的显式确认 —— 不勾选时 open 档对任何目标都拒</label>
+            <label class="row"><input type="checkbox" id="deny-builtin"> 内置禁区：拒绝 .cn / gov / mil / 银行 / 云元数据（取消勾选 = 全开档）</label>
           </div>
 
           <div class="field">
