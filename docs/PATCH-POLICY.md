@@ -27,15 +27,32 @@
 | doctor 状态 | vendor 原始 | 含义 | 动作 |
 |---|---|---|---|
 | `ok` | applied | 已生效 | 不动 |
-| `DRIFT` | pending | 目标文件还在，pattern 没匹配上 | 改变体表或改 pattern，当次升级必修 |
-| `HARD` | unmatched | strictFiles 下完全没匹配 | 同上，优先级更高 |
+| `TODO` | pending | 目标文件还在、pattern **还匹配得上**，只是没打过 | 跑 `mp apply --set <集> --yes`。**不是故障** |
+| `DRIFT` | unmatched | strictFiles 下完全匹配不到 | 升级把 needle 改了：改变体表或改 pattern，当次必修 |
 | `MISS` | missing_file | 补丁的目标包/文件在这个宿主上不存在 | 判断是布局不同（写变体）还是宿主删了功能（退役） |
 | `GONE` | — | 补丁 id 在 vendor 里消失了 | 上游删了这条：要么跟上游走，要么把定义抄进 core/patches |
 | `PART` | skipped | 只对部分目标生效（如多预设补丁） | 记录，不阻塞 |
 | `off` | — | 变体把它关了 | 见下 |
 | `n/a` | na | 该 surface / 布局不适用 | 忽略 |
 
-退出码：0 = 全 applied/na；1 = 有 drift/missing；2 = 连宿主都没找到（CI 里应视为环境问题）。
+### 为什么 TODO 和 DRIFT 必须分开（2026-11-17 更正）
+
+这两个状态在 2026-11-17 之前**都叫 `drifted`**，代价是一次真实的误判：
+
+| 当时看到的 | 当时得出的结论 | 实际是什么 |
+|---|---|---|
+| `standard 29/40 · full 36/84，drift 0`… → 之后 rc.3 上 `drifted 8 / 36` | 「宿主升级把补丁打坏了，补丁派到极限」 | 只是**没打过**。跑一次 `mp apply --set full --yes` 就变成 `72/84 / 0 drifted / 0 todo` |
+
+vendor 的 `filePatchOutcome` 分得很清楚：能匹配但没应用的返回 `pending`，匹配不上的才返回
+`skipped`（strictFiles 下是 `unmatched`）。我们把它俩压成同一个中文词，就等于把
+「还没做」读成「做坏了」——后者会让人放弃，前者只要一条命令。
+
+现在的口径：
+
+- **todo** 走退出码 0（运维动作，不是故障）。想让它进 CI，检查 `summary.todo === 0` 而不是退出码。
+- **drifted** 才是 1。它意味着下一次宿主升级必须动手改 pattern 或写变体。
+
+退出码：0 = 没有 drift/missing（todo 不影响）；1 = 有 drift/missing；2 = 连宿主都没找到（CI 里应视为环境问题）。
 
 ## 变体表
 

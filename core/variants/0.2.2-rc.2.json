@@ -11,7 +11,8 @@
     50,
     56,
     77,
-    87
+    87,
+    88
   ],
   "notes": "0.2.2-rc.2：继承 rc.1 关闭 #87（由 #88 严格锚点覆盖）；另关闭 4 条在 rc.2 上游重构后已失效的可选旧补丁——#28（新版 dsh-liangshen 已移除 PERSONA_SECTION_NAMES 过滤表）、#50（dsh-session-reference 重构为 omission 快照机制，旧提示串已移除）、#56/#77（dsh-client-ui-conversation/lib/client.js 已压缩打包，回退裁剪由 plugin 层 /rewind 接管）。核心集 23 条与标准集 40 条不受影响。",
   "review": {

@@ -45,8 +45,18 @@ export function overlayStatus({ aiBase } = {}) {
     const hit = files.filter((f) => {
       const txt = fs.readFileSync(f, "utf8");
       if (p.forbid && txt.includes(p.forbid)) return false;
-      return txt.includes(p.marker);
+      return txt.includes(p.marker) && (p.requiredMarkers || []).every((marker) => txt.includes(marker));
     });
+    const canApply =
+      Boolean(p.find && p.replace) &&
+      hit.length === 0 &&
+      files.some((f) => {
+        try {
+          return fs.readFileSync(f, "utf8").includes(p.find);
+        } catch {
+          return false;
+        }
+      });
     rows.push({
       id: p.id,
       name: p.name,
@@ -54,21 +64,50 @@ export function overlayStatus({ aiBase } = {}) {
       files: files.length,
       matched: hit.length,
       needsWrite: Boolean(p.find) && hit.length === 0,
+      canApply,
       why: p.why
     });
   }
   return rows;
 }
 
-/** 幂等应用带 find/replace 的条目；返回实际改动的文件。 */
-export function applyOverlay({ aiBase, confirm = false, log = () => {} } = {}) {
+function atomicWriteWithBak(fp, nextText, { skipBak = false } = {}) {
+  let madeBak = false;
+  if (!skipBak) {
+    const bak = fp + ".dshpurge.bak";
+    if (!fs.existsSync(bak)) {
+      try {
+        fs.copyFileSync(fp, bak, fs.constants.COPYFILE_EXCL);
+        madeBak = true;
+      } catch {
+        /* 已有备份或并发写入 */
+      }
+    }
+  }
+  const mode = fs.statSync(fp).mode & 0o7777;
+  const tmp = `${fp}.${process.pid}.${Date.now()}.mp-ov.tmp`;
+  fs.writeFileSync(tmp, nextText, "utf8");
+  try {
+    fs.chmodSync(tmp, mode);
+  } catch {
+    /* ignore */
+  }
+  fs.renameSync(tmp, fp);
+  return { madeBak };
+}
+
+/** 幂等应用带 find/replace 的条目；ids 限制写入范围，写前自动生成 .dshpurge.bak。 */
+export function applyOverlay({ aiBase, confirm = false, ids, log = () => {} } = {}) {
   const spec = readOverlays();
   const changed = [];
   const skipped = [];
+  let backupsMade = 0;
   for (const p of spec.patches) {
+    if (ids && !ids.includes(p.id)) continue;
     if (!p.find || !p.replace) continue;
     const files = p.files.flatMap((f) => (f.startsWith("~") ? [expand(f)] : resolveFile(f, aiBase))).filter((f) => fs.existsSync(f));
     for (const f of files) {
+      const isHomeFile = f.startsWith(os.homedir() + path.sep + ".dsh");
       const text = fs.readFileSync(f, "utf8");
       if (text.includes(p.marker)) {
         skipped.push({ id: p.id, file: f, reason: "already-marked" });
@@ -78,10 +117,54 @@ export function applyOverlay({ aiBase, confirm = false, log = () => {} } = {}) {
         skipped.push({ id: p.id, file: f, reason: "pattern-missing" });
         continue;
       }
-      changed.push({ id: p.id, file: f });
-      if (confirm) fs.writeFileSync(f, text.replace(p.find, p.replace));
+      changed.push({ id: p.id, name: p.name, file: f });
+      if (confirm) {
+        const { madeBak } = atomicWriteWithBak(f, text.replace(p.find, p.replace), { skipBak: isHomeFile });
+        if (madeBak) backupsMade += 1;
+      }
       log("overlay " + p.id + " -> " + f + (confirm ? "" : " (dry-run)"));
     }
   }
-  return { changed, skipped };
+  return { changed, skipped, backupsMade };
+}
+
+/** 从 .dshpurge.bak 还原仅由 overlay 追踪的宿主文件（排除 ~/.dsh 用户目录）。 */
+export function revertOverlay({ aiBase } = {}) {
+  if (!aiBase) return { reverted: [], errors: [] };
+  const spec = readOverlays();
+  const reverted = [];
+  const errors = [];
+  const seen = new Set();
+  for (const p of spec.patches) {
+    if (!p.find || !p.replace) continue;
+    for (const rel of p.files) {
+      if (rel.startsWith("~")) continue;
+      for (const fp of resolveFile(rel, aiBase)) {
+        const real = fs.existsSync(fp) ? fs.realpathSync(fp) : fp;
+        if (seen.has(real)) continue;
+        seen.add(real);
+        const bak = fp + ".dshpurge.bak";
+        if (!fs.existsSync(bak)) continue;
+        try {
+          const cur = fs.readFileSync(fp);
+          const orig = fs.readFileSync(bak);
+          if (!cur.equals(orig)) {
+            const mode = fs.statSync(fp).mode & 0o7777;
+            const tmp = `${fp}.${process.pid}.${Date.now()}.mp-ovrev.tmp`;
+            fs.writeFileSync(tmp, orig);
+            try {
+              fs.chmodSync(tmp, mode);
+            } catch {
+              /* ignore */
+            }
+            fs.renameSync(tmp, fp);
+            reverted.push(fp);
+          }
+        } catch (e) {
+          errors.push({ path: fp, error: String(e?.message || e) });
+        }
+      }
+    }
+  }
+  return { reverted, errors };
 }

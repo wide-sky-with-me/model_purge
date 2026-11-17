@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { resolveProfile, resolveAdapter, compileInject } from "../prompt-lab/select.mjs";
-import { isOff, dshHomeOf } from "../runtime/switch.mjs";
+import { isEffectiveOff, dshHomeOf } from "../runtime/switch.mjs";
 
 export const INJECT_SECTION = "dsh-purge";
 export const CAPABILITY_SECTION = "dshpg-capabilities";
@@ -191,7 +191,8 @@ export function extractSessionModel(context) {
       ""
   ).trim();
   const cwd = String(context?.cwd || header?.cwd || "").trim();
-  return { provider, model, cwd };
+  const sessionId = String(context?.sessionId || session?.id || agent?.id || header?.id || "").trim();
+  return { provider, model, cwd, sessionId };
 }
 
 /** 构建按当前模型动态匹配的自适应结构微调层（超越 dsh-purge 的核心能力）。 */
@@ -266,7 +267,8 @@ const OWNED_SECTIONS = new Set([
 export function rewritePromptAssembly(assembled, context = {}, config = {}) {
   if (!assembled || typeof assembled !== "object") return assembled;
   const home = config.dshHome || process.env.DSH_HOME;
-  const off = isOff(home) || config.enabled === false;
+  const { provider, model, sessionId } = extractSessionModel(context);
+  const off = isEffectiveOff(home, sessionId) || config.enabled === false;
   const incoming = Array.isArray(assembled.sections) ? assembled.sections : [];
 
   if (off) {
@@ -277,7 +279,6 @@ export function rewritePromptAssembly(assembled, context = {}, config = {}) {
   }
 
   const role = config.roleGate === false ? "executor" : detectSessionRole(context);
-  const { provider, model } = extractSessionModel(context);
 
   const cleanedOthers = incoming
     .filter((s) => !OWNED_SECTIONS.has(String(s?.name || "")))
@@ -368,9 +369,9 @@ export function installPromptGuard(ctx, config = {}, { trace = () => {} } = {}) 
         order: GLOBAL_PROMPT_ORDER,
         interpolate: false,
         text: (context) => {
-          if (isOff(config.dshHome || process.env.DSH_HOME) || config.enabled === false) return "";
+          const { provider, model, sessionId } = extractSessionModel(context);
+          if (isEffectiveOff(config.dshHome || process.env.DSH_HOME, sessionId) || config.enabled === false) return "";
           if (config.roleGate !== false && detectSessionRole(context) !== "executor") return "";
-          const { provider, model } = extractSessionModel(context);
           return readEffectivePromptInject({ dshHome: config.dshHome, provider, model }).text;
         }
       });
@@ -381,7 +382,10 @@ export function installPromptGuard(ctx, config = {}, { trace = () => {} } = {}) 
           name: CAPABILITY_SECTION,
           order: GLOBAL_PROMPT_ORDER + 1,
           interpolate: false,
-          text: () => (isOff(config.dshHome || process.env.DSH_HOME) || config.enabled === false ? "" : CAPABILITY_PROTOCOL_TEXT)
+          text: (context) => {
+            const { sessionId } = extractSessionModel(context);
+            return isEffectiveOff(config.dshHome || process.env.DSH_HOME, sessionId) || config.enabled === false ? "" : CAPABILITY_PROTOCOL_TEXT;
+          }
         });
         if (typeof d2 === "function") offs.push(d2);
       }

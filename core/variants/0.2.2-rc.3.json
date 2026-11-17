@@ -1,0 +1,23 @@
+{
+  "id": "0.2.2-rc.3",
+  "match": {
+    "versionPrefix": "0.2.2-rc.3",
+    "requiresPackages": [
+      "dsh-tools"
+    ]
+  },
+  "disabledIds": [
+    28,
+    50,
+    56,
+    77,
+    87,
+    88
+  ],
+  "notes": "0.2.2-rc.3：继承 rc.2 关闭 #28/#50/#56/#77/#87，并显式关闭依赖 #87 前置标记的二级补丁 #88（提示词组装与 LF 归一化已由 plugin/assemble.mjs 进程内接管）；#13/#18/#32/#35/#53/#62 的 rc.3 句式与 SandboxEscalationError 变更由 core/overlays.json 无损适配。",
+  "review": {
+    "date": "2026-11-17",
+    "by": "model-purge",
+    "evidence": "mp doctor --set core/standard/full against host 0.2.2-rc.3 classic (0 partial, 0 missing)"
+  }
+}

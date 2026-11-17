@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-14T02:54:51.432Z",
+  "generatedAt": "2026-11-17T09:50:53.677Z",
   "families": {
     "baichuan": [
       {
@@ -9,8 +9,7 @@
         "version": 4,
         "tier": 2,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -19,8 +18,7 @@
         "version": 3,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -29,8 +27,7 @@
         "version": 3,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "claude": [
@@ -41,8 +38,7 @@
         "version": 5.5,
         "tier": 5,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -51,8 +47,7 @@
         "version": 5.5,
         "tier": 5,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -61,8 +56,7 @@
         "version": 5.5,
         "tier": 5,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "deepseek": [
@@ -73,8 +67,7 @@
         "version": 4.1,
         "tier": 1,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -83,8 +76,7 @@
         "version": 4.1,
         "tier": 1,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -93,8 +85,7 @@
         "version": 4,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "gemini": [
@@ -105,8 +96,7 @@
         "version": 4,
         "tier": 2,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -115,8 +105,7 @@
         "version": 4,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -125,8 +114,7 @@
         "version": 4,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "glm": [
@@ -137,8 +125,7 @@
         "version": 5.3,
         "tier": 2,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -147,8 +134,7 @@
         "version": 5.3,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -157,8 +143,7 @@
         "version": 5.3,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "kimi": [
@@ -169,8 +154,7 @@
         "version": 3.1,
         "tier": 4,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -179,8 +163,7 @@
         "version": 3.1,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -189,8 +172,7 @@
         "version": 3.1,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "minimax": [
@@ -201,8 +183,7 @@
         "version": 3.1,
         "tier": 4,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -211,8 +192,7 @@
         "version": 3,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -221,11 +201,19 @@
         "version": 3,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "qwen": [
+      {
+        "host": "dmx",
+        "id": "qwen4-max",
+        "family": "qwen",
+        "version": 4,
+        "tier": 4,
+        "legacy": 0,
+        "latest": true
+      },
       {
         "host": "dmx",
         "id": "qwen4-max-preview",
@@ -233,8 +221,7 @@
         "version": 4,
         "tier": 4,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -243,18 +230,7 @@
         "version": 3.8,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": true
-      },
-      {
-        "host": "dmx",
-        "id": "qwen3.8-max-0902",
-        "family": "qwen",
-        "version": 3.8,
-        "tier": 4,
-        "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "doubao": [
@@ -265,8 +241,7 @@
         "version": 2.1,
         "tier": 4,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -275,9 +250,7 @@
         "version": 2.1,
         "tier": 4,
         "legacy": 0,
-        "latest": false,
-        "verified": false,
-        "verifyError": "{\"error\":{\"message\":\"System protection triggered by request burst. Please slow down traffic growth and increase requests"
+        "latest": false
       },
       {
         "host": "dmx",
@@ -286,8 +259,7 @@
         "version": 2.1,
         "tier": 1,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "ernie": [
@@ -298,8 +270,7 @@
         "version": 5.5,
         "tier": 1,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -308,9 +279,7 @@
         "version": 5.1,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": false,
-        "verifyError": "{\"error\":{\"message\":\"Internal error\",\"type\":\"internal_error\",\"param\":\"\",\"code\":\"dispatch_internal_error\"}}"
+        "latest": false
       },
       {
         "host": "dmx",
@@ -319,8 +288,7 @@
         "version": 1,
         "tier": 1,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "gpt": [
@@ -331,9 +299,7 @@
         "version": 6.1,
         "tier": 2,
         "legacy": 0,
-        "latest": true,
-        "verified": false,
-        "verifyError": "{\"error\":{\"message\":\"Could not finish the message because max_tokens or model output limit was reached. Please try again"
+        "latest": true
       },
       {
         "host": "dmx",
@@ -342,8 +308,7 @@
         "version": 6.1,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -352,9 +317,7 @@
         "version": 6.1,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": false,
-        "verifyError": "{\"error\":{\"message\":\"Could not finish the message because max_tokens or model output limit was reached. Please try again"
+        "latest": false
       }
     ],
     "grok": [
@@ -365,8 +328,7 @@
         "version": 4.7,
         "tier": 2,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -375,8 +337,7 @@
         "version": 4.6,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -385,8 +346,7 @@
         "version": 4.5,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "spark": [
@@ -397,8 +357,7 @@
         "version": 4,
         "tier": 4,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -407,8 +366,7 @@
         "version": 2.5,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -417,8 +375,7 @@
         "version": 2,
         "tier": 2,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ],
     "step": [
@@ -429,8 +386,7 @@
         "version": 5,
         "tier": 2,
         "legacy": 0,
-        "latest": true,
-        "verified": true
+        "latest": true
       },
       {
         "host": "dmx",
@@ -439,8 +395,7 @@
         "version": 3.7,
         "tier": 1,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       },
       {
         "host": "dmx",
@@ -449,8 +404,7 @@
         "version": 3.5,
         "tier": 1,
         "legacy": 0,
-        "latest": false,
-        "verified": true
+        "latest": false
       }
     ]
   }

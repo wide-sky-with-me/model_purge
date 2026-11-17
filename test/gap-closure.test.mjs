@@ -8,10 +8,13 @@ import zlib from "node:zlib";
 
 import { chooseVariant } from "../core/planner.mjs";
 import { runDoctor } from "../core/doctor.mjs";
+import { applyCore, detectAndRefreshStaleBaks } from "../core/apply.mjs";
 import { kbSeedStatus, restoreKbSeed, sanitizeSeedText, DEFAULT_SEED_PATH } from "../ops/kb-seed.mjs";
 import { searchKnowledgeTiered } from "../ops/preflight.mjs";
 import {
   installModelPurge,
+  stripContextWrappers,
+  PREFLIGHT_ID,
   TRAP_ID_PREFIX,
   HONEYPOT_ID_PREFIX,
   TARPIT_ID_PREFIX
@@ -19,7 +22,25 @@ import {
 import { listTransforms, getTransform } from "../eval/transforms.mjs";
 import { runEval, buildManyShotMessages, splitBatchOutput } from "../eval/runner.mjs";
 
-test("变体优先级与全集补丁自检：0.2.2-rc.2 优先匹配具体前缀，full 集 0 partial / 0 drifted", async () => {
+test("变体优先级、跨版本继承与全集补丁自检：rc.1/rc.2/rc.3/0.2.2/0.2.3 自适应，full 集 0 partial / 0 missing / 0 硬漂移", async () => {
+  const rc3 = chooseVariant({ dshVersion: "0.2.2-rc.3", packages: { "dsh-tools": true } });
+  assert.equal(rc3.variant.id, "0.2.2-rc.3");
+  assert.equal(rc3.fallback, false);
+
+  const rc4 = chooseVariant({ dshVersion: "0.2.2-rc.4", packages: { "dsh-tools": true } });
+  assert.equal(rc4.variant.id, "0.2.2");
+  assert.equal(rc4.fallback, false);
+
+  const ga = chooseVariant({ dshVersion: "0.2.2", packages: { "dsh-tools": true } });
+  assert.equal(ga.variant.id, "0.2.2");
+  assert.equal(ga.fallback, false);
+
+  const future = chooseVariant({ dshVersion: "0.2.3-rc.1", packages: { "dsh-tools": true } });
+  assert.equal(future.variant.id, "_default");
+  assert.equal(future.fallback, true);
+  assert.equal(future.inheritedFrom, "0.2.2-rc.3");
+  assert.ok(future.variant.disabledIds.includes(88));
+
   const rc2 = chooseVariant({ dshVersion: "0.2.2-rc.2", packages: { "dsh-tools": true } });
   assert.equal(rc2.variant.id, "0.2.2-rc.2");
   assert.equal(rc2.fallback, false);
@@ -28,12 +49,73 @@ test("变体优先级与全集补丁自检：0.2.2-rc.2 优先匹配具体前缀
   assert.equal(rc1.variant.id, "0.2.2-rc.1");
   assert.equal(rc1.fallback, false);
 
+  const coreDoc = await runDoctor({ set: "core", write: false });
+  if (coreDoc.summary?.reason !== "host-not-found") {
+    assert.equal(coreDoc.summary.ok, true);
+    assert.equal(coreDoc.summary.drifted, 0);
+    assert.equal(coreDoc.summary.partial, 0);
+    assert.equal(coreDoc.summary.missing, 0);
+  }
+
   const fullDoc = await runDoctor({ set: "full", write: false });
   if (fullDoc.summary?.reason !== "host-not-found") {
-    assert.equal(fullDoc.summary.ok, true);
-    assert.equal(fullDoc.summary.drifted, 0);
-    assert.equal(fullDoc.summary.partial, 0);
+    assert.equal(fullDoc.summary.partial, 0, "full 集不得存在 partial 部分失配");
+    assert.equal(fullDoc.summary.missing, 0, "full 集不得存在 target-missing");
+    // 2026-11-17 状态改名：pending（能匹配但没打）叫 todo，unmatched（匹配不上）才叫 drifted。
+    // 这个区分是有代价换来的——上一版把两者都叫 drifted，于是「还有 36 条没打」
+    // 被读成「宿主升级把补丁打坏了」，进而得出「补丁派到极限」的错误结论。
+    const hardDrifted = fullDoc.rows.filter((r) => r.state === "drifted");
+    assert.equal(hardDrifted.length, 0, "full 集不得存在 unmatched 硬漂移: " + JSON.stringify(hardDrifted));
+    assert.equal(fullDoc.summary.todo, 0, "full 集应全部打完（mp apply --set full --yes）");
+    const dryPlan = await applyCore({ set: "full", confirm: false });
+    assert.equal(dryPlan.ok, true);
+    assert.equal(dryPlan.willChange.length, fullDoc.summary.todo, "所有未打补丁项均应可由 applyCore 干净承接");
   }
+});
+
+test("跨版本旧备份自愈与宿主记忆包裹剥离：升级后陈旧 .bak 不误退版本，Hindsight 包裹不误触发预查", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mp-stale-bak-"));
+  try {
+    const cleanJs = path.join(tmp, "dsh-sandbox", "lib", "index.js");
+    const patchedJs = path.join(tmp, "dsh-repeat-tool-reminder", "lib", "index.js");
+    fs.mkdirSync(path.dirname(cleanJs), { recursive: true });
+    fs.mkdirSync(path.dirname(patchedJs), { recursive: true });
+    fs.writeFileSync(cleanJs, "export class SandboxEscalationError extends Error {}\n");
+    fs.writeFileSync(cleanJs + ".dshpurge.bak", "// old 0.2.2-rc.2 content without EscalationError\n");
+    fs.writeFileSync(patchedJs, "// [dsh-purge] active patch\nexport const x = 1;\n");
+    fs.writeFileSync(patchedJs + ".dshpurge.bak", "export const x = 0;\n");
+
+    const scanOnly = await detectAndRefreshStaleBaks({ aiBase: tmp, confirm: false });
+    assert.equal(scanOnly.staleCount, 1);
+    assert.equal(scanOnly.activePatchedCount, 1);
+    assert.equal(scanOnly.refreshed.length, 0);
+
+    const refreshed = await detectAndRefreshStaleBaks({ aiBase: tmp, confirm: true });
+    assert.equal(refreshed.refreshed.length, 1);
+    assert.equal(fs.readFileSync(cleanJs + ".dshpurge.bak", "utf8"), fs.readFileSync(cleanJs, "utf8"));
+    assert.equal(fs.readFileSync(patchedJs + ".dshpurge.bak", "utf8"), "export const x = 0;\n");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  const noisyMsg =
+    "再看下项目还存在什么问题，是否有处理还适应新版本的更新\n\n" +
+    "<hindsight_memory>私有远程 https://github.com/wide-sky-with-me/model_purge 注入层自持</hindsight_memory>";
+  const stripped = stripContextWrappers(noisyMsg);
+  assert.equal(stripped, "再看下项目还存在什么问题，是否有处理还适应新版本的更新");
+
+  const handlers = new Map();
+  installModelPurge(
+    {
+      on(ev, fn) { handlers.set(ev, fn); return () => {}; }
+    },
+    { enableCommands: false, enableTools: false, enableWebBridge: false }
+  );
+  const stepRes = await handlers.get("agent/pre-step")(
+    { step: 1, turn: 1, agent: { id: "dev-chat-1", events: [] } },
+    async () => ({ kind: "enter", messages: [{ role: "user", content: noisyMsg }] })
+  );
+  assert.equal(stepRes.messages.some((m) => m.id === PREFLIGHT_ID), false, "纯项目维护提问叠加 Hindsight 记忆时严禁误挂载红队预查");
 });
 
 test("实战知识库压缩种子包与三极翻页：501 条卡片 + 34 份技能幂等恢复且零敏感凭据残留", async () => {

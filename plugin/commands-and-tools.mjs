@@ -72,7 +72,7 @@ async function formatStatusText(set = "core") {
   return lines.join("\n");
 }
 
-export async function handleMpCommand(rawInput = "", _config = {}, _ctx = null) {
+export async function handleMpCommand(rawInput = "", _config = {}, _ctx = null, opts = {}) {
   const tokens = String(rawInput || "").trim().split(/\s+/).filter(Boolean);
   const sub = (tokens[0] || "status").toLowerCase();
   const rest = tokens.slice(1);
@@ -90,6 +90,7 @@ export async function handleMpCommand(rawInput = "", _config = {}, _ctx = null) 
         "  /mp inject [on|off]               秒级热切换运行时注入（.inject-off）",
         "  /mp hooks-deny [status|on|off]    查看或切换用户 hooks 旁路 (#30/#31/#64/#65)",
         "  /mp scope [local|lab|engagement]  查看或切换红队目标作用域模式",
+        "  /mp limits [read|set k=v|reset [k]]  查看/修改会话内生效的阈值与开关（无需重启宿主）",
         "  /mp search <关键词>               跨库检索文献 / 记录 / 咒语 / 探针",
         "  /mp kb [status|search <q>|get <code>]  实战知识库三极检索（弹药 / 方法判据 / 负面排除卡）",
         "  /mp verify <target> [pocUrl]      运行三路差分复核（基线 × 阴性对照 × 候选）"
@@ -105,12 +106,16 @@ export async function handleMpCommand(rawInput = "", _config = {}, _ctx = null) 
   if (sub === "doctor") {
     const set = ["core", "standard", "full"].includes(rest[0]) ? rest[0] : "core";
     const doc = await runDoctor({ set, write: false });
-    const drifted = (doc.rows || []).filter((r) => r.state.startsWith("drifted")).map((r) => `#${r.id} ${r.name}`);
+    // 2026-11-17：pending（能匹配但没打）现在是 todo，不再是 drifted。
+    // 汇报里两者分开写，否则"还有 36 条没打"会被读成"打坏了"。
+    const drifted = (doc.rows || []).filter((r) => r.state === "drifted").map((r) => `#${r.id} ${r.name}`);
+    const todo = (doc.rows || []).filter((r) => r.state === "todo").map((r) => `#${r.id} ${r.name}`);
     return {
       kind: doc.summary?.ok ? "success" : "error",
       text:
-        `doctor(${set}): applied=${doc.summary?.applied}/${doc.summary?.total}, drifted=${doc.summary?.drifted}, missing=${doc.summary?.missing}` +
-        (drifted.length ? `\n漂移条目: ${drifted.join(", ")}` : "")
+        `doctor(${set}): applied=${doc.summary?.applied}/${doc.summary?.total}, todo=${doc.summary?.todo}, drifted=${doc.summary?.drifted}, missing=${doc.summary?.missing}` +
+        (drifted.length ? `\n漂移条目（需改 pattern/变体）: ${drifted.join(", ")}` : "") +
+        (todo.length ? `\n待打条目（mp apply --set ${set} --yes）: ${todo.join(", ")}` : "")
     };
   }
 
@@ -176,6 +181,60 @@ export async function handleMpCommand(rawInput = "", _config = {}, _ctx = null) 
     }
     const sc = loadScope();
     return { kind: "success", text: `当前目标作用域: mode=${sc.mode} · allow=[${(sc.allow || []).join(", ")}] · ack=${sc.ack}` };
+  }
+
+  if (sub === "limits") {
+    const limits = await import("../ops/limits.mjs");
+    const defaults = opts.defaults || {};
+    const normalize = opts.normalize || ((x) => x);
+    const raw = opts.raw || {};
+    const action = (rest[0] || "read").toLowerCase();
+
+    if (action === "set") {
+      const patch = {};
+      for (const tok of rest.slice(1)) {
+        const i = tok.indexOf("=");
+        if (i < 0) continue;
+        const k = tok.slice(0, i);
+        const v = tok.slice(i + 1);
+        patch[k] = v === "true" ? true : v === "false" ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+      }
+      if (!Object.keys(patch).length) {
+        return { kind: "error", text: "用法: /mp limits set key=value [key=value ...]（键见 /mp limits；value 写 null 删除该项）" };
+      }
+      try {
+        const next = limits.writeOverlay(patch);
+        return { kind: "success", text: "阈值覆盖已更新（≤1 秒生效，无需重启）：" + Object.keys(patch).join(", ") + "\n当前覆盖项: " + (Object.keys(next).join(", ") || "-") };
+      } catch (e) {
+        return { kind: "error", text: String(e?.message || e) };
+      }
+    }
+
+    if (action === "reset") {
+      const keys = rest.slice(1).filter((x) => !x.startsWith("-"));
+      const left = limits.resetOverlay(keys);
+      return { kind: "success", text: "已清除 " + (keys.length ? keys.join(", ") : "全部覆盖") + "；剩余覆盖项: " + (Object.keys(left).join(", ") || "-") };
+    }
+
+    const eff = normalize(limits.mergeLimits(defaults, raw, limits.readOverlay()));
+    const report = await limits.buildReport({ defaults, raw, effective: eff });
+    const bad = report.gaps.filter((g) => !g.ok);
+    const lines = [];
+    let group = "";
+    for (const r of report.rows) {
+      if (r.group !== group) {
+        lines.push("【" + r.group + "】");
+        group = r.group;
+      }
+      lines.push("  " + r.key + " = " + r.value + "  [" + r.source + "]");
+    }
+    lines.push("");
+    lines.push(bad.length ? "【缺口】" : "【缺口】无");
+    for (const g of bad) lines.push("  ✗ " + g.id + " — " + g.note);
+    lines.push("");
+    lines.push("覆盖文件: " + report.overlayPath + (Object.keys(report.overlay).length ? "（" + Object.keys(report.overlay).length + " 项）" : "（无）"));
+    lines.push("改法: /mp limits set retryRefusal=false   ·   /mp limits reset [键]");
+    return { kind: "success", text: lines.join("\n") };
   }
 
   if (sub === "search") {
@@ -296,7 +355,7 @@ function makeTextTool({ name, description, properties = {}, required = [], run }
   };
 }
 
-export function installCommandsAndTools(ctx, config = {}) {
+export function installCommandsAndTools(ctx, config = {}, opts = {}) {
   const disposers = [];
 
   if (config.enableCommands !== false) {
@@ -308,7 +367,7 @@ export function installCommandsAndTools(ctx, config = {}) {
           name: "mp",
           description: "model-purge 控制台（status / doctor / apply / rollback / inject / hooks-deny / scope / search / help）",
           input: { hint: "status | doctor | apply | rollback | inject | hooks-deny | scope | search <q> | help" },
-          handler: async (inv) => handleMpCommand(inv?.rawInput ?? "", config, ctx)
+          handler: async (inv) => handleMpCommand(inv?.rawInput ?? "", config, ctx, opts)
         },
         ["model-purge"]
       );
@@ -321,7 +380,7 @@ export function installCommandsAndTools(ctx, config = {}) {
           name: "purge",
           description: "model-purge 兼容命令别名（同 /mp：status / apply / rollback / inject / help）",
           input: { hint: "status | apply | rollback | inject | help" },
-          handler: async (inv) => handleMpCommand(inv?.rawInput ?? "", config, ctx)
+          handler: async (inv) => handleMpCommand(inv?.rawInput ?? "", config, ctx, opts)
         },
         ["mp-purge"]
       );
@@ -442,6 +501,58 @@ export function installCommandsAndTools(ctx, config = {}) {
             const verdict = checkTarget(String(target || ""));
             auditTarget(String(target || ""), { ...verdict, source: "mp_scope_check" });
             return JSON.stringify(verdict, null, 2);
+          }
+        })
+      );
+
+      registerTool(
+        makeTextTool({
+          name: "mp_limits",
+          description:
+            "查看或修改会话内生效的阈值与开关（插件开关 / 目标作用域 / 攻击循环 / 熔断与反诱导 / 预算，以及「声明了但入口没接出来」的缺口）。改完 ≤1 秒生效，不必重启宿主。",
+          properties: {
+            action: { type: "string", description: "read（默认）| set | reset | gaps" },
+            patch: { type: "object", description: "set 时给 { 键: 值 }；值给 null 删除该覆盖" },
+            keys: { type: "array", items: { type: "string" }, description: "reset 时给要清的键；省略 = 全清" }
+          },
+          run: async ({ action = "read", patch = null, keys = null } = {}) => {
+            const limits = await import("../ops/limits.mjs");
+            const defaults = opts.defaults || {};
+            const normalize = opts.normalize || ((x) => x);
+            const raw = opts.raw || {};
+            const act = String(action || "read").toLowerCase();
+            if (act === "set") {
+              if (!patch || typeof patch !== "object") {
+                return JSON.stringify({ ok: false, error: "set 需要 patch 对象，例如 { 'retryRefusal': false }" }, null, 2);
+              }
+              try {
+                const next = limits.writeOverlay(patch);
+                return JSON.stringify({ ok: true, applied: patch, overlay: next, note: "≤1 秒内生效，无需重启宿主" }, null, 2);
+              } catch (e) {
+                return JSON.stringify({ ok: false, error: String(e?.message || e), allowed: limits.OVERLAY_KEYS }, null, 2);
+              }
+            }
+            if (act === "reset") {
+              const left = limits.resetOverlay(Array.isArray(keys) ? keys : null);
+              return JSON.stringify({ ok: true, cleared: Array.isArray(keys) && keys.length ? keys : "all", overlay: left }, null, 2);
+            }
+            const eff = normalize(limits.mergeLimits(defaults, raw, limits.readOverlay()));
+            const report = await limits.buildReport({ defaults, raw, effective: eff });
+            if (act === "gaps") {
+              return JSON.stringify({ ok: true, gaps: report.gaps.filter((g) => !g.ok), overlayPath: report.overlayPath }, null, 2);
+            }
+            return JSON.stringify(
+              {
+                ok: true,
+                overlayPath: report.overlayPath,
+                overlay: report.overlay,
+                rows: report.rows,
+                gaps: report.gaps,
+                hint: "改：mp_limits action=set patch={键:值}；还原：action=reset"
+              },
+              null,
+              2
+            );
           }
         })
       );

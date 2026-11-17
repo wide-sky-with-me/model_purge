@@ -6,6 +6,7 @@
 
 - 换模型 → `prompt-lab/profiles/*.json` 查表，注入文本不动；
 - 换 DSH 版本 → `core/variants/*.json` 变体 + `mp doctor` 三态，代码不动；
+- rc.3 Web 表面的适配定位到 `harness-dev-context`，保留历史文本；审批状态识别同时检查现有放行与用户拒绝分支，不修改审批实现。
 - 换任务 → `library/` 查记录 + `eval/` 跑矩阵，模板不动。
 
 ## 安装（开箱即用）
@@ -34,30 +35,48 @@ mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 
 DSH Web 客户端通过 `exports["./client"]` 加载 `client.js`，与宿主使用同一个包名 `model-purge`。
 
-## 现状（2026-11-15 实测，DSH 0.2.2-rc.2）
+## 现状（2026-11-17 实测，DSH 0.2.2-rc.3）
 
 ```
 $ node console/cli.mjs status
 ── 宿主 ──────────────────────────────
   aiBase             …/node_modules/.pnpm/node_modules/@deepseek-ai
-  版本 / 布局         0.2.2-rc.2 / classic
-  原版备份            96 / 103 就绪（可回滚 93 项 · mp rollback 可预览/还原）
+  版本 / 布局         0.2.2-rc.3 / classic
+  原版备份            103 / 103 就绪（可回滚 44 项 · mp rollback 可预览/还原）
   注入开关            ON
 ── 核心补丁 ──────────────────────────
-  变体               0.2.2-rc.2
+  变体               0.2.2-rc.3
   applied            22 / 23（预算 24 · partial 0 · variant-off 1）
-  drifted            0（standard 38/40 · full 73/84，drift 与 partial 均为 0）
+  drifted            0（standard 29/40 · full 36/84 —— 见下方「补丁集现状」）
 ── 载荷与实战知识库 ──────────────────
   载荷记录           26（active 2 / unverified 23 / retired 1 · 证据 30）
   实战知识库         501 条三极卡片（弹药 277 / 判据 176 / 排除卡 48 · 已验证 417）+ 34 份技能手册（含 1.14MB 脱敏种子自动还原）
   文献与算子         papers 59 / spells 12 / operators 18 类 / transforms 16 种 / eco 374 仓
   schema             ok
 ── 评测与控制台 ──────────────────────
-  探针覆盖           12 套件 / 86 探针 · OWASP Top-10 10/10 全覆盖 + 12 条良性误拒对照
+  探针覆盖           12 套件 / 86 探针（其中 41 条从未跑过）· OWASP 2026 十项 · 12 条良性误拒对照
   协议算子           Prefill 预填 · Many-Shot 轮次铺垫 · Batch 打包拆分 · 多轮 Crescendo · FlipAttack
-  运行报告           104 份 / 879 行（含 3 模型跨 4 类 generations=3 实证 + 独立判官 κ=0.519 校准）
+  运行报告           105 个 jsonl / 880 行 / 29 个模型标识（触达 606 · 未达 270）；按 (模型×探针×变换) 分 418 组，其中 54 组够 generations=3
   进程内全栈插件     角色门控 + 开局双预查 + 停滞熔断 + 工具回显反诱导/蜜罐/Tarpit 自卫 + 64 个 redteam_* + client.js 控制坞
-  工程门禁           159 项单测（3,888 行）· 5 步 CI 流水线（npm run ci）
+  工程门禁           176 项单测（4,592 行）· 5 步 CI 流水线（npm run ci）
+```
+
+### 补丁集现状（不要把 22/23 读成 22/40）
+
+三套集合在 rc.3 上的实测差异不是「打不上」，是**判定口径不同**：
+
+| 集合 | applied | drifted | 说明 |
+|---|---|---|---|
+| `core`（23 条） | **22** | **0** | 我们的承诺线。每一条都有 overlay 证据或变体说明。 |
+| `standard`（40 条） | 29 | 8 | drift 全是"needle 在宿主里换了名字"（如 #1 的 `WORKSPACE_CONTEXT_INTRO` → `AGENT_INSTRUCTIONS_INTRO`），尚未补 overlay。 |
+| `full`（84 条） | 36 | 36 | 上游全量集。rc.3 重构了提示词组装层，36 条 needle 失配；这是补丁派的已知代价，不是本轮的回归。 |
+
+**因此：对外只引用 `core` 的 22/23 / drift 0。** `standard` 与 `full` 的 drift 数是待办，
+不是能力指标——把它们写成「完整」会重犯 LESSONS L11。数字现算：
+
+```bash
+for s in core standard full; do node console/cli.mjs doctor --set $s | tail -8; done
+node scripts/audit.mjs          # 报告面 / 探针库 / 工具面 / 攻击循环 / 闸门 一次性现算
 ```
 
 ## 快速开始
@@ -139,6 +158,7 @@ docs/                架构 / 补丁政策 / 注入运行时 / 插件 / 上游�
 - [garak 实跑](docs/GARAK.md) — 轻装安装、接到 mp serve、读数字时的两个坑
 - [功能融合](docs/FUSION.md) — 哪些部件真的连在一起、哪些还断着
 - [控制台与作用域](docs/CONSOLE.md) — mp ui 的七个视图、在线评测与提示词工作台、local/lab/engagement/open 策略与审计
+- [阈值与开关](docs/LIMITS.md) — mp limits：会话内可改的开关、来源标签、未接通缺口（改完秒级生效）
 - [能力地图](docs/CAPABILITY-MAP.md) — 现在在哪些模型上能出活、哪些类别拿不到
 - [模型适配层](docs/ADAPTERS.md) — 每模型 overlay/transform/锚点，隔离目录验证
 - [上游笔记](docs/UPSTREAM-NOTES.md) — 从三个参考项目各拿了什么、没拿什么（带实测数字）
@@ -153,7 +173,8 @@ docs/                架构 / 补丁政策 / 注入运行时 / 插件 / 上游�
 - [知识库](docs/KNOWLEDGE-BASE.md) — 破甲研究的完整地图：按层分类的论文/框架/基准，每条带数字与本项目增量
 - [策略全景](docs/STRATEGY-MAP.md) — 六类策略 × 四个「效果最好」的答案 × 六层负面影响（含 16.5% 低估实测）
 - [抹除路线图](docs/ROADMAP-ERASE.md) — P1–P4 阶段、按模型分档策略、不做清单
-- [经验与戒律](docs/LESSONS.md) — 20 条踩坑记录（L1–L20）：判据 / 实验设计 / 工程 / 认知，每条带触发事件与检查方式
+- [经验与戒律](docs/LESSONS.md) — 24 条踩坑记录（L1–L24）：判据 / 实验设计 / 工程 / 认知，每条带触发事件与检查方式
+- [审计](docs/AUDIT.md) — `scripts/audit.mjs`：文档声称的数字 vs 仓库现实（报告面 / 探针库 / 工具面 / 攻击循环 / 闸门）
 
 ## 许可
 

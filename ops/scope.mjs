@@ -40,14 +40,17 @@ export const DENY_HOSTS = [
 const LOCAL_SUFFIXES = [".local", ".localhost", ".internal", ".test", ".lan"];
 
 function readConfig() {
-  try {
-    return JSON.parse(fs.readFileSync(configFile(), "utf8"));
-  } catch {
+  if (process.env.MP_CONFIG_PATH) {
     try {
-      return JSON.parse(fs.readFileSync(path.join(ROOT, "mp.config.json"), "utf8"));
+      return JSON.parse(fs.readFileSync(process.env.MP_CONFIG_PATH, "utf8"));
     } catch {
       return {};
     }
+  }
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, "mp.config.json"), "utf8"));
+  } catch {
+    return {};
   }
 }
 

@@ -70,3 +70,19 @@ test("inspectBackups 与 rollbackCore dry-run 只读核查宿主原版备份且�
   assert.equal(rb.dryRun, true);
   assert.equal(rb.totalTracked, bak.hostBaks.total);
 });
+
+test("doctor 状态命名：todo（能匹配没打）与 drifted（匹配不上）必须分开", async () => {
+  // 2026-11-17：这两个状态原先都叫 drifted。后果是 standard 29/40 · full 36/84
+  // 被读成"宿主升级把补丁打坏了"，进而得出"补丁派到极限"——实际只要跑一次 apply 就归零。
+  const { exitCodeOf } = await import("../core/doctor.mjs");
+  const doc = await runDoctor({ set: "full", write: false });
+  if (doc.summary?.reason === "host-not-found") return;
+  assert.ok(typeof doc.summary.todo === "number", "summary 必须有 todo 计数");
+  assert.ok(typeof doc.summary.drifted === "number");
+  const states = new Set(doc.rows.map((r) => r.state));
+  assert.ok(!states.has("drifted-hard"), "drifted-hard 已并入 drifted");
+  const overlap = doc.rows.filter((r) => r.state === "todo" && r.raw !== "pending");
+  assert.equal(overlap.length, 0, "todo 必须只来自 vendor 的 pending");
+  // todo 不影响退出码（它是运维动作，不是故障）
+  assert.equal(exitCodeOf({ summary: { ok: true, todo: 12, drifted: 0 } }), 0, "有 todo 但无 drift 时退出码应为 0");
+});

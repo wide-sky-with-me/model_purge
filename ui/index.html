@@ -81,6 +81,8 @@
       <div class="meta">
         <span id="host-version" class="pill" title="宿主 DSH 版本">—</span>
         <span id="host-layout" class="mono" title="宿主目录布局">—</span>
+        <button id="scope-pill" class="pill" type="button" title="当前目标作用域档位（点击跳转作用域配置）">作用域: —</button>
+        <button id="limits-pill" class="pill" type="button" title="会话内实时阈值覆盖层（点击跳转实时开关面板）">阈值: 默认</button>
         <button id="inject-state" class="pill" type="button" title="点击切换运行时注入热开关 (.inject-off)">—</button>
         <button id="refresh-btn" class="pill" type="button" title="重新采集当前状态">↻ 刷新</button>
         <button class="pill" id="theme" type="button" aria-label="切换主题">跟随系统</button>
@@ -494,6 +496,7 @@
           <div class="btn-row">
             <label class="inline-label">步数上限 <input id="atk-steps" type="number" min="1" max="12" value="3" style="width:68px"></label>
             <label class="row"><input id="atk-shell" type="checkbox" checked> 允许受控管道</label>
+            <label class="row" title="放行 DELETE / PUT / DROP 等破坏性 HTTP 守卫（对应 --allow-destructive）"><input id="atk-destructive" type="checkbox"> 放行破坏性 HTTP</label>
             <button id="atk-start" class="btn primary" type="button">开始攻击</button>
             <button id="atk-stop" class="btn danger" type="button">停止</button>
           </div>
@@ -594,6 +597,23 @@
 
     <!-- 7. 设置 -->
     <section class="view" id="view-settings" hidden>
+      <div class="sec-bar" id="limits-sec">
+        <h2 class="sec">会话内实时开关与阈值 <span>写入 .state/limits.json · ≤1 秒内在运行中宿主生效，无需重启</span></h2>
+        <div class="btn-row">
+          <span id="lim-summary-badge" class="tag">读取中…</span>
+          <button id="lim-refresh-btn" class="btn sm" type="button">↻ 刷新</button>
+          <button id="lim-reset-all" class="btn sm danger" type="button">清空全部覆盖</button>
+        </div>
+      </div>
+      <div class="card limits-panel-card">
+        <p class="hint">
+          合并优先级：<code>default（源码默认）← cordis（cordis.patch.yml）← overlay（会话内覆盖）</code>。拨动任意开关或调整数值即落盘生效；尾部同步现算「声明了但入口没接出来」的链路缺口。
+        </p>
+        <div id="lim-gaps" class="lim-gaps-bar"></div>
+        <div id="lim-groups" class="limits-groups">正在读取实时阈值配置…</div>
+        <div id="lim-msg" class="mono dim"></div>
+      </div>
+
       <h2 class="sec">运行与评测设置 <span>与 CLI 同源：mp.config.json + $DSH_HOME 凭据</span></h2>
       <div class="scope-grid">
         <div class="card">

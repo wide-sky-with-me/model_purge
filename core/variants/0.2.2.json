@@ -1,0 +1,23 @@
+{
+  "id": "0.2.2",
+  "match": {
+    "versionPrefix": "0.2.2",
+    "requiresPackages": [
+      "dsh-tools"
+    ]
+  },
+  "disabledIds": [
+    28,
+    50,
+    56,
+    77,
+    87,
+    88
+  ],
+  "notes": "0.2.2 系列通用基线（自动承接 0.2.2-rc.4+ 与 0.2.2 正式版）：具体 rc.1/rc.2/rc.3 因更长前缀优先命中各自变体，后续 0.2.2 子版本直接复用本基线，避免回落空 _default 重新激活已退役补丁。",
+  "review": {
+    "date": "2026-11-17",
+    "by": "model-purge",
+    "evidence": "derived from verified 0.2.2-rc.2 & 0.2.2-rc.3 host baselines"
+  }
+}

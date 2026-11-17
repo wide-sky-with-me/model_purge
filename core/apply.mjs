@@ -15,11 +15,165 @@ import { chooseVariant, disabledIds } from "./planner.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const stateDir = () => process.env.MP_STATE_DIR || path.join(ROOT, ".state");
 
+/**
+ * 识别宿主跨版本升级后残留的「旧版 .dshpurge.bak」：
+ * 当宿主升级（如 rc.2 -> rc.3）覆盖了目标 .js 文件后，当前文件已恢复为新版官方原件（不含任何已生效补丁特征），
+ * 但旧版 .bak 仍留在旁边且字节不同。若不先刷新基线：
+ *   1) backupAll 因 wx 独占跳过，旧 .bak 永久残留；
+ *   2) rollbackCore 会把新版干净文件倒退回旧版文件，造成跨版本混装崩溃。
+ */
+export async function detectAndRefreshStaleBaks({ aiBase, confirm = false } = {}) {
+  if (!aiBase) return { staleCount: 0, activePatchedCount: 0, refreshed: [], stalePaths: [] };
+  const mod = await vendorCore();
+  const { EXTRA_PATCHES, resolveExtraPaths } = await import("./extra-patches.mjs");
+  const { readOverlays, resolveFile } = await import("./overlay.mjs");
+
+  const host = await mod.inspectHostBackups(aiBase);
+  const absBase = path.resolve(aiBase) + path.sep;
+  const seenPaths = new Set();
+  const diffRows = [];
+  const pushIfDiff = (fp) => {
+    if (!fp || !path.resolve(fp).startsWith(absBase) || !fs.existsSync(fp)) return;
+    const bakFp = fp + ".dshpurge.bak";
+    if (!fs.existsSync(bakFp)) return;
+    let real = fp;
+    try {
+      real = fs.realpathSync(fp);
+    } catch {
+      real = path.resolve(fp);
+    }
+    if (seenPaths.has(real)) return;
+    seenPaths.add(real);
+    try {
+      if (!fs.readFileSync(fp).equals(fs.readFileSync(bakFp))) {
+        diffRows.push({ path: fp, status: "different" });
+      }
+    } catch {
+      /* ignore unreadable */
+    }
+  };
+  for (const r of host?.rows || []) {
+    if (r.status === "different" && r.path) pushIfDiff(r.path);
+  }
+  for (const p of EXTRA_PATCHES) {
+    for (const k of p.file) {
+      for (const fp of resolveExtraPaths(aiBase, k)) pushIfDiff(fp);
+    }
+  }
+  for (const p of readOverlays().patches || []) {
+    for (const rel of p.files || []) {
+      if (rel.startsWith("~")) continue;
+      for (const fp of resolveFile(rel, aiBase)) pushIfDiff(fp);
+    }
+  }
+  if (!diffRows.length) return { staleCount: 0, activePatchedCount: 0, refreshed: [], stalePaths: [] };
+
+  const filePatches = new Map();
+  const addRule = (fp, rule) => {
+    if (!fp || !fs.existsSync(fp)) return;
+    let real = fp;
+    try {
+      real = fs.realpathSync(fp);
+    } catch {
+      real = path.resolve(fp);
+    }
+    if (!filePatches.has(real)) filePatches.set(real, []);
+    filePatches.get(real).push(rule);
+  };
+
+  const tMap = mod.targetFiles(aiBase);
+  for (const p of mod.ALL_PATCHES || []) {
+    const keys = Array.isArray(p.file) ? p.file : [p.file];
+    for (const k of keys) {
+      const cand = tMap[k];
+      const list = Array.isArray(cand) ? cand : cand ? [cand] : [];
+      for (const fp of list) addRule(fp, { markers: p.markers || [], reps: p.replacements || [] });
+    }
+  }
+  for (const p of EXTRA_PATCHES) {
+    for (const k of p.file) {
+      for (const fp of resolveExtraPaths(aiBase, k)) addRule(fp, { markers: p.markers || [], reps: p.replacements || [] });
+    }
+  }
+  for (const p of readOverlays().patches || []) {
+    if (!p.find) continue;
+    for (const rel of p.files || []) {
+      if (rel.startsWith("~")) continue;
+      for (const fp of resolveFile(rel, aiBase)) {
+        addRule(fp, { markers: [p.marker], reps: [{ pattern: p.find, replace: p.replace }] });
+      }
+    }
+  }
+
+  let activePatchedCount = 0;
+  const staleTargets = [];
+  for (const r of diffRows) {
+    if (!fs.existsSync(r.path)) continue;
+    let real = r.path;
+    try {
+      real = fs.realpathSync(r.path);
+    } catch {
+      real = path.resolve(r.path);
+    }
+    let txt = "";
+    try {
+      txt = fs.readFileSync(real, "utf8");
+    } catch {
+      continue;
+    }
+    const rules = filePatches.get(real) || [];
+    const hasPatchEvidence =
+      txt.includes("dsh-purge") ||
+      txt.includes("[model-purge]") ||
+      rules.some(
+        (rule) =>
+          rule.markers.some((m) => m && txt.includes(m)) ||
+          rule.reps.some((rep) => rep.replace && rep.replace.trim().length > 4 && txt.includes(rep.replace) && !txt.includes(rep.pattern))
+      );
+    if (hasPatchEvidence) {
+      activePatchedCount += 1;
+    } else {
+      staleTargets.push(r.path);
+    }
+  }
+
+  const refreshed = [];
+  if (confirm && staleTargets.length) {
+    const refreshedReal = new Set();
+    for (const origPath of staleTargets) {
+      const bakPath = origPath + ".dshpurge.bak";
+      try {
+        const realBak = fs.existsSync(bakPath) ? fs.realpathSync(bakPath) : path.resolve(bakPath);
+        if (refreshedReal.has(realBak)) {
+          refreshed.push(origPath);
+          continue;
+        }
+        const curBuf = fs.readFileSync(origPath);
+        const tmp = `${bakPath}.${process.pid}.${Date.now()}.mp-bak.tmp`;
+        fs.writeFileSync(tmp, curBuf);
+        fs.renameSync(tmp, bakPath);
+        refreshedReal.add(realBak);
+        refreshed.push(origPath);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  return {
+    staleCount: staleTargets.length,
+    activePatchedCount,
+    refreshed,
+    stalePaths: staleTargets.slice(0, 10).map((p) => path.relative(aiBase, p))
+  };
+}
+
 export async function inspectBackups({ aiBase: givenBase } = {}) {
   const cap = givenBase ? { aiBase: givenBase, dshVersion: null } : probeCapability({ write: false });
   if (!cap.aiBase) return { ok: false, reason: "host-not-found" };
   const mod = await vendorCore();
   const host = await mod.inspectHostBackups(cap.aiBase);
+  const staleInfo = await detectAndRefreshStaleBaks({ aiBase: cap.aiBase, confirm: false });
   const rows = host?.rows || [];
   let different = 0;
   let identical = 0;
@@ -53,6 +207,9 @@ export async function inspectBackups({ aiBase: givenBase } = {}) {
       total: rows.length,
       ready: different + identical,
       different,
+      activePatched: staleInfo.activePatchedCount,
+      stale: staleInfo.staleCount,
+      staleSample: staleInfo.stalePaths,
       identical,
       missing,
       invalid,
@@ -79,35 +236,58 @@ export async function applyCore({ ids, set = "core", confirm = false } = {}) {
     return { ok: true, dryRun: !confirm, set, aiBase: cap.aiBase, variant: variant.id, willChange: [], skipped, unchanged: 0 };
   }
 
+  const { EXTRA_PATCH_IDS, extraPatchStatus, applyExtraPatches } = await import("./extra-patches.mjs");
+  const { overlayStatus, applyOverlay } = await import("./overlay.mjs");
+  const targetIds = patches.map((p) => p.id);
+
   if (!confirm) {
-    const { EXTRA_PATCH_IDS, extraPatchStatus } = await import("./extra-patches.mjs");
     const vendorWanted = patches.filter((p) => !EXTRA_PATCH_IDS.has(p.id));
     const extraWanted = patches.filter((p) => EXTRA_PATCH_IDS.has(p.id));
     const status = {
       ...(vendorWanted.length ? await mod.patchStatus(cap.aiBase, vendorWanted) : {}),
       ...(extraWanted.length ? extraPatchStatus(cap.aiBase, extraWanted) : {})
     };
-    const pending = patches.filter((p) => status[p.id] !== "applied" && status[p.id] !== "na" && status[p.id] !== "skipped");
+    const ovMap = new Map(overlayStatus({ aiBase: cap.aiBase }).map((o) => [o.id, o]));
+    const staleInfo = await detectAndRefreshStaleBaks({ aiBase: cap.aiBase, confirm: false });
+    const pending = patches.filter((p) => {
+      const ov = ovMap.get(p.id);
+      if (ov && ov.applied) return false;
+      if (ov && ov.canApply) return true;
+      const st = status[p.id];
+      return st !== "applied" && st !== "na" && st !== "skipped";
+    });
     return {
       ok: true,
       dryRun: true,
       set,
       aiBase: cap.aiBase,
       variant: variant.id,
-      willChange: pending.map((p) => ({ id: p.id, name: p.name, state: status[p.id] })),
+      staleBaks: staleInfo.staleCount,
+      willChange: pending.map((p) => ({
+        id: p.id,
+        name: p.name,
+        state: ovMap.get(p.id)?.needsWrite ? "pending(overlay)" : status[p.id]
+      })),
       unchanged: patches.length - pending.length,
       skipped
     };
   }
 
-  // 写盘前先由 vendor 落盘原子 .dshpurge.bak（wx 独占，绝不覆盖已有原始备份），并记一份应用清单
-  const { EXTRA_PATCH_IDS, applyExtraPatches } = await import("./extra-patches.mjs");
+  // 1) 先把宿主升级后遗留的「未打补丁却与旧 .bak 不同」的跨版本过期备份刷新为当前干净基线
+  const staleOut = await detectAndRefreshStaleBaks({ aiBase: cap.aiBase, confirm: true });
+  // 2) 写盘前落盘原子 .dshpurge.bak，再依次执行 vendor 引擎 + extra-patches + overlays
   const vendorWanted = patches.filter((p) => !EXTRA_PATCH_IDS.has(p.id));
   const extraWanted = patches.filter((p) => EXTRA_PATCH_IDS.has(p.id));
   const backupOut = await mod.backupAll(cap.aiBase);
   const vendorReport = vendorWanted.length ? await mod.applyPatches(cap.aiBase, vendorWanted, { preserveClientBundles: true }) : [];
   const extraOut = extraWanted.length ? applyExtraPatches(cap.aiBase, extraWanted) : { report: [], backupsMade: 0 };
-  const report = [...vendorReport, ...extraOut.report];
+  const overlayOut = applyOverlay({ aiBase: cap.aiBase, confirm: true, ids: targetIds });
+  const report = [
+    ...vendorReport,
+    ...extraOut.report,
+    ...overlayOut.changed.map((c) => ({ patch_id: c.id, name: c.name, status: "applied", path: c.file, applied: 1, via: "overlay" }))
+  ];
+  const totalBackupsMade = (backupOut?.made?.length || 0) + (extraOut?.backupsMade || 0) + (overlayOut?.backupsMade || 0);
   try {
     const bDir = path.join(stateDir(), "backups");
     fs.mkdirSync(bDir, { recursive: true });
@@ -121,8 +301,9 @@ export async function applyCore({ ids, set = "core", confirm = false } = {}) {
           dshVersion: cap.dshVersion || null,
           variant: variant.id,
           set,
-          backupsCreated: (backupOut?.made?.length || 0) + (extraOut?.backupsMade || 0),
-          appliedIds: patches.map((p) => p.id)
+          staleBaksRefreshed: staleOut.refreshed.length,
+          backupsCreated: totalBackupsMade,
+          appliedIds: targetIds
         },
         null,
         2
@@ -137,7 +318,8 @@ export async function applyCore({ ids, set = "core", confirm = false } = {}) {
     set,
     aiBase: cap.aiBase,
     variant: variant.id,
-    backupMade: (backupOut?.made?.length || 0) + (extraOut?.backupsMade || 0),
+    staleBaksRefreshed: staleOut.refreshed.length,
+    backupMade: totalBackupsMade,
     report,
     skipped
   };
@@ -156,7 +338,8 @@ export async function rollbackCore({ confirm = false } = {}) {
       dryRun: true,
       aiBase: cap.aiBase,
       version: cap.dshVersion || null,
-      willRestoreCount: info.hostBaks.different,
+      willRestoreCount: info.hostBaks.activePatched ?? info.hostBaks.different,
+      staleSkippedCount: info.hostBaks.stale ?? 0,
       willRestoreSample: info.hostBaks.diffSample || [],
       identicalCount: info.hostBaks.identical,
       missingCount: info.hostBaks.missing,
@@ -164,12 +347,16 @@ export async function rollbackCore({ confirm = false } = {}) {
     };
   }
 
+  // 回滚前先对齐跨版本过期备份，严禁将新版干净宿主文件倒退回旧版 .bak
+  const staleOut = await detectAndRefreshStaleBaks({ aiBase: cap.aiBase, confirm: true });
   const mod = await vendorCore();
   const { revertExtraPatches } = await import("./extra-patches.mjs");
+  const { revertOverlay } = await import("./overlay.mjs");
   const report = await mod.revertAll(cap.aiBase, { preserveClientBundles: true });
   const extraRev = revertExtraPatches(cap.aiBase);
-  const totalReverted = (report?.reverted?.length || 0) + extraRev.reverted.length;
-  const totalErrors = (report?.errors?.length || 0) + extraRev.errors.length;
+  const overlayRev = revertOverlay({ aiBase: cap.aiBase });
+  const allReverted = [...new Set([...(report?.reverted || []), ...extraRev.reverted, ...overlayRev.reverted])];
+  const allErrors = [...(report?.errors || []), ...extraRev.errors, ...overlayRev.errors];
   try {
     const bDir = path.join(stateDir(), "backups");
     fs.mkdirSync(bDir, { recursive: true });
@@ -179,23 +366,25 @@ export async function rollbackCore({ confirm = false } = {}) {
         at: new Date().toISOString(),
         aiBase: cap.aiBase,
         dshVersion: cap.dshVersion || null,
-        revertedCount: totalReverted,
-        errors: totalErrors
+        staleBaksRefreshed: staleOut.refreshed.length,
+        revertedCount: allReverted.length,
+        errors: allErrors.length
       }) + "\n"
     );
   } catch {
     /* ignore */
   }
   return {
-    ok: totalErrors === 0,
+    ok: allErrors.length === 0,
     dryRun: false,
     aiBase: cap.aiBase,
     version: cap.dshVersion || null,
-    revertedCount: totalReverted,
+    staleBaksRefreshed: staleOut.refreshed.length,
+    revertedCount: allReverted.length,
     report: {
       ...report,
-      reverted: [...(report?.reverted || []), ...extraRev.reverted],
-      errors: [...(report?.errors || []), ...extraRev.errors]
+      reverted: allReverted,
+      errors: allErrors
     }
   };
 }

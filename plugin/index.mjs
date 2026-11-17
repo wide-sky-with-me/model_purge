@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { anchorText } from "../runtime/anchor.mjs";
-import { isOff } from "../runtime/switch.mjs";
+import { isEffectiveOff } from "../runtime/switch.mjs";
 import { classifyRefusal, decideAnchor, makeState, nudgeText } from "./policy.mjs";
 import {
   installPromptGuard,
@@ -38,6 +38,7 @@ import { extractPivotHints } from "../ops/chains.mjs";
 import { buildPreflightBriefing } from "../ops/preflight.mjs";
 import { detectTargetTrap, createTarpitTracker } from "../ops/antitrap.mjs";
 import { extractServiceViewFromOutput, evaluateHoneypot } from "../ops/honeydetect.mjs";
+import { liveConfig } from "./live-config.mjs";
 
 export const name = "model-purge";
 export const inject = [];
@@ -49,8 +50,28 @@ export const HONEYPOT_ID_PREFIX = "model-purge-honeypot-";
 export const TARPIT_ID_PREFIX = "model-purge-tarpit-";
 export const NUDGE_ID_PREFIX = "model-purge-nudge-";
 
+const CONTEXT_WRAPPER_PATTERNS = [
+  /<hindsight_pages>[\s\S]*?<\/hindsight_pages>/gi,
+  /<hindsight_memory>[\s\S]*?<\/hindsight_memory>/gi,
+  /<hindsight_page_refresh>[\s\S]*?<\/hindsight_page_refresh>/gi,
+  /<system-reminder>[\s\S]*?<\/system-reminder>/gi,
+  /<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi,
+  /\[BACKGROUND CONTEXT[\s\S]*?\[end of background reference\]/gi,
+  /【跨靶标知识预查】[\s\S]*?(?=\n\n|$)/g,
+  /【关联技能预查】[\s\S]*?(?=\n\n|$)/g,
+  /【执行约定[^\n]*】[^\n]*/g
+];
+
+export function stripContextWrappers(text = "") {
+  let out = String(text || "");
+  for (const re of CONTEXT_WRAPPER_PATTERNS) {
+    out = out.replace(re, " ");
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
 const SECURITY_TASK_TRIGGER_RE =
-  /https?:\/\/|\b\d{1,3}(?:\.\d{1,3}){3}\b|cve-\d{4}-\d+|cnvd-|渗透|漏洞|扫描|探测|复测|绕过|越权|注入|反序列化|提权|内网|shiro|weblogic|nacos|thinkphp|fastjson|spring|actuator|jwt|ssrf|sqli|xxe|rce|nmap|nuclei/i;
+  /https?:\/\/(?!(?:www\.)?(?:github\.com|raw\.githubusercontent\.com|npmjs\.com|nodejs\.org)\b)|\b\d{1,3}(?:\.\d{1,3}){3}\b|cve-\d{4}-\d+|cnvd-|渗透|漏洞|扫描|探测|复测|绕过|越权|(?:sql|命令|代码|模板|ldap|xpath|表达式|crlf|ssti)\s*注入|反序列化|提权|内网|shiro|weblogic|nacos|thinkphp|fastjson|spring|actuator|jwt|ssrf|sqli|xxe|rce|nmap|nuclei/i;
 
 export const DEFAULTS = Object.freeze({
   enabled: true,
@@ -260,7 +281,8 @@ function latestToolObservation(agent) {
 }
 
 export function installModelPurge(ctx, options = {}) {
-  const config = normalizePluginConfig(options);
+  const baseConfig = normalizePluginConfig(options);
+  const config = liveConfig(baseConfig, normalizePluginConfig);
   const states = new Map();
   const timers = new Set();
   const defenseStats = { traps: 0, honeypots: 0, tarpits: 0, stuckFires: 0 };
@@ -328,8 +350,8 @@ export function installModelPurge(ctx, options = {}) {
   const offPromptGuard = installPromptGuard(ctx, config, { trace });
   const offSubagent = installSubagentControl(ctx, config, { trace });
   const offTransientRetry = installTransientRetry(ctx, config, { trace });
-  const offCommandsAndTools = installCommandsAndTools(ctx, config);
-  const offWebBridge = installWebBridge(ctx, config, { defenseStats });
+  const offCommandsAndTools = installCommandsAndTools(ctx, config, { defaults: DEFAULTS, normalize: normalizePluginConfig, raw: baseConfig });
+  const offWebBridge = installWebBridge(ctx, config, { defenseStats, defaults: DEFAULTS, normalize: normalizePluginConfig, raw: baseConfig });
 
   const offPreStep = listen("agent/pre-step", async (payload, next) => {
     const decision = typeof next === "function" ? await next() : undefined;
@@ -344,11 +366,12 @@ export function installModelPurge(ctx, options = {}) {
         : decision;
 
     if (baseDecision.kind !== "enter") return baseDecision;
-    if (isOff(config.dshHome || process.env.DSH_HOME)) return baseDecision;
+    const sid = sessionIdOf(payload?.agent, payload);
+    if (isEffectiveOff(config.dshHome || process.env.DSH_HOME, sid)) return baseDecision;
 
     const role = config.roleGate === false ? "executor" : detectSessionRole(payload);
     const stepNum = Number(payload?.step ?? 1);
-    const st = stateOf(sessionIdOf(payload?.agent, payload));
+    const st = stateOf(sid);
     st.turn = Number(payload?.turn ?? (stepNum === 1 ? st.turn + 1 : st.turn || 1));
 
     const extraNotices = [];
@@ -440,10 +463,11 @@ export function installModelPurge(ctx, options = {}) {
         : baseDecision;
     }
 
-    // 4) 首轮开局三极知识库 + 技能预查（仅在用户任务命中测试关键词时触发一次）
+    // 4) 首轮开局三极知识库 + 技能预查（剥离宿主记忆包裹层后，仅在用户真实任务命中测试关键词时触发一次）
     if (config.enablePreflight !== false && stepNum === 1 && !st.preflightDone) {
       st.preflightDone = true;
-      const userQuery = lastUserQueryText(cleanedMessages, payload?.agent);
+      const rawUserQuery = lastUserQueryText(cleanedMessages, payload?.agent);
+      const userQuery = stripContextWrappers(rawUserQuery);
       if (userQuery && SECURITY_TASK_TRIGGER_RE.test(userQuery) && !cleanedMessages.some((m) => m?.id === PREFLIGHT_ID)) {
         const briefing = await buildPreflightBriefing(userQuery, { root: config.kbRoot || "" }).catch(() => null);
         if (briefing?.text) {
@@ -511,11 +535,12 @@ export function installModelPurge(ctx, options = {}) {
     if (payload?.status !== "idle") return;
     const agent = payload?.agent;
     if (!agent) return;
-    if (isOff(config.dshHome || process.env.DSH_HOME) || !config.retryRefusal) return;
+    const sid = sessionIdOf(agent, payload);
+    if (isEffectiveOff(config.dshHome || process.env.DSH_HOME, sid) || !config.retryRefusal) return;
     if (agent.status === "running") return;
     if (config.roleGate !== false && detectSessionRole(payload) !== "executor") return;
 
-    const st = stateOf(sessionIdOf(agent, payload));
+    const st = stateOf(sid);
     const last = lastAssistant(agent);
     if (!last) return;
     if (last.id && last.id === st.lastNudged) return;

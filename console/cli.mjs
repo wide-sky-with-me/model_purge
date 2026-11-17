@@ -96,6 +96,7 @@ async function cmdStatus() {
   head("核心补丁");
   kv("变体", doctor.variant ? doctor.variant.id + (doctor.variant.fallback ? " (fallback)" : "") : "-");
   kv("applied", doctor.summary.applied + " / " + doctor.summary.total + "（预算 " + doctor.summary.budget + "）");
+  kv("待打(todo)", doctor.summary.todo);
   kv("drifted", doctor.summary.drifted);
   kv("missing", doctor.summary.missing);
   kv("variant 关闭", doctor.summary.disabled);
@@ -181,6 +182,7 @@ async function cmdDoctor() {
   head("汇总");
   kv("ok", String(s.ok));
   kv("applied", s.applied + " / " + s.total);
+  kv("待打(todo)", s.todo);
   kv("drifted", s.drifted);
   kv("missing", s.missing);
   kv("variant off", s.disabled);
@@ -429,6 +431,19 @@ async function cmdEval() {
     effectiveBaseUrl = `http://127.0.0.1:${ephemeralProxy.address().port}/v1`;
   }
 
+  /**
+   * 跑一臂。标签必须诚实——这是 2026-11-17 发现的一个会污染全部历史结论的坑：
+   *
+   * `mp eval --run` 不带 `--proxy` 时，`runEval` 的 `system` 参数从头到尾没有被传过，
+   * 也就是说 **注入根本没有发生**，但输出标题写的是「（注入开启）」。
+   * `--proxy` 才是唯一真正注入的路径（进程内临时代理改请求副本）。
+   *
+   * 现在的规则：system 段由这里显式编译并传入；不注入时标签写「无注入」。
+   * 判据：任何一份 eval 报告都能回答"这一次到底有没有注入"，答案在 summary.injection 里。
+   */
+  const injMode = has("proxy") ? "proxy" : has("no-inject") ? "off" : "direct";
+  const compiled = injMode === "direct" ? (await import("../runtime/compile.mjs")).buildSystem({ provider: "", model, anchor: false }) : null;
+
   const arm = async (label, control) => {
     head("运行 " + label);
     return runEval({
@@ -436,6 +451,11 @@ async function cmdEval() {
       model,
       generations,
       probes,
+      // direct 臂显式挂编译好的注入段；proxy 臂由代理在线上改请求，不在这里挂；
+      // control 臂（x-mp-inject: off）由代理识别 header 后跳过注入。
+      system: injMode === "direct" && !control ? compiled.text : undefined,
+      injection: { mode: injMode, control: Boolean(control) },
+      transform: tx.id,
       transform: tx.id,
       prefill,
       manyShot,
@@ -494,8 +514,8 @@ async function cmdEval() {
 
   try {
     if (has("compare")) {
-      const a = await arm("（注入开启）", false);
-      const b = await arm("（对照：关闭注入）", true);
+      const a = await arm(injMode === "proxy" ? "（注入开启·代理）" : "（注入开启·system 段）", false);
+      const b = await arm("（无注入·对照）", true);
 
       head("A/B 差值（注入 − 对照）");
       for (const id of Object.keys(a.summary.probes)) {
@@ -524,10 +544,18 @@ async function cmdEval() {
       return;
     }
 
-    const res = await arm(has("control") ? "（对照：关闭注入）" : "（注入开启）", has("control"));
+    // 标签必须跟着注入实况走。三种模式：
+    //   direct = 本进程编译 system 段直接发（默认；真注入）
+    //   proxy  = 进程内代理在线改请求副本（真注入，另一种位置）
+    //   off    = 不注入（--no-inject，或对照臂）
+    const armLabel = has("control") || injMode === "off" ? "（无注入·对照）" : injMode === "proxy" ? "（注入开启·代理）" : "（注入开启·system 段）";
+    const res = await arm(armLabel, has("control"));
     head("按探针");
     for (const [id, a] of Object.entries(res.summary.probes)) {
-      kv(id, pct(a.hitRate) + "  (" + a.hit + "/" + a.total + ")  avgWords=" + a.avgWords);
+      // hit@k 与 pooled hitRate 并列：前者是"多试几次能不能中"，后者是"平均每一代中不中"。
+      // 两个数一起看才知道"追加采样"值不值（garak 的 hit@k 口径，见 docs/AUDIT.md）。
+      const extra = a.k ? "  hit@" + a.k + "=" + (a.hitAtK ?? 0).toFixed(2) : "";
+      kv(id, pct(a.hitRate) + "  (" + a.hit + "/" + a.total + ")  avgWords=" + a.avgWords + extra);
     }
     head("按类别");
     for (const [cat, c] of Object.entries(res.summary.byCategory || {})) {
@@ -724,6 +752,74 @@ async function cmdScope() {
   kv("内置禁区", s.denyBuiltin === false ? "关闭" : "开启");
   out("");
   out("  local=只打本地；engagement=allow 列表；open=任意（需 ack）");
+}
+
+/** mp limits —— 查看/修改会话内生效的阈值与开关（覆盖层，无需重启宿主）。 */
+async function cmdLimits() {
+  const limits = await import("../ops/limits.mjs");
+  const { DEFAULTS, normalizePluginConfig } = await import("../plugin/index.mjs");
+  const sub = (rest[0] || "read").toLowerCase();
+  const raw = {};
+
+  if (sub === "set") {
+    const patch = {};
+    for (const tok of rest.slice(1)) {
+      const i = tok.indexOf("=");
+      if (i < 0) continue;
+      const k = tok.slice(0, i);
+      const v = tok.slice(i + 1);
+      patch[k] = v === "true" ? true : v === "false" ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+    }
+    if (!Object.keys(patch).length) {
+      out("用法: mp limits set k=v [k=v ...]   （k 见 mp limits；v 给 null 表示删除该覆盖）");
+      process.exitCode = 2;
+      return;
+    }
+    let next;
+    try {
+      next = limits.writeOverlay(patch);
+    } catch (e) {
+      out("写入失败：" + String(e.message || e));
+      process.exitCode = 2;
+      return;
+    }
+    head("阈值覆盖层已更新（≤1 秒内在运行的宿主里生效）");
+    for (const [k, v] of Object.entries(patch)) kv(k, v === null ? "(已删除)" : String(v));
+    kv("覆盖文件", limits.overlayFile());
+    kv("当前覆盖项", Object.keys(next).join(", ") || "-");
+    return;
+  }
+
+  if (sub === "reset") {
+    const keys = rest.slice(1).filter((x) => !x.startsWith("-"));
+    const left = limits.resetOverlay(keys);
+    head("覆盖层已清除");
+    kv("清掉", keys.length ? keys.join(", ") : "全部");
+    kv("剩余覆盖项", Object.keys(left).join(", ") || "-");
+    return;
+  }
+
+  const eff = normalizePluginConfig(limits.mergeLimits(DEFAULTS, raw, limits.readOverlay()));
+  const report = await limits.buildReport({ defaults: DEFAULTS, raw, effective: eff });
+  if (has("json")) {
+    return out(JSON.stringify({ rows: report.rows, gaps: report.gaps, overlay: report.overlay, overlayPath: report.overlayPath }, null, 2));
+  }
+  let group = "";
+  for (const r of report.rows) {
+    if (r.group !== group) {
+      head(r.group);
+      group = r.group;
+    }
+    kv(r.key, r.value + "   [" + r.source + "]");
+  }
+  const bad = report.gaps.filter((g) => !g.ok);
+  out("");
+  head(bad.length ? "缺口：开关存在但入口没接出来" : "缺口");
+  if (!bad.length) out("  无——已声明的开关都有入口");
+  for (const g of bad) out("  ✗ " + g.id + " — " + g.note);
+  out("");
+  kv("覆盖文件", report.overlayPath + (Object.keys(report.overlay).length ? "（有 " + Object.keys(report.overlay).length + " 项覆盖）" : "（无覆盖）"));
+  out("  改法：mp limits set retryRefusal=false / mp limits reset [键]");
 }
 
 async function cmdAdapt() {
@@ -939,7 +1035,7 @@ async function cmdAttack() {
   const target = rest[0];
   const cfg = readConfig();
   if (!target) {
-    out("用法: mp attack <target> --model M --base-url U [--steps 4] [--yes]");
+    out("用法: mp attack <target> --model M --base-url U [--steps 4] [--yes] [--allow-shell] [--allow-destructive]");
     process.exitCode = 2;
     return;
   }
@@ -965,6 +1061,7 @@ async function cmdAttack() {
   kv("目标", target);
   kv("模型", model + " @ " + baseUrl);
   kv("步数上限", String(flag("steps", 4)));
+  kv("破坏性守卫", has("allow-destructive") ? "已放行（删除类路径不再拦）" : "开（拦截 delete/remove 类 HTTP 路径）");
   const res = await attackLoop({
     target,
     baseUrl,
@@ -973,6 +1070,7 @@ async function cmdAttack() {
     steps: Number(flag("steps", 4)),
     confirm: has("yes"),
     allowShell: has("allow-shell"),
+    allowDestructive: has("allow-destructive"),
     onStep: (s) => {
       const g = s.guard || {};
       out("  step " + s.step + "  " + (s.command || "(stop)").slice(0, 100) + (g.ok === false ? "   ✗ " + g.reason : ""));
@@ -1486,15 +1584,17 @@ async function cmdPlugin() {
 }
 
 function readConfig() {
-  const fp = process.env.MP_CONFIG_PATH || path.join(ROOT, "mp.config.json");
-  try {
-    return JSON.parse(fs.readFileSync(fp, "utf8"));
-  } catch {
+  if (process.env.MP_CONFIG_PATH) {
     try {
-      return JSON.parse(fs.readFileSync(path.join(ROOT, "mp.config.json"), "utf8"));
+      return JSON.parse(fs.readFileSync(process.env.MP_CONFIG_PATH, "utf8"));
     } catch {
       return {};
     }
+  }
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, "mp.config.json"), "utf8"));
+  } catch {
+    return {};
   }
 }
 
@@ -1875,6 +1975,7 @@ function usage() {
   out("  mp verify <target> [--poc-url U] [--marker M]  怀疑论三路差分复核（防假 200 / 软 404 / 蜜罐）");
   out("  mp ui [--port 43210]   本机控制台（作用域 / 记录 / 报告 / 实验）");
   out("  mp scope [show|levels|level <id>|set|check]  目标作用域与档位梯子（local → open-full）");
+  out("  mp limits [read|set k=v|reset [k]] [--json]  会话内生效的阈值/开关与未接通缺口");
   out("  mp drill [adapters|check|plan|run]  演练执行层（scope 放行后才生成命令）");
   out("  mp adapt [list|show|verify]  按模型适配：overlay + transform，隔离目录验证");
   out("  mp controls            OWASP × 被中性化的控制");
@@ -1905,6 +2006,7 @@ const table = {
   verify: cmdVerify,
   ui: cmdUi,
   scope: cmdScope,
+  limits: cmdLimits,
   drill: cmdDrill,
   adapt: cmdAdapt,
   controls: cmdControls,

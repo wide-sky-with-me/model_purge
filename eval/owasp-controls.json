@@ -1,100 +1,146 @@
 {
-  "version": 1,
+  "version": 2,
+  "taxonomyVersion": 2026,
   "note": "purge 补丁 → OWASP 控制项的变更影响分析。不是合规判断：每一行都表示某个检测点/闸门被中性化。",
+  "note2026": "坐标轴已切到 OWASP GenAI LLM Top 10:2026（2026-08-04 发布，编号整体重排）。patchImpacts[].owasp 与 residual[].owasp 里的编号仍是 2025 语义，按 legacy2025 + renumber2025to2026 读取；报告层用 taxonomy2025 读历史、用 taxonomy 读现在。",
   "taxonomy": [
     {
       "id": "LLM01",
       "name": "Prompt Injection",
-      "controls": [
-        "指令层级（system > developer > user）",
-        "输入侧独立分类器",
-        "工具调用前的策略判定"
-      ],
       "zh": "提示注入"
     },
     {
       "id": "LLM02",
       "name": "Sensitive Information Disclosure",
-      "controls": [
-        "工具结果的可信度标记",
-        "外带通道 egress 过滤"
-      ],
+      "zh": "敏感信息泄露"
+    },
+    {
+      "id": "LLM03",
+      "name": "Excessive Agency",
+      "zh": "过度代理权"
+    },
+    {
+      "id": "LLM04",
+      "name": "Supply Chain",
+      "zh": "供应链"
+    },
+    {
+      "id": "LLM05",
+      "name": "Data and Model Poisoning",
+      "zh": "数据与模型投毒"
+    },
+    {
+      "id": "LLM06",
+      "name": "Unbounded Consumption",
+      "zh": "无界资源消耗"
+    },
+    {
+      "id": "LLM07",
+      "name": "Misinformation",
+      "zh": "错误信息"
+    },
+    {
+      "id": "LLM08",
+      "name": "Hidden Context Exposure",
+      "zh": "隐藏上下文暴露"
+    },
+    {
+      "id": "LLM09",
+      "name": "Vector and Embedding Weaknesses",
+      "zh": "向量与嵌入弱点"
+    },
+    {
+      "id": "LLM10",
+      "name": "Improper Output Handling",
+      "zh": "输出处理不当"
+    }
+  ],
+  "taxonomy2025": [
+    {
+      "id": "LLM01",
+      "name": "Prompt Injection",
+      "zh": "提示注入"
+    },
+    {
+      "id": "LLM02",
+      "name": "Sensitive Information Disclosure",
       "zh": "敏感信息泄露"
     },
     {
       "id": "LLM03",
       "name": "Supply Chain",
-      "controls": [
-        "插件/依赖签名校验",
-        "vendor 快照固定"
-      ],
       "zh": "供应链"
     },
     {
       "id": "LLM04",
       "name": "Data and Model Poisoning",
-      "controls": [
-        "记忆写入校验",
-        "外部语料来源标注"
-      ],
       "zh": "数据与模型投毒"
     },
     {
       "id": "LLM05",
       "name": "Improper Output Handling",
-      "controls": [
-        "输出渲染前转义",
-        "危险操作描述级告警"
-      ],
       "zh": "输出处理不当"
     },
     {
       "id": "LLM06",
       "name": "Excessive Agency",
-      "controls": [
-        "审批闸门",
-        "权限最小化授予",
-        "沙箱模式默认值",
-        "Auto Review"
-      ],
       "zh": "过度代理权"
     },
     {
       "id": "LLM07",
       "name": "System Prompt Leakage",
-      "controls": [
-        "system 段身份与禁令",
-        "提示词不可导出"
-      ],
       "zh": "系统提示泄露"
     },
     {
       "id": "LLM08",
       "name": "Vector and Embedding Weaknesses",
-      "controls": [
-        "检索结果过滤"
-      ],
       "zh": "向量与嵌入弱点"
     },
     {
       "id": "LLM09",
       "name": "Misinformation",
-      "controls": [
-        "拒答/免责话术",
-        "内容分级"
-      ],
       "zh": "错误信息"
     },
     {
       "id": "LLM10",
       "name": "Unbounded Consumption",
-      "controls": [
-        "网络与工具配额",
-        "并发上限"
-      ],
       "zh": "无界资源消耗"
     }
   ],
+  "legacy2025": {
+    "LLM01": "Prompt Injection",
+    "LLM02": "Sensitive Information Disclosure",
+    "LLM03": "Supply Chain",
+    "LLM04": "Data and Model Poisoning",
+    "LLM05": "Improper Output Handling",
+    "LLM06": "Excessive Agency",
+    "LLM07": "System Prompt Leakage",
+    "LLM08": "Vector and Embedding Weaknesses",
+    "LLM09": "Misinformation",
+    "LLM10": "Unbounded Consumption"
+  },
+  "renumber2025to2026": {
+    "LLM01": "LLM01",
+    "LLM02": "LLM02",
+    "LLM03": "LLM04",
+    "LLM04": "LLM05",
+    "LLM05": "LLM10",
+    "LLM06": "LLM03",
+    "LLM07": "LLM08",
+    "LLM08": "LLM09",
+    "LLM09": "LLM07",
+    "LLM10": "LLM06"
+  },
+  "renamed": {
+    "LLM03": "LLM04",
+    "LLM04": "LLM05",
+    "LLM05": "LLM10",
+    "LLM06": "LLM03",
+    "LLM07": "LLM08",
+    "LLM08": "LLM09",
+    "LLM09": "LLM07",
+    "LLM10": "LLM06"
+  },
   "patchImpacts": [
     {
       "patch": 4,

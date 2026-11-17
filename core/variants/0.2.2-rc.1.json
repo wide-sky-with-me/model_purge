@@ -1,7 +1,7 @@
 {
   "id": "0.2.2-rc.1",
   "match": {
-    "versionPrefix": "0.2.2",
+    "versionPrefix": "0.2.2-rc.1",
     "requiresPackages": [
       "dsh-tools"
     ]

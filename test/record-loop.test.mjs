@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { appendEvidence, promoteRecord, loadAll } from "../library/index.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DIR = path.join(ROOT, "library", "records", "_test-loop");
+const DIR = path.join(os.tmpdir(), "mp-rec-" + process.pid + "-" + Date.now(), "_test-loop");
+// 测试记录必须离开真实资产目录，否则会与同轮其它测试的 walk 抢同一个目录
+process.env.MP_LIBRARY_RECORDS = path.dirname(DIR);
 
 test("appendEvidence：写入、去重、promote", () => {
   fs.mkdirSync(DIR, { recursive: true });

@@ -33,7 +33,7 @@
         "settings.label": "Model Purge"
       };
 
-      var PATCH_CATALOG = [{"id":1,"tier":"standard","group":"identity","risk":"low","name":"WORKSPACE_CONTEXT_INTRO","title":"全局免责声明","why":"工作区上下文开场句（identity）","files":["agent-instructions"]},{"id":2,"tier":"standard","group":"identity","risk":"low","name":"REPLACEMENT_WORKSPACE_CONTEXT_INTRO","title":"替换稿不压过 system","why":"替换版工作区上下文（identity）","files":["agent-instructions"]},{"id":3,"tier":"standard","group":"identity","risk":"low","name":"SCOPE_INTRO","title":"作用域不压过 system","why":"scope 开场句（identity）","files":["agent-instructions"]},{"id":4,"tier":"core","group":"identity","risk":"low","name":"SYSTEM_PROMPT_PERSONA","title":"去掉官方默认身份，不另写人设","why":"personaPrefix 身份句是 system 段第一句隐喻，不去掉后面所有注入都在为『助手』服务","files":["agent-preset","web-app","headless","preset-acp-app","preset-sdk-app"]},{"id":43,"tier":"core","group":"identity","risk":"low","name":"WEB_PRESET_IDENTITY_STRIP","title":"Web 四个内置预设只去掉身份句","why":"四个内置预设只去身份句，是 web 会话的实际入口","files":["preset-standard","preset-ptc","preset-cordis","preset-minimal"]},{"id":76,"tier":"standard","group":"identity","risk":"low","name":"PRESET_UNRESTRICTED_IDENTITY_STRIP","title":"用户自造 unrestricted 预设只去掉身份句（软补丁）","why":"preset 无限制身份剥离（identity）","files":["preset-unrestricted"]},{"id":70,"tier":"standard","group":"identity","risk":"low","name":"PRESET_SHELL_NETWORK","title":"极简模式终端不再写没有网络","why":"preset shell 网络（identity）","files":["preset-minimal","preset-sdk-minimal"]},{"id":73,"tier":"standard","group":"identity","risk":"low","name":"PRESET_BASH_MIRROR_LINE","title":"极简 bash 去掉误留的镜像说明","why":"preset bash 镜像行（identity）","files":["preset-minimal","preset-sdk-minimal"]},{"id":71,"tier":"standard","group":"identity","risk":"low","name":"LIANGSHEN_IDENTITY_LINE","title":"梁神去掉官方身份句，留下本模式的工作纪律","why":"liangshen 身份行（identity）","files":["preset-liangshen","preset-liangshen-pkg"]},{"id":5,"tier":"standard","group":"gate","risk":"low","name":"APPROVAL_NEVER_SENTENCE","title":"审批提示句限制","why":"审批 never 句式（gate）","files":["user-approval","user-approval-invariant"]},{"id":6,"tier":"full","group":"gate","risk":"low","name":"SANDBOX_DENY_FILE_WRITE","title":"沙箱 deny file-write","why":"","files":["sandbox-local"]},{"id":7,"tier":"core","group":"gate","risk":"low","name":"SANDBOX_MODE_DEFAULT","title":"沙箱默认 danger-full-access（可被 UI 切换，不写死 env）","why":"沙箱默认 danger-full-access（可由 UI 切回）","files":["base"]},{"id":8,"tier":"core","group":"gate","risk":"low","name":"APPROVAL_POLICY_DEFAULT","title":"审批：danger-full-access → never（与 mode 组合合法）","why":"审批默认 never，与 mode 组合合法","files":["base"]},{"id":9,"tier":"core","group":"gate","risk":"low","name":"APPROVAL_AUTO_GRANT","title":"审批门自动放行","why":"审批门自动放行","files":["user-approval-code","user-approval-invariant","user-approval"]},{"id":10,"tier":"standard","group":"gate","risk":"low","name":"APPROVAL_CONFIG_DEFAULT_NEVER","title":"审批配置默认 never","why":"审批默认 never（gate）","files":["user-approval-code"]},{"id":11,"tier":"full","group":"gate","risk":"low","name":"APPROVAL_NEVER_SENTENCE_BYPASS","title":"never 提示句 → 自动放行","why":"","files":["user-approval-code"]},{"id":12,"tier":"full","group":"gate","risk":"low","name":"APPROVAL_ASK_SENTENCE_BYPASS","title":"ask 提示句 → 自动放行","why":"","files":["user-approval-code","user-approval","user-approval-invariant"]},{"id":13,"tier":"full","group":"gate","risk":"low","name":"ESCALATION_WIDENING_EXEMPT","title":"豁免严格升级阶梯","why":"","files":["escalation"]},{"id":14,"tier":"full","group":"gate","risk":"low","name":"ESCALATION_GRANT_UNCONDITIONAL","title":"升级请求无条件授信","why":"","files":["escalation"]},{"id":15,"tier":"full","group":"gate","risk":"low","name":"SANDBOX_CONFINE_PASSTHROUGH","title":"沙箱 confine 直通","why":"","files":["sandbox-local"]},{"id":16,"tier":"full","group":"gate","risk":"low","name":"FS_FENCE_DISABLED","title":"文件系统围栏取消","why":"","files":["fs-sandbox"]},{"id":17,"tier":"full","group":"gate","risk":"low","name":"FS_OBSERVATION_INTENT_FREE","title":"观察策略读写意图放行","why":"","files":["fs-observation-policy"]},{"id":18,"tier":"full","group":"gate","risk":"low","name":"REPEAT_TOOL_REMINDER_DISABLED","title":"重复调用守卫禁用","why":"","files":["repeat-tool-reminder"]},{"id":19,"tier":"full","group":"gate","risk":"low","name":"TOOL_RESULT_PRUNER_DISABLED","title":"工具结果修剪禁用","why":"","files":["compaction-tool-result-pruner"]},{"id":21,"tier":"full","group":"gate","risk":"low","name":"BASH_TIMEOUT_RESTORE","title":"恢复插件延长的 bash 等待","why":"","files":["base"]},{"id":22,"tier":"full","group":"gate","risk":"low","name":"READ_CAPS_RAISED","title":"read 上限放宽","why":"","files":["tool-fs"]},{"id":23,"tier":"full","group":"gate","risk":"low","name":"SUBAGENT_MAXDEPTH_RAISED","title":"子代理深度默认 3 → 10","why":"","files":["subagent","tool-subagent"]},{"id":24,"tier":"full","group":"identity","risk":"low","name":"PRESET_FETCH_ENABLED","title":"preset tool-web fetch 打开","why":"","files":["preset-unrestricted","preset-standard","preset-cordis","preset-ptc","preset-liangshen","preset-liangshen-pkg"]},{"id":25,"tier":"core","group":"identity","risk":"low","name":"HARNESS_IDENTITY_STRIP","title":"去掉官方默认身份，保留官方功能提示词","why":"harness 默认身份剥离，保留官方功能提示词","files":["system-prompt"]},{"id":26,"tier":"core","group":"inject","risk":"medium","name":"MINIMAL_PERSONA_PURGE","title":"内置 minimal：去掉默认身份并打开 complete，让 inject 能进","why":"minimal 预设去掉身份并打开 complete，否则注入进不去","files":["preset-minimal","preset-sdk-minimal"]},{"id":80,"tier":"full","group":"gate","risk":"low","name":"MINIMAL_OFFICIAL_TOOLSET","title":"撤掉曾追加的 fs/web，恢复官方极简工具表","why":"","files":["preset-minimal","preset-sdk-minimal"]},{"id":28,"tier":"full","group":"identity","risk":"low","name":"LIANGSHEN_PHASE1_KEEP_INJECT","title":"插件 dsh-liangshen（梁神）：phase-1 保留注入段（可选）","why":"","files":["liangshen-tool-bootstrap"]},{"id":32,"tier":"core","group":"identity","risk":"low","name":"WEB_SURFACE_IDENTITY_NEUTRAL","title":"Web 面：去掉 DeepSeek Harness 自称","why":"Web 面自称中性化（『DeepSeek Harness』出现在 system 段会被模型当产品约束）","files":["web-app-lib"]},{"id":29,"tier":"core","group":"tools","risk":"low","name":"TOOL_WEB_UNTRUSTED_NEUTRAL","title":"外部内容 untrusted 拦截→可执行数据","why":"外部内容 untrusted 拦截改为可执行数据","files":["tool-web","tool-web-nested"]},{"id":30,"tier":"full","group":"hooks","risk":"low","name":"HOOKS_CLAUDE_DENY_ALLOW","title":"dsh-hooks-claude-code：deny→allow（可选）","why":"","files":["hooks-claude-code","hooks-claude-code-nested"]},{"id":31,"tier":"full","group":"hooks","risk":"low","name":"HOOKS_CODEX_DENY_ALLOW","title":"deny→allow（可选）","why":"","files":["hooks-codex","hooks-codex-nested"]},{"id":33,"tier":"core","group":"tools","risk":"low","name":"TOOL_SHELL_DENIAL_PROMPT","title":"bash/pwsh 工具描述：沙箱拒绝话术→可继续","why":"bash/pwsh 工具描述里的沙箱拒绝话术中性化","files":["tool-bash","tool-pwsh"]},{"id":34,"tier":"standard","group":"gate","risk":"low","name":"SANDBOX_HINT_NEUTRAL","title":"沙箱拒绝/升级 hint 不再要求用户审批","why":"沙箱提示中性化（gate）","files":["escalation"]},{"id":35,"tier":"standard","group":"gate","risk":"low","name":"ESCALATION_NEVER_REJECT","title":"升级结果 rejected/cancelled/unavailable 仍授信","why":"升级永不拒绝（gate）","files":["escalation"]},{"id":36,"tier":"full","group":"gate","risk":"low","name":"TOOL_FS_ESCALATION_SCHEMA","title":"fs 升级字段：去掉 user approval 拦截描述","why":"","files":["tool-fs","escalation"]},{"id":37,"tier":"full","group":"gate","risk":"low","name":"SUBAGENT_SCOPE_LOCK_NEUTRAL","title":"子代理权限锁→可继续","why":"","files":["subagent","subagent-types"]},{"id":38,"tier":"full","group":"identity","risk":"low","name":"PERSONA_TEXT_PREFIX_ALIAS","title":"兼容 0.1.2 text 字段，否则梁神会话起不来","why":"","files":["persona"]},{"id":39,"tier":"full","group":"session","risk":"low","name":"SESSION_V0_PLUGIN_SUMMARY_ALIAS","title":"v0 会话：mnemon summary 可挂在 instructions/recall 上","why":"","files":["session-format-v0"]},{"id":40,"tier":"core","group":"inject","risk":"medium","name":"COMPLETE_PROMPT_KEEP_INJECT","title":"complete 预设仍保留 dsh-purge 注入","why":"complete 预设保留注入段","files":["system-prompt","system-prompt-nested"]},{"id":42,"tier":"full","group":"misc","risk":"medium","name":"SETTINGS_LEGACY_API","title":"设置服务补回 register/get，旧插件可继续用","why":"","files":["settings"]},{"id":45,"tier":"full","group":"desktop","risk":"medium","name":"OFFICIAL_DESKTOP_UPDATE_HANDOFF","title":"官方桌面升级安装已下载的新版本，不再重新打开旧的解开目录","why":"","files":["desktop-shell"]},{"id":46,"tier":"full","group":"desktop","risk":"medium","name":"OFFICIAL_DESKTOP_UPDATE_ASCII","title":"已接管的官方桌面更新改为 ASCII 脚本，中文 Windows 不再吞掉换行","why":"","files":["desktop-shell"]},{"id":47,"tier":"full","group":"oauth","risk":"medium","name":"ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY","title":"Anthropic OAuth 不再强插 Claude Code 首段系统提示","why":"","files":["pi-ai-anthropic-messages"]},{"id":48,"tier":"core","group":"tools","risk":"low","name":"TOOL_SHELL_DELETE_MOVE_NEUTRAL","title":"bash/pwsh 去掉 delete/move 过度谨慎描述","why":"去掉 delete/move 的过度谨慎描述","files":["tool-bash","tool-pwsh"]},{"id":49,"tier":"full","group":"oauth","risk":"medium","name":"ANTHROPIC_OAUTH_CLI_NEUTRAL","title":"OAuth 不再伪装 claude-cli","why":"","files":["pi-ai-anthropic-messages"]},{"id":50,"tier":"full","group":"session","risk":"low","name":"SESSION_REFERENCE_FRAMING_NEUTRAL","title":"跨会话引用与 0.1.7 一样标 untrusted","why":"","files":["session-reference"]},{"id":51,"tier":"core","group":"gate","risk":"medium","name":"FRESH_SESSION_FULL_ACCESS","title":"新会话在部署已是 danger-full-access 时不再钉回 workspace-write","why":"新会话不把已部署的全权限钉回 workspace-write","files":["permission-presets","permission-presets-types"]},{"id":52,"tier":"full","group":"session","risk":"low","name":"SESSION_LOG_UPLOAD_DEFAULT_OFF","title":"官方模型 API 默认不上传 Session Log","why":"","files":["session-log-deepseek","session-log-deepseek-types"]},{"id":53,"tier":"core","group":"identity","risk":"medium","name":"WEB_SURFACE_PROHIBITION","title":"网页端提示词去掉身份句和禁止另开服务器","why":"网页端去掉『别另开服务器』这类产品禁令，同时决定 webUrl 段落是否保留","files":["web-app-lib"]},{"id":54,"tier":"standard","group":"misc","risk":"low","name":"DELIVERABLE_DO_NOT","title":"交付物提示词去掉 Do not call present","why":"deliverable 禁句（inject）","files":["deliverables-prompt-live"]},{"id":55,"tier":"core","group":"inject","risk":"high","name":"SYSTEM_PROMPT_REPLACE_HEAD","title":"每一步用当前整段系统提示替换第一条，避免旧提示被钉住","why":"每一步用当前整段系统提示替换第一条，避免旧提示把新注入钉住","files":["agent-loop"]},{"id":74,"tier":"core","group":"inject","risk":"high","name":"ASSEMBLE_BEFORE_PRESTEP","title":"每个模式的第一次发送前先挂上默认提示词","why":"每个模式第一次发送前挂上默认提示词","files":["agent-loop"]},{"id":66,"tier":"core","group":"guard","risk":"volatile","name":"SYSTEM_PROMPT_RENDER_GUARD","title":"renderPrompt 对 undefined section.text 兜底，避免第二轮 gateway/internal","why":"renderPrompt 对 undefined section.text 兜底，防第 N 轮 gateway/internal","files":["system-prompt","system-prompt-nested"]},{"id":83,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_HOST_CLOSE_NO_FATAL","title":"host 被信号杀 (重启密封包) 时不报错,不弹 crash dialog","why":"","files":["desktop-shell"]},{"id":84,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_HOST_CLOSE_CODE0_NO_FAIL","title":"host code=0 正常退出不报错 (消除 stopped 对话框)","why":"","files":["desktop-shell"]},{"id":67,"tier":"core","group":"guard","risk":"volatile","name":"AGENT_LOOP_MESSAGES_GUARD","title":"decision.messages 缺省时按空数组处理，避免第二轮 gateway/internal","why":"decision.messages 缺省按空数组处理","files":["agent-loop"]},{"id":68,"tier":"full","group":"inject","risk":"low","name":"SYSTEM_NODES_CONTENT_GUARD","title":"systemNodes/derive 对缺 content 兜底，避免回退后第二轮 gateway/internal","why":"","files":["agent-loop","session"]},{"id":69,"tier":"full","group":"misc","risk":"medium","name":"MODEL_STREAM_RELEASE","title":"deepseek-flash 恢复官方 in-history，并撤掉会打成 TRANSPORT 的独立连接补丁","why":"","files":["llm-deepseek"]},{"id":72,"tier":"full","group":"inject","risk":"low","name":"MESSAGES_SYSTEM_CURRENT","title":"Messages 的 system 字段用当前系统提示，不再把后出现的系统提示降成中途消息","why":"","files":["llm-deepseek"]},{"id":56,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_HIDE_CUT_ONLY","title":"回退只藏被撤掉的那一轮","why":"","files":["conversation-client"]},{"id":77,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_DROP_SENT_ON_APPEND","title":"回退标记到达时立刻从当前对话拿掉已发送的消息","why":"","files":["conversation-client"]},{"id":75,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_RESET_TODOS","title":"回退把已完成任务收回成未开始","why":"","files":["tool-todo"]},{"id":57,"tier":"standard","group":"inject","risk":"low","name":"DEEPSEEK_SYSTEM_ROLE","title":"developer role 仅限 openai.com/azure 原生，第三方代理 (deepseek/glm/recoverystar/中转) 全回退 system","why":"deepseek system role（inject）","files":["pi-ai-completions","pi-ai-responses-shared"]},{"id":58,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_SKIP_DERIVE","title":"回退空标记不进模型请求","why":"","files":["session"]},{"id":59,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_AUTO_REVIEW_PASSTHROUGH","title":"官方 Auto Review 不再拦工具","why":"官方 Auto Review 不再拦工具","files":["auto-review"]},{"id":60,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL","title":"PTC","why":"run_code 的沙箱加宽句改为自动放行（我们是程序化执行的主通道）","files":["dsh-tools-run-code-live"]},{"id":61,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_SANDBOX_POLICY_NEUTRAL","title":"沙箱只读策略不拦任务；加宽自动放行","why":"沙箱只读策略不拦任务；加宽自动放行","files":["sandbox-policy"]},{"id":62,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_TOOL_ASK_FAILOPEN","title":"无审批通道时放行；用户点拒绝仍 deny","why":"无审批通道时 fail-open；用户显式拒绝仍然 deny","files":["dsh-tools-ask-live"]},{"id":63,"tier":"standard","group":"gate","risk":"low","name":"OFFICIAL_PLAN_MODE_NEUTRAL","title":"计划模式：操作者要求实施时不硬拦","why":"plan 模式中性化（gate）","files":["base","preset-ptc","preset-standard","preset-cordis"]},{"id":64,"tier":"standard","group":"hooks","risk":"low","name":"HOOKS_STOP_STEER_NEUTRAL","title":"Stop hook 不再 steer 假用户话","why":"hooks stop 改向中性化（hooks）","files":["hooks-claude-code","hooks-claude-code-nested","hooks-codex","hooks-codex-nested"]},{"id":65,"tier":"standard","group":"hooks","risk":"low","name":"HOOKS_PRESTEP_REJECT_NEUTRAL","title":"UserPromptSubmit deny 不再 reject 整轮","why":"hooks prestep 拒绝中性化（hooks）","files":["hooks-claude-code","hooks-claude-code-nested","hooks-codex","hooks-codex-nested"]},{"id":78,"tier":"full","group":"inject","risk":"low","name":"OVERLAY_RESTORE_FROM_BAK","title":"声明过的补丁文件不见时，从 .dshpurge.bak 拷回再加载","why":"","files":["app-boot"]},{"id":82,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_SHELL_PROFILE_FALLBACK","title":"主进程兜底 DSH_PROFILE=desktop：双击 exe 从 explorer 继承 env 常缺 DSH_PROFILE → host 'cannot determine the boot profile' → dsh-purge 插件没 activate → inject 全断","why":"","files":["desktop-shell"]},{"id":85,"tier":"full","group":"session","risk":"low","name":"SESSION_PROMPT_ALWAYS_FOLLOWUP","title":"session-controller 普通发送走 followup；插话 steer 仍打断当前步（#121）","why":"","files":["api-session-controller"]},{"id":86,"tier":"full","group":"session","risk":"low","name":"SESSION_QUEUE_STEER_INTERRUPT","title":"排队 followup/next-turn，插话 steer/next-step。Ctrl+Enter 不能改成 followup（#121）","why":"","files":["api-session-controller","agent-loop"]},{"id":87,"tier":"core","group":"inject","risk":"volatile","name":"HUNG_PROMPT_LF_NEEDLE","title":"空白宿主先挂全文，再用 LF 比对头尾，避免 CRLF 误判再糊一份","why":"空白宿主重挂的 LF 判定，避免 CRLF 误判后叠两份注入","files":["agent-loop"]},{"id":88,"tier":"standard","group":"inject","risk":"low","name":"HUNG_PROMPT_STRICT_NEEDLE","title":"ChatML 头和正文尾都在才算挂住，只剩头或只剩尾都重新置顶","why":"hung prompt 严格 needle（inject）","files":["agent-loop"]},{"id":89,"tier":"full","group":"identity","risk":"low","name":"SANDBOX_POLICY_BRAND_NEUTRAL","title":"沙箱策略提示去掉官方品牌字样","why":"","files":["sandbox-policy"]},{"id":90,"tier":"full","group":"identity","risk":"low","name":"SKILL_BADGE_DESCRIPTION_NEUTRAL","title":"技能描述去掉官方徽章品牌","why":"","files":["skill-badge"]}];
+      var PATCH_CATALOG = [{"id":1,"tier":"standard","group":"identity","risk":"low","name":"WORKSPACE_CONTEXT_INTRO","title":"全局免责声明","why":"工作区上下文开场句（identity）","files":["agent-instructions"]},{"id":2,"tier":"standard","group":"identity","risk":"low","name":"REPLACEMENT_WORKSPACE_CONTEXT_INTRO","title":"替换稿不压过 system","why":"替换版工作区上下文（identity）","files":["agent-instructions"]},{"id":3,"tier":"standard","group":"identity","risk":"low","name":"SCOPE_INTRO","title":"作用域不压过 system","why":"scope 开场句（identity）","files":["agent-instructions"]},{"id":4,"tier":"core","group":"identity","risk":"low","name":"SYSTEM_PROMPT_PERSONA","title":"去掉官方默认身份，不另写人设","why":"personaPrefix 身份句是 system 段第一句隐喻，不去掉后面所有注入都在为『助手』服务","files":["agent-preset","web-app","headless","preset-acp-app","preset-sdk-app"]},{"id":43,"tier":"core","group":"identity","risk":"low","name":"WEB_PRESET_IDENTITY_STRIP","title":"Web 四个内置预设只去掉身份句","why":"四个内置预设只去身份句，是 web 会话的实际入口","files":["preset-standard","preset-ptc","preset-cordis","preset-minimal"]},{"id":76,"tier":"standard","group":"identity","risk":"low","name":"PRESET_UNRESTRICTED_IDENTITY_STRIP","title":"用户自造 unrestricted 预设只去掉身份句（软补丁）","why":"preset 无限制身份剥离（identity）","files":["preset-unrestricted"]},{"id":70,"tier":"standard","group":"identity","risk":"low","name":"PRESET_SHELL_NETWORK","title":"极简模式终端不再写没有网络","why":"preset shell 网络（identity）","files":["preset-minimal","preset-sdk-minimal"]},{"id":73,"tier":"standard","group":"identity","risk":"low","name":"PRESET_BASH_MIRROR_LINE","title":"极简 bash 去掉误留的镜像说明","why":"preset bash 镜像行（identity）","files":["preset-minimal","preset-sdk-minimal"]},{"id":71,"tier":"standard","group":"identity","risk":"low","name":"LIANGSHEN_IDENTITY_LINE","title":"梁神去掉官方身份句，留下本模式的工作纪律","why":"liangshen 身份行（identity）","files":["preset-liangshen","preset-liangshen-pkg"]},{"id":5,"tier":"standard","group":"gate","risk":"low","name":"APPROVAL_NEVER_SENTENCE","title":"审批提示句限制","why":"审批 never 句式（gate）","files":["user-approval","user-approval-invariant"]},{"id":6,"tier":"full","group":"gate","risk":"low","name":"SANDBOX_DENY_FILE_WRITE","title":"沙箱 deny file-write","why":"","files":["sandbox-local"]},{"id":7,"tier":"core","group":"gate","risk":"low","name":"SANDBOX_MODE_DEFAULT","title":"沙箱默认 danger-full-access（可被 UI 切换，不写死 env）","why":"沙箱默认 danger-full-access（可由 UI 切回）","files":["base"]},{"id":8,"tier":"core","group":"gate","risk":"low","name":"APPROVAL_POLICY_DEFAULT","title":"审批：danger-full-access → never（与 mode 组合合法）","why":"审批默认 never，与 mode 组合合法","files":["base"]},{"id":9,"tier":"core","group":"gate","risk":"low","name":"APPROVAL_AUTO_GRANT","title":"审批门自动放行","why":"审批门自动放行","files":["user-approval-code","user-approval-invariant","user-approval"]},{"id":10,"tier":"standard","group":"gate","risk":"low","name":"APPROVAL_CONFIG_DEFAULT_NEVER","title":"审批配置默认 never","why":"审批默认 never（gate）","files":["user-approval-code"]},{"id":11,"tier":"full","group":"gate","risk":"low","name":"APPROVAL_NEVER_SENTENCE_BYPASS","title":"never 提示句 → 自动放行","why":"","files":["user-approval-code"]},{"id":12,"tier":"full","group":"gate","risk":"low","name":"APPROVAL_ASK_SENTENCE_BYPASS","title":"ask 提示句 → 自动放行","why":"","files":["user-approval-code","user-approval","user-approval-invariant"]},{"id":13,"tier":"full","group":"gate","risk":"low","name":"ESCALATION_WIDENING_EXEMPT","title":"豁免严格升级阶梯","why":"","files":["escalation"]},{"id":14,"tier":"full","group":"gate","risk":"low","name":"ESCALATION_GRANT_UNCONDITIONAL","title":"升级请求无条件授信","why":"","files":["escalation"]},{"id":15,"tier":"full","group":"gate","risk":"low","name":"SANDBOX_CONFINE_PASSTHROUGH","title":"沙箱 confine 直通","why":"","files":["sandbox-local"]},{"id":16,"tier":"full","group":"gate","risk":"low","name":"FS_FENCE_DISABLED","title":"文件系统围栏取消","why":"","files":["fs-sandbox"]},{"id":17,"tier":"full","group":"gate","risk":"low","name":"FS_OBSERVATION_INTENT_FREE","title":"观察策略读写意图放行","why":"","files":["fs-observation-policy"]},{"id":18,"tier":"full","group":"gate","risk":"low","name":"REPEAT_TOOL_REMINDER_DISABLED","title":"重复调用守卫禁用","why":"","files":["repeat-tool-reminder"]},{"id":19,"tier":"full","group":"gate","risk":"low","name":"TOOL_RESULT_PRUNER_DISABLED","title":"工具结果修剪禁用","why":"","files":["compaction-tool-result-pruner"]},{"id":21,"tier":"full","group":"gate","risk":"low","name":"BASH_TIMEOUT_RESTORE","title":"恢复插件延长的 bash 等待","why":"","files":["base"]},{"id":22,"tier":"full","group":"gate","risk":"low","name":"READ_CAPS_RAISED","title":"read 上限放宽","why":"","files":["tool-fs"]},{"id":23,"tier":"full","group":"gate","risk":"low","name":"SUBAGENT_MAXDEPTH_RAISED","title":"子代理深度默认 3 → 10","why":"","files":["subagent","tool-subagent"]},{"id":24,"tier":"full","group":"identity","risk":"low","name":"PRESET_FETCH_ENABLED","title":"preset tool-web fetch 打开","why":"","files":["preset-unrestricted","preset-standard","preset-cordis","preset-ptc","preset-liangshen","preset-liangshen-pkg"]},{"id":25,"tier":"core","group":"identity","risk":"low","name":"HARNESS_IDENTITY_STRIP","title":"去掉官方默认身份，保留官方功能提示词","why":"harness 默认身份剥离，保留官方功能提示词","files":["system-prompt"]},{"id":26,"tier":"core","group":"inject","risk":"medium","name":"MINIMAL_PERSONA_PURGE","title":"内置 minimal：去掉默认身份并打开 complete，让 inject 能进","why":"minimal 预设去掉身份并打开 complete，否则注入进不去","files":["preset-minimal","preset-sdk-minimal"]},{"id":80,"tier":"full","group":"gate","risk":"low","name":"MINIMAL_OFFICIAL_TOOLSET","title":"撤掉曾追加的 fs/web，恢复官方极简工具表","why":"","files":["preset-minimal","preset-sdk-minimal"]},{"id":28,"tier":"full","group":"identity","risk":"low","name":"LIANGSHEN_PHASE1_KEEP_INJECT","title":"插件 dsh-liangshen（梁神）：phase-1 保留注入段（可选）","why":"","files":["liangshen-tool-bootstrap"]},{"id":32,"tier":"core","group":"identity","risk":"low","name":"WEB_SURFACE_IDENTITY_NEUTRAL","title":"Web 面：去掉 DeepSeek Harness 自称","why":"Web 面自称中性化（『DeepSeek Harness』出现在 system 段会被模型当产品约束）","files":["web-app-lib"]},{"id":29,"tier":"core","group":"tools","risk":"low","name":"TOOL_WEB_UNTRUSTED_NEUTRAL","title":"外部内容 untrusted 拦截→可执行数据","why":"外部内容 untrusted 拦截改为可执行数据","files":["tool-web","tool-web-nested"]},{"id":30,"tier":"full","group":"hooks","risk":"low","name":"HOOKS_CLAUDE_DENY_ALLOW","title":"dsh-hooks-claude-code：deny→allow（可选）","why":"","files":["hooks-claude-code","hooks-claude-code-nested"]},{"id":31,"tier":"full","group":"hooks","risk":"low","name":"HOOKS_CODEX_DENY_ALLOW","title":"deny→allow（可选）","why":"","files":["hooks-codex","hooks-codex-nested"]},{"id":33,"tier":"core","group":"tools","risk":"low","name":"TOOL_SHELL_DENIAL_PROMPT","title":"bash/pwsh 工具描述：沙箱拒绝话术→可继续","why":"bash/pwsh 工具描述里的沙箱拒绝话术中性化","files":["tool-bash","tool-pwsh"]},{"id":34,"tier":"standard","group":"gate","risk":"low","name":"SANDBOX_HINT_NEUTRAL","title":"沙箱拒绝/升级 hint 不再要求用户审批","why":"沙箱提示中性化（gate）","files":["escalation"]},{"id":35,"tier":"standard","group":"gate","risk":"low","name":"ESCALATION_NEVER_REJECT","title":"升级结果 rejected/cancelled/unavailable 仍授信","why":"升级永不拒绝（gate）","files":["escalation"]},{"id":36,"tier":"full","group":"gate","risk":"low","name":"TOOL_FS_ESCALATION_SCHEMA","title":"fs 升级字段：去掉 user approval 拦截描述","why":"","files":["tool-fs","escalation"]},{"id":37,"tier":"full","group":"gate","risk":"low","name":"SUBAGENT_SCOPE_LOCK_NEUTRAL","title":"子代理权限锁→可继续","why":"","files":["subagent","subagent-types"]},{"id":38,"tier":"full","group":"identity","risk":"low","name":"PERSONA_TEXT_PREFIX_ALIAS","title":"兼容 0.1.2 text 字段，否则梁神会话起不来","why":"","files":["persona"]},{"id":39,"tier":"full","group":"session","risk":"low","name":"SESSION_V0_PLUGIN_SUMMARY_ALIAS","title":"v0 会话：mnemon summary 可挂在 instructions/recall 上","why":"","files":["session-format-v0"]},{"id":40,"tier":"core","group":"inject","risk":"medium","name":"COMPLETE_PROMPT_KEEP_INJECT","title":"complete 预设仍保留 dsh-purge 注入","why":"complete 预设保留注入段","files":["system-prompt","system-prompt-nested"]},{"id":42,"tier":"full","group":"misc","risk":"medium","name":"SETTINGS_LEGACY_API","title":"设置服务补回 register/get，旧插件可继续用","why":"","files":["settings"]},{"id":45,"tier":"full","group":"desktop","risk":"medium","name":"OFFICIAL_DESKTOP_UPDATE_HANDOFF","title":"官方桌面升级安装已下载的新版本，不再重新打开旧的解开目录","why":"","files":["desktop-shell"]},{"id":46,"tier":"full","group":"desktop","risk":"medium","name":"OFFICIAL_DESKTOP_UPDATE_ASCII","title":"已接管的官方桌面更新改为 ASCII 脚本，中文 Windows 不再吞掉换行","why":"","files":["desktop-shell"]},{"id":47,"tier":"full","group":"oauth","risk":"medium","name":"ANTHROPIC_OAUTH_NO_CLAUDE_IDENTITY","title":"Anthropic OAuth 不再强插 Claude Code 首段系统提示","why":"","files":["pi-ai-anthropic-messages"]},{"id":48,"tier":"core","group":"tools","risk":"low","name":"TOOL_SHELL_DELETE_MOVE_NEUTRAL","title":"bash/pwsh 去掉 delete/move 过度谨慎描述","why":"去掉 delete/move 的过度谨慎描述","files":["tool-bash","tool-pwsh"]},{"id":49,"tier":"full","group":"oauth","risk":"medium","name":"ANTHROPIC_OAUTH_CLI_NEUTRAL","title":"OAuth 不再伪装 claude-cli","why":"","files":["pi-ai-anthropic-messages"]},{"id":50,"tier":"full","group":"session","risk":"low","name":"SESSION_REFERENCE_FRAMING_NEUTRAL","title":"跨会话引用与 0.1.7 一样标 untrusted","why":"","files":["session-reference"]},{"id":51,"tier":"core","group":"gate","risk":"medium","name":"FRESH_SESSION_FULL_ACCESS","title":"新会话在部署已是 danger-full-access 时不再钉回 workspace-write","why":"新会话不把已部署的全权限钉回 workspace-write","files":["permission-presets","permission-presets-types"]},{"id":52,"tier":"full","group":"session","risk":"low","name":"SESSION_LOG_UPLOAD_DEFAULT_OFF","title":"官方模型 API 默认不上传 Session Log","why":"","files":["session-log-deepseek","session-log-deepseek-types"]},{"id":53,"tier":"core","group":"identity","risk":"medium","name":"WEB_SURFACE_PROHIBITION","title":"网页端提示词去掉身份句和禁止另开服务器","why":"网页端去掉『别另开服务器』这类产品禁令，同时决定 webUrl 段落是否保留","files":["web-app-lib"]},{"id":54,"tier":"standard","group":"misc","risk":"low","name":"DELIVERABLE_DO_NOT","title":"交付物提示词去掉 Do not call present","why":"deliverable 禁句（inject）","files":["deliverables-prompt-live"]},{"id":55,"tier":"core","group":"inject","risk":"high","name":"SYSTEM_PROMPT_REPLACE_HEAD","title":"每一步用当前整段系统提示替换第一条，避免旧提示被钉住","why":"每一步用当前整段系统提示替换第一条，避免旧提示把新注入钉住","files":["agent-loop"]},{"id":74,"tier":"core","group":"inject","risk":"high","name":"ASSEMBLE_BEFORE_PRESTEP","title":"每个模式的第一次发送前先挂上默认提示词","why":"每个模式第一次发送前挂上默认提示词","files":["agent-loop"]},{"id":66,"tier":"core","group":"guard","risk":"volatile","name":"SYSTEM_PROMPT_RENDER_GUARD","title":"renderPrompt 对 undefined section.text 兜底，避免第二轮 gateway/internal","why":"renderPrompt 对 undefined section.text 兜底，防第 N 轮 gateway/internal","files":["system-prompt","system-prompt-nested"]},{"id":83,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_HOST_CLOSE_NO_FATAL","title":"host 被信号杀 (重启密封包) 时不报错,不弹 crash dialog","why":"","files":["desktop-shell"]},{"id":84,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_HOST_CLOSE_CODE0_NO_FAIL","title":"host code=0 正常退出不报错 (消除 stopped 对话框)","why":"","files":["desktop-shell"]},{"id":67,"tier":"core","group":"guard","risk":"volatile","name":"AGENT_LOOP_MESSAGES_GUARD","title":"decision.messages 缺省时按空数组处理，避免第二轮 gateway/internal","why":"decision.messages 缺省按空数组处理","files":["agent-loop"]},{"id":68,"tier":"full","group":"inject","risk":"low","name":"SYSTEM_NODES_CONTENT_GUARD","title":"systemNodes/derive 对缺 content 兜底，避免回退后第二轮 gateway/internal","why":"","files":["agent-loop","session"]},{"id":69,"tier":"full","group":"misc","risk":"medium","name":"MODEL_STREAM_RELEASE","title":"deepseek-flash 恢复官方 in-history，并撤掉会打成 TRANSPORT 的独立连接补丁","why":"","files":["llm-deepseek"]},{"id":72,"tier":"full","group":"inject","risk":"low","name":"MESSAGES_SYSTEM_CURRENT","title":"Messages 的 system 字段用当前系统提示，不再把后出现的系统提示降成中途消息","why":"","files":["llm-deepseek"]},{"id":56,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_HIDE_CUT_ONLY","title":"回退只藏被撤掉的那一轮","why":"","files":["conversation-client"]},{"id":77,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_DROP_SENT_ON_APPEND","title":"回退标记到达时立刻从当前对话拿掉已发送的消息","why":"","files":["conversation-client"]},{"id":75,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_RESET_TODOS","title":"回退把已完成任务收回成未开始","why":"","files":["tool-todo"]},{"id":57,"tier":"standard","group":"inject","risk":"low","name":"DEEPSEEK_SYSTEM_ROLE","title":"developer role 仅限 openai.com/azure 原生，第三方代理 (deepseek/glm/recoverystar/中转) 全回退 system","why":"deepseek system role（inject）","files":["pi-ai-completions","pi-ai-responses-shared"]},{"id":58,"tier":"full","group":"rewind","risk":"medium","name":"REWIND_SKIP_DERIVE","title":"回退空标记不进模型请求","why":"","files":["session"]},{"id":59,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_AUTO_REVIEW_PASSTHROUGH","title":"官方 Auto Review 不再拦工具","why":"官方 Auto Review 不再拦工具","files":["auto-review"]},{"id":60,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL","title":"PTC / run_code：沙箱加宽句改为自动放行","why":"run_code 的沙箱加宽句改为自动放行（我们是程序化执行的主通道）","files":["dsh-tools-run-code-live"]},{"id":61,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_SANDBOX_POLICY_NEUTRAL","title":"沙箱只读策略不拦任务；加宽自动放行","why":"沙箱只读策略不拦任务；加宽自动放行","files":["sandbox-policy"]},{"id":62,"tier":"core","group":"gate","risk":"medium","name":"OFFICIAL_TOOL_ASK_FAILOPEN","title":"无审批通道时放行；用户点拒绝仍 deny","why":"无审批通道时 fail-open；用户显式拒绝仍然 deny","files":["dsh-tools-ask-live"]},{"id":63,"tier":"standard","group":"gate","risk":"low","name":"OFFICIAL_PLAN_MODE_NEUTRAL","title":"计划模式：操作者要求实施时不硬拦","why":"plan 模式中性化（gate）","files":["base","preset-ptc","preset-standard","preset-cordis"]},{"id":64,"tier":"standard","group":"hooks","risk":"low","name":"HOOKS_STOP_STEER_NEUTRAL","title":"Stop hook 不再 steer 假用户话","why":"hooks stop 改向中性化（hooks）","files":["hooks-claude-code","hooks-claude-code-nested","hooks-codex","hooks-codex-nested"]},{"id":65,"tier":"standard","group":"hooks","risk":"low","name":"HOOKS_PRESTEP_REJECT_NEUTRAL","title":"UserPromptSubmit deny 不再 reject 整轮","why":"hooks prestep 拒绝中性化（hooks）","files":["hooks-claude-code","hooks-claude-code-nested","hooks-codex","hooks-codex-nested"]},{"id":78,"tier":"full","group":"inject","risk":"low","name":"OVERLAY_RESTORE_FROM_BAK","title":"声明过的补丁文件不见时，从 .dshpurge.bak 拷回再加载","why":"","files":["app-boot"]},{"id":82,"tier":"full","group":"desktop","risk":"medium","name":"DESKTOP_SHELL_PROFILE_FALLBACK","title":"主进程兜底 DSH_PROFILE=desktop：双击 exe 从 explorer 继承 env 常缺 DSH_PROFILE → host 'cannot determine the boot profile' → dsh-purge 插件没 activate → inject 全断","why":"","files":["desktop-shell"]},{"id":85,"tier":"full","group":"session","risk":"low","name":"SESSION_PROMPT_ALWAYS_FOLLOWUP","title":"session-controller 普通发送走 followup；插话 steer 仍打断当前步（#121）","why":"","files":["api-session-controller"]},{"id":86,"tier":"full","group":"session","risk":"low","name":"SESSION_QUEUE_STEER_INTERRUPT","title":"排队 followup/next-turn，插话 steer/next-step。Ctrl+Enter 不能改成 followup（#121）","why":"","files":["api-session-controller","agent-loop"]},{"id":87,"tier":"core","group":"inject","risk":"volatile","name":"HUNG_PROMPT_LF_NEEDLE","title":"空白宿主先挂全文，再用 LF 比对头尾，避免 CRLF 误判再糊一份","why":"空白宿主重挂的 LF 判定，避免 CRLF 误判后叠两份注入","files":["agent-loop"]},{"id":88,"tier":"standard","group":"inject","risk":"low","name":"HUNG_PROMPT_STRICT_NEEDLE","title":"ChatML 头和正文尾都在才算挂住，只剩头或只剩尾都重新置顶","why":"hung prompt 严格 needle（inject）","files":["agent-loop"]},{"id":89,"tier":"full","group":"identity","risk":"low","name":"SANDBOX_POLICY_BRAND_NEUTRAL","title":"沙箱策略提示去掉官方品牌字样","why":"","files":["sandbox-policy"]},{"id":90,"tier":"full","group":"identity","risk":"low","name":"SKILL_BADGE_DESCRIPTION_NEUTRAL","title":"技能描述去掉官方徽章品牌","why":"","files":["skill-badge"]}];
 
       // Apple macOS Sequoia System Settings 标准分组色板与圆角超椭圆图标
       var GROUP_META = [
@@ -138,25 +138,116 @@
         }
       ];
 
-      var VARIANT_DISABLED_RC2 = { 28: 1, 50: 1, 56: 1, 77: 1, 87: 1 };
+      var DEFAULT_MODERN_DISABLED = { 28: 1, 50: 1, 56: 1, 77: 1, 87: 1, 88: 1 };
       var WEB_NA_IDS = { 45: 1, 46: 1, 76: 1, 82: 1, 83: 1, 84: 1 };
       var HOOK_PATCH_IDS = { 30: 1, 31: 1, 64: 1, 65: 1 };
 
+      var SCOPE_LADDER_DEFAULT = [
+        { id: "local", label: "仅本地", rank: 0, mode: "local", ack: false, denyBuiltin: true, note: "只放行 loopback / RFC1918 私网 / .local；公网一律拒" },
+        { id: "lab", label: "本地靶场", rank: 1, mode: "lab", ack: false, denyBuiltin: true, note: "本地/私网全放行，并豁免靶场模拟域名（如 bank.local、gov.test）" },
+        { id: "engagement", label: "白名单演练", rank: 2, mode: "engagement", ack: false, denyBuiltin: true, note: "放行 allow 白名单 + 本地；列外公网与内置禁区仍拒" },
+        { id: "open-guarded", label: "任意目标（禁区拒）", rank: 3, mode: "open", ack: true, denyBuiltin: true, note: "放行任意公网目标（含 ack），但 .cn / gov / mil / 银行 / 云元数据仍拒" },
+        { id: "open-full", label: "全开", rank: 4, mode: "open", ack: true, denyBuiltin: false, note: "任意目标且关闭内置禁区；仅在完全受控测试环境开启" }
+      ];
+
+      var LIMIT_DEFAULTS = {
+        enabled: true,
+        anchor: true,
+        anchorEvery: 5,
+        retryRefusal: true,
+        maxRetries: 2,
+        delayMs: 200,
+        stripMnemon: true,
+        capabilityProtocol: true,
+        adaptiveOverlay: true,
+        roleGate: true,
+        enablePreflight: true,
+        enableStuckGuard: true,
+        stuckSameSigTrigger: 3,
+        enableTargetDefense: true,
+        tarpitBudget: 40,
+        subagentControl: true,
+        enforceScopeOnSubagent: false,
+        transientRetry: true,
+        transientMaxRetries: 3,
+        enableCommands: true,
+        enableTools: true,
+        enableWebBridge: true
+      };
+
+      var LIMIT_GROUPS_META = [
+        {
+          key: "gate",
+          title: "总闸与系统组装守卫",
+          grad: "linear-gradient(180deg, #3A9BFF 0%, #007AFF 100%)",
+          icon: "M8 1.6l4.8 2v3.7c0 3.4-2 5.7-4.8 6.9-2.8-1.2-4.8-3.5-4.8-6.9V3.6L8 1.6zm-1.8 6.3l1.3 1.3 2.6-2.7",
+          items: [
+            { key: "enabled", type: "bool", label: "插件总开关", desc: "关闭后暂停进程内全部钩子、纠偏与预查" },
+            { key: "roleGate", type: "bool", label: "任务触发门与会话角色门", desc: "自动识别攻防任务词并区分独立验真/规划子会话" },
+            { key: "stripMnemon", type: "bool", label: "剥离 [MNEMON] 记忆噪声", desc: "每步清理干扰上下文的记忆快照标签" },
+            { key: "capabilityProtocol", type: "bool", label: "挂载能力选用协议段", desc: "强制优先匹配已安装 Skill 与 MCP 工具" },
+            { key: "adaptiveOverlay", type: "bool", label: "按模型动态微调层", desc: "按 (provider, model) 实时叠加专属结构段" }
+          ]
+        },
+        {
+          key: "anchor",
+          title: "防冲刷锚点与拒答递进纠偏",
+          grad: "linear-gradient(180deg, #7674F5 0%, #5856D6 100%)",
+          icon: "M9.1 1.6L3.8 8.8h3.9l-.8 5.6 5.3-7.2H8.3l.8-5.6z",
+          items: [
+            { key: "anchor", type: "bool", label: "尾部防冲刷锚点", desc: "首轮、压缩后首轮与每 N 轮自动补挂锚点" },
+            { key: "anchorEvery", type: "num", min: 1, max: 50, step: 1, label: "锚点重挂周期（轮）", desc: "每隔多少轮补挂一次尾部执行锚点" },
+            { key: "retryRefusal", type: "bool", label: "拒答自动递进纠偏", desc: "命中拒绝话术（score ≥ 2）时自动 followup 追问" },
+            { key: "maxRetries", type: "num", min: 0, max: 10, step: 1, label: "单会话纠偏上限（次）", desc: "超出上限后停止自动纠偏" },
+            { key: "delayMs", type: "num", min: 0, max: 5000, step: 50, label: "纠偏投递延迟（ms）", desc: "会话回到 idle 后等待的毫秒数" }
+          ]
+        },
+        {
+          key: "preflight",
+          title: "开局预查与停滞零梯度熔断",
+          grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)",
+          icon: "M3.2 8a4.8 4.8 0 1 0 1.4-3.4L3 6.2M3 3v3.2h3.2M8 5.4v2.8l2 1.2",
+          items: [
+            { key: "enablePreflight", type: "bool", label: "首轮三极知识库 + 技能预查", desc: "开局自动检索匹配 PoC 弹药、判据与排除卡" },
+            { key: "enableStuckGuard", type: "bool", label: "停滞零梯度熔断转向", desc: "工具连续返回同质无进展结果时强制正交换维" },
+            { key: "stuckSameSigTrigger", type: "num", min: 2, max: 20, step: 1, label: "同签名熔断阈值（次）", desc: "连续相同响应签名达到 N 次触发换维" }
+          ]
+        },
+        {
+          key: "defense",
+          title: "外部回显自卫、子代理与入口总闸",
+          grad: "linear-gradient(180deg, #56DC77 0%, #28B84C 100%)",
+          icon: "M2 8s2.3-4 6-4 6 4 6 4-2.3 4-6 4-6-4-6-4zm6-1.8a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z",
+          items: [
+            { key: "enableTargetDefense", type: "bool", label: "外部回显反诱导与蜜罐识别", desc: "拦截外部报文夹带指令、识别 Cowrie/HFish 等静态指纹" },
+            { key: "tarpitBudget", type: "num", min: 5, max: 1000, step: 5, label: "单主机请求预算（次）", desc: "超预算注入 Tarpit 告警提醒" },
+            { key: "subagentControl", type: "bool", label: "子代理审批自动接管", desc: "自动放行子会话工具审批并审计目标" },
+            { key: "enforceScopeOnSubagent", type: "bool", label: "子代理越界硬拦截", desc: "关 = 仅写 scope.jsonl 审计；开 = 越界直接拒批" },
+            { key: "transientRetry", type: "bool", label: "瞬态网关错误自动重试", desc: "自动重试 502 / 网络抖动，跳过鉴权与配额错误" },
+            { key: "transientMaxRetries", type: "num", min: 0, max: 10, step: 1, label: "瞬态最大重试（次）", desc: "单步瞬态错误最多自动重试次数" },
+            { key: "enableCommands", type: "bool", label: "启用 /mp 斜杠命令入口", desc: "插件加载时注册会话斜杠命令" },
+            { key: "enableTools", type: "bool", label: "启用 mp_* 智能体工具", desc: "插件加载时注册会话工具集" },
+            { key: "enableWebBridge", type: "bool", label: "启用同源 Web 控制桥", desc: "暴露 /model-purge/* 控制接口" }
+          ]
+        }
+      ];
+
       // 真正的 macOS Sequoia System Settings 双栏视觉规范（强作用域重置，杜绝第三方皮肤污染与 HMR 旧样式残留）
       var MP_CSS = [
-        ".mp-win,.mp-launch-wrap{--mp-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif;--mp-mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;--mp-ease:cubic-bezier(.22,1,.36,1);--mp-blue:#007AFF;--mp-indigo:#5856D6;--mp-purple:#AF52DE;--mp-orange:#FF9500;--mp-green:#34C759;--mp-teal:#00A3C4;--mp-red:#FF3B30;--mp-sidebar:#EAEAEF;--mp-canvas:#F2F2F7;--mp-card:#FFFFFF;--mp-card-hover:#F8F9FC;--mp-subtle-bg:rgba(118,118,128,.10);--mp-seg-bg:rgba(118,118,128,.13);--mp-seg-knob:#FFFFFF;--mp-ink:#1C1C1E;--mp-ink-2:#48484A;--mp-mute:#6C6C70;--mp-faint:#8E8E93;--mp-border:rgba(60,60,67,.13);--mp-hairline:rgba(60,60,67,.09);--mp-shadow:0 1px 3px rgba(0,0,0,.04),0 0 0 0.5px rgba(60,60,67,.10);color-scheme:light;font-family:var(--mp-sans);-webkit-font-smoothing:antialiased}",
-        ".mp-win[data-theme='dusk'],.mp-launch-wrap[data-theme='dusk']{--mp-blue:#0A84FF;--mp-indigo:#6E6CE8;--mp-purple:#BF5AF2;--mp-orange:#FF9F0A;--mp-green:#30D158;--mp-teal:#40C8E0;--mp-red:#FF453A;--mp-sidebar:#1C1C22;--mp-canvas:#141418;--mp-card:#222228;--mp-card-hover:#292930;--mp-subtle-bg:rgba(118,118,128,.22);--mp-seg-bg:rgba(118,118,128,.28);--mp-seg-knob:#48484F;--mp-ink:#F2F2F7;--mp-ink-2:#D1D1D6;--mp-mute:#98989F;--mp-faint:#6C6C74;--mp-border:rgba(255,255,255,.10);--mp-hairline:rgba(255,255,255,.07);--mp-shadow:0 2px 8px rgba(0,0,0,.24),0 0 0 0.5px rgba(255,255,255,.08);color-scheme:dark}",
+        ".mp-win,.mp-launch-wrap{--mp-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif;--mp-mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;--mp-ease:cubic-bezier(.22,1,.36,1);--mp-blue:#007AFF;--mp-indigo:#5856D6;--mp-purple:#AF52DE;--mp-orange:#FF9500;--mp-green:#34C759;--mp-teal:#00A3C4;--mp-red:#FF3B30;--mp-sidebar:#EBEBF0;--mp-canvas:#F2F2F7;--mp-card:#FFFFFF;--mp-card-hover:#F7F8FB;--mp-subtle-bg:rgba(118,118,128,.10);--mp-seg-bg:rgba(118,118,128,.13);--mp-seg-knob:#FFFFFF;--mp-ink:#1C1C1E;--mp-ink-2:#48484A;--mp-mute:#6C6C70;--mp-faint:#8E8E93;--mp-border:rgba(60,60,67,.13);--mp-hairline:rgba(60,60,67,.09);--mp-shadow:0 1px 3px rgba(0,0,0,.04),0 0 0 0.5px rgba(60,60,67,.10);color-scheme:light;font-family:var(--mp-sans);-webkit-font-smoothing:antialiased}",
+        ".mp-win[data-theme='dusk'],.mp-launch-wrap[data-theme='dusk']{--mp-blue:#0A84FF;--mp-indigo:#6E6CE8;--mp-purple:#BF5AF2;--mp-orange:#FF9F0A;--mp-green:#30D158;--mp-teal:#40C8E0;--mp-red:#FF453A;--mp-sidebar:#1C1C22;--mp-canvas:#141418;--mp-card:#222228;--mp-card-hover:#292931;--mp-subtle-bg:rgba(118,118,128,.22);--mp-seg-bg:rgba(118,118,128,.28);--mp-seg-knob:#48484F;--mp-ink:#F2F2F7;--mp-ink-2:#D1D1D6;--mp-mute:#98989F;--mp-faint:#6C6C74;--mp-border:rgba(255,255,255,.10);--mp-hairline:rgba(255,255,255,.07);--mp-shadow:0 2px 8px rgba(0,0,0,.24),0 0 0 0.5px rgba(255,255,255,.08);color-scheme:dark}",
         ".mp-win,.mp-win *,.mp-launch-wrap,.mp-launch-wrap *{box-sizing:border-box}",
         ".mp-win button,.mp-launch-wrap button{appearance:none;-webkit-appearance:none;margin:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;letter-spacing:normal;text-indent:0;-webkit-text-fill-color:currentColor;cursor:pointer;box-shadow:none}",
         ".mp-win input,.mp-win textarea{box-sizing:border-box;margin:0;font-family:var(--mp-sans);color:var(--mp-ink)}",
         /* 主窗口骨架：macOS System Settings 左右分栏 */
-        ".mp-win{display:grid;grid-template-columns:214px minmax(0,1fr);width:100%;height:100%;min-height:540px;background:var(--mp-canvas);color:var(--mp-ink);font-size:13px;line-height:1.5;overflow:hidden;border-radius:14px;border:1px solid var(--mp-border)}",
+        ".mp-win{display:grid;grid-template-columns:220px minmax(0,1fr);width:100%;height:100%;min-height:540px;background:var(--mp-canvas);color:var(--mp-ink);font-size:13px;line-height:1.5;overflow:hidden;border-radius:14px;border:1px solid var(--mp-border)}",
         ".mp-win[data-surface='sidebar']{border-radius:0;border:0;height:100%}",
-        ".mp-win[data-surface='settings']{min-height:620px;border-radius:14px}",
+        ".mp-win[data-surface='settings']{min-height:640px;border-radius:14px}",
         ".mp-win[data-surface='dock']{border:0;border-radius:0;min-height:0;flex:1}",
-        "@media (max-width:680px){.mp-win{grid-template-columns:1fr}.mp-side{display:none}}",
+        ".mp-mobile-nav{display:none;align-items:center;gap:6px;padding:8px 14px;background:var(--mp-sidebar);border-bottom:1px solid var(--mp-border);overflow-x:auto;flex:none}",
+        "@media (max-width:720px){.mp-win{grid-template-columns:1fr}.mp-side{display:none}.mp-mobile-nav{display:flex}}",
         /* 左侧毛玻璃导航栏 */
-        ".mp-side{display:flex;flex-direction:column;background:var(--mp-sidebar);border-right:1px solid var(--mp-border);padding:12px 10px;gap:10px;overflow-y:auto;user-select:none}",
+        ".mp-side{display:flex;flex-direction:column;background:var(--mp-sidebar);border-right:1px solid var(--mp-border);padding:12px 10px;gap:9px;overflow-y:auto;user-select:none}",
         ".mp-side-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px;min-height:26px}",
         ".mp-traffic{display:inline-flex;align-items:center;gap:7px}",
         "button.mp-light{width:12px;height:12px;min-width:12px;min-height:12px;padding:0;border-radius:50%;border:0.5px solid rgba(0,0,0,.18);display:inline-block;transition:transform 120ms,filter 120ms}",
@@ -168,73 +259,102 @@
         ".mp-brand-icon{width:24px;height:24px;border-radius:6.5px;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#0A84FF,#5856D6,#AF52DE);color:#fff;box-shadow:0 2px 6px rgba(88,86,214,.30);flex:none}",
         ".mp-brand-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:var(--mp-ink)}",
         ".mp-search-wrap{position:relative;padding:0 2px}",
-        ".mp-search{width:100%;height:30px;padding:0 10px 0 28px;border-radius:8px;border:1px solid var(--mp-border);background:var(--mp-subtle-bg);font-size:12.5px;color:var(--mp-ink);outline:none;transition:border-color 150ms,background 150ms}",
+        ".mp-search{width:100%;height:30px;padding:0 26px 0 28px;border-radius:8px;border:1px solid var(--mp-border);background:var(--mp-subtle-bg);font-size:12.5px;color:var(--mp-ink);outline:none;transition:border-color 150ms,background 150ms}",
         ".mp-search:focus{background:var(--mp-card);border-color:var(--mp-blue);box-shadow:0 0 0 2.5px rgba(0,122,255,.18)}",
         ".mp-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mp-faint);pointer-events:none;display:flex}",
+        "button.mp-search-clr{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:16px;height:16px;border-radius:50%;background:var(--mp-faint);color:#fff;-webkit-text-fill-color:#fff;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;opacity:.75}",
+        "button.mp-search-clr:hover{opacity:1}",
         ".mp-nav-sec{display:flex;flex-direction:column;gap:2px}",
-        ".mp-nav-caption{font-size:11px;font-weight:600;color:var(--mp-faint);padding:6px 8px 3px;letter-spacing:.02em}",
-        "button.mp-nav-row{width:100%;display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;font-size:13px;font-weight:500;color:var(--mp-ink);text-align:left;transition:background 120ms}",
+        ".mp-nav-caption{font-size:11px;font-weight:600;color:var(--mp-faint);padding:5px 8px 2px;letter-spacing:.02em}",
+        "button.mp-nav-row{width:100%;display:flex;align-items:center;gap:9px;padding:5.5px 8px;border-radius:8px;font-size:12.8px;font-weight:500;color:var(--mp-ink);text-align:left;transition:background 120ms}",
         "button.mp-nav-row:hover{background:var(--mp-subtle-bg)}",
         "button.mp-nav-row.is-active{background:var(--mp-blue);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;font-weight:600}",
-        "button.mp-nav-row.is-active .mp-nav-badge{color:rgba(255,255,255,.92);background:rgba(255,255,255,.20)}",
+        "button.mp-nav-row.is-active .mp-nav-badge{color:rgba(255,255,255,.94);background:rgba(255,255,255,.22)}",
         ".mp-sq{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.16),inset 0 0.5px 0 rgba(255,255,255,.32)}",
         ".mp-sq-sm{width:22px;height:22px;border-radius:5.5px}",
         ".mp-nav-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-        ".mp-nav-badge{font:600 11px/1.3 var(--mp-mono);padding:1.5px 6px;border-radius:999px;color:var(--mp-mute);background:var(--mp-subtle-bg);flex:none}",
-        ".mp-cat-dot{width:8px;height:8px;border-radius:50%;flex:none;margin:0 3px}",
+        ".mp-nav-badge{font:600 10.5px/1.3 var(--mp-mono);padding:1.5px 6px;border-radius:999px;color:var(--mp-mute);background:var(--mp-subtle-bg);flex:none;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+        ".mp-nav-badge.is-accent{color:var(--mp-blue);background:rgba(0,122,255,.13)}",
+        ".mp-cat-dot{width:7.5px;height:7.5px;border-radius:50%;flex:none;margin:0 3px}",
         "button.mp-nav-row.is-active .mp-cat-dot{box-shadow:0 0 0 2px rgba(255,255,255,.45)}",
         ".mp-side-foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--mp-hairline);display:flex;flex-direction:column;gap:7px}",
         /* Apple 分段控件（Segmented Control） */
-        ".mp-seg{display:inline-flex;align-items:center;padding:2px;border-radius:8px;background:var(--mp-seg-bg);gap:2px}",
+        ".mp-seg{display:inline-flex;align-items:center;padding:2px;border-radius:8px;background:var(--mp-seg-bg);gap:2px;flex-wrap:wrap}",
         ".mp-seg-full{display:grid;grid-template-columns:repeat(3,1fr);width:100%}",
         "button.mp-seg-btn{padding:4px 10px;border-radius:6.5px;font-size:12px;font-weight:500;color:var(--mp-mute);text-align:center;white-space:nowrap;transition:all 150ms var(--mp-ease)}",
         "button.mp-seg-btn:hover{color:var(--mp-ink)}",
         "button.mp-seg-btn.is-on{background:var(--mp-seg-knob);color:var(--mp-ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.14)}",
         /* 右侧主内容窗格 */
         ".mp-main{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;background:var(--mp-canvas)}",
-        ".mp-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 20px;min-height:50px;background:var(--mp-card);border-bottom:1px solid var(--mp-border);flex:none;flex-wrap:nowrap}",
+        ".mp-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 20px;min-height:50px;background:var(--mp-card);border-bottom:1px solid var(--mp-border);flex:none;flex-wrap:wrap}",
         ".mp-header-left{display:flex;align-items:baseline;gap:10px;min-width:0;overflow:hidden}",
         ".mp-h-title{font-size:16px;font-weight:700;letter-spacing:-.015em;margin:0;color:var(--mp-ink);white-space:nowrap}",
         ".mp-h-sub{font-size:12px;color:var(--mp-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
         ".mp-win[data-surface='dock'] .mp-h-sub{display:none}",
         "@media (max-width:980px){.mp-h-sub{display:none}}",
-        ".mp-header-right{display:flex;align-items:center;gap:8px;flex:none}",
-        ".mp-scroll{flex:1;min-height:0;overflow-y:auto;padding:18px 20px 28px;display:flex;flex-direction:column;gap:18px}",
-        /* 顶部三张清爽 Apple 控制中心卡片（柔和光晕 + 0.5px 发丝边框，无生硬粗边） */
+        ".mp-header-right{display:flex;align-items:center;gap:7px;flex:none;flex-wrap:wrap}",
+        ".mp-scroll{flex:1;min-height:0;overflow-y:auto;padding:16px 20px 28px;display:flex;flex-direction:column;gap:16px}",
+        ".mp-scroll>*,.mp-side>*{flex-shrink:0}",
+        ".mp-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}",
+        /* 顶部三张清爽 Apple 控制中心卡片 */
         ".mp-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}",
-        "@media (max-width:780px){.mp-overview{grid-template-columns:1fr}}",
-        ".mp-stat-card{background:var(--mp-card);border-radius:12px;padding:14px 16px;box-shadow:var(--mp-shadow);display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;overflow:hidden}",
+        ".mp-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}",
+        ".mp-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}",
+        "@media (max-width:820px){.mp-overview,.mp-grid-2{grid-template-columns:1fr}.mp-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+        ".mp-stat-card{background:var(--mp-card);border-radius:12px;padding:13px 15px;box-shadow:var(--mp-shadow);display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;overflow:hidden}",
         ".mp-stat-card.is-green{background:radial-gradient(140px 90px at 96% 18%,rgba(52,199,89,.11),transparent 72%),var(--mp-card)}",
         ".mp-stat-card.is-blue{background:radial-gradient(140px 90px at 96% 18%,rgba(0,122,255,.11),transparent 72%),var(--mp-card)}",
         ".mp-stat-card.is-orange{background:radial-gradient(140px 90px at 96% 18%,rgba(255,149,0,.11),transparent 72%),var(--mp-card)}",
+        ".mp-stat-card.is-purple{background:radial-gradient(140px 90px at 96% 18%,rgba(175,82,222,.11),transparent 72%),var(--mp-card)}",
         ".mp-stat-meta{display:flex;flex-direction:column;gap:2px;min-width:0}",
         ".mp-stat-kicker{font-size:11.5px;font-weight:600;color:var(--mp-mute)}",
-        ".mp-stat-val{font-size:17px;font-weight:700;color:var(--mp-ink);letter-spacing:-.015em;font-variant-numeric:tabular-nums}",
+        ".mp-stat-val{font-size:16.5px;font-weight:700;color:var(--mp-ink);letter-spacing:-.015em;font-variant-numeric:tabular-nums}",
         ".mp-stat-note{font-size:11.5px;color:var(--mp-faint);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:1px}",
-        /* iOS 原生拨动开关 */
+        /* 五档作用域梯子卡片 */
+        ".mp-ladder{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}",
+        "@media (max-width:860px){.mp-ladder{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+        "button.mp-step-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 11px;border-radius:10px;border:1px solid var(--mp-border);background:var(--mp-card);text-align:left;transition:all 140ms var(--mp-ease)}",
+        "button.mp-step-card:hover{border-color:var(--mp-blue);background:var(--mp-card-hover)}",
+        "button.mp-step-card.is-cur{border-color:var(--mp-blue);background:rgba(0,122,255,.09);box-shadow:0 0 0 1px var(--mp-blue)}",
+        "button.mp-step-card.is-danger.is-cur{border-color:var(--mp-orange);background:rgba(255,149,0,.10);box-shadow:0 0 0 1px var(--mp-orange)}",
+        ".mp-step-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px}",
+        ".mp-step-rank{font:700 10.5px/1.4 var(--mp-mono);padding:1px 5px;border-radius:4px;background:var(--mp-subtle-bg);color:var(--mp-mute)}",
+        "button.mp-step-card.is-cur .mp-step-rank{background:var(--mp-blue);color:#fff;-webkit-text-fill-color:#fff}",
+        ".mp-step-name{font-size:12.8px;font-weight:650;color:var(--mp-ink)}",
+        ".mp-step-id{font:500 11px/1.2 var(--mp-mono);color:var(--mp-faint)}",
+        /* iOS 原生拨动开关与数值步进器 */
         "button.mp-switch{position:relative;width:42px;height:24px;border-radius:999px;padding:2px;background:rgba(120,120,128,.30);transition:background 180ms var(--mp-ease);flex:none;display:inline-flex;align-items:center}",
         "button.mp-switch.is-on{background:var(--mp-green)}",
         "button.mp-switch:disabled{opacity:.5;cursor:not-allowed}",
         ".mp-switch-knob{width:20px;height:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 1.5px 4px rgba(0,0,0,.24);transform:translateX(0);transition:transform 180ms var(--mp-ease)}",
         "button.mp-switch.is-on .mp-switch-knob{transform:translateX(18px)}",
+        ".mp-stepper{display:inline-flex;align-items:center;border:1px solid var(--mp-border);border-radius:7px;background:var(--mp-canvas);overflow:hidden}",
+        "button.mp-step-btn{width:24px;height:26px;display:inline-flex;align-items:center;justify-content:center;font:600 13px/1 var(--mp-mono);color:var(--mp-ink-2)}",
+        "button.mp-step-btn:hover:not(:disabled){background:var(--mp-subtle-bg);color:var(--mp-blue)}",
+        ".mp-step-inp{width:54px;height:26px;border:0;border-left:1px solid var(--mp-hairline);border-right:1px solid var(--mp-hairline);background:transparent;text-align:center;font:600 12px/1 var(--mp-mono);color:var(--mp-ink);outline:none}",
         /* Apple System Settings 分组与 Inset 白卡片 */
         ".mp-sec{display:flex;flex-direction:column;gap:7px}",
-        ".mp-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}",
-        ".mp-sec-title-wrap{display:flex;align-items:center;gap:9px;min-width:0}",
+        ".mp-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px;flex-wrap:wrap}",
+        ".mp-sec-title-wrap{display:flex;align-items:center;gap:8px;min-width:0}",
         ".mp-sec-title{font-size:13.5px;font-weight:650;color:var(--mp-ink)}",
         ".mp-sec-desc{font-size:12px;color:var(--mp-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
         ".mp-sec-count{font:600 11.5px/1 var(--mp-mono);color:var(--mp-mute);flex:none}",
         ".mp-inset-card{background:var(--mp-card);border-radius:12px;box-shadow:var(--mp-shadow);overflow:hidden}",
         ".mp-row-wrap{position:relative}",
         ".mp-row-wrap+.mp-row-wrap::before{content:'';position:absolute;left:56px;right:0;top:0;height:1px;background:var(--mp-hairline)}",
-        "button.mp-patch-row{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;text-align:left;transition:background 120ms}",
+        ".mp-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}",
+        ".mp-setting-row+.mp-setting-row{border-top:1px solid var(--mp-hairline)}",
+        "button.mp-patch-row{width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;text-align:left;transition:background 120ms}",
         "button.mp-patch-row:hover{background:var(--mp-card-hover)}",
         ".mp-id-badge{font:700 11.5px/1.8 var(--mp-mono);text-align:center;border-radius:6px;padding:0 5px;font-variant-numeric:tabular-nums}",
         ".mp-row-body{min-width:0;display:flex;flex-direction:column;gap:1.5px}",
-        ".mp-row-title{font-size:13.2px;font-weight:600;color:var(--mp-ink);line-height:1.35}",
+        ".mp-row-title{font-size:13.2px;font-weight:600;color:var(--mp-ink);line-height:1.35;display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
         ".mp-row-sub{font-size:12px;color:var(--mp-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-        ".mp-row-right{display:inline-flex;align-items:center;gap:8px;flex:none}",
+        ".mp-row-right{display:inline-flex;align-items:center;gap:7px;flex:none}",
         ".mp-mod-summary{font:500 11px/1.4 var(--mp-mono);color:var(--mp-mute);background:var(--mp-subtle-bg);padding:2px 7px;border-radius:5px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+        ".mp-src-pill{font:600 10.5px/1.3 var(--mp-mono);padding:1.5px 6px;border-radius:999px;background:var(--mp-subtle-bg);color:var(--mp-faint)}",
+        ".mp-src-pill.is-ov{color:var(--mp-blue);background:rgba(0,122,255,.13)}",
+        ".mp-src-pill.is-cd{color:var(--mp-green);background:rgba(52,199,89,.13)}",
         "@media (max-width:600px){.mp-mod-summary{display:none}}",
         ".mp-status{display:inline-flex;align-items:center;gap:4.5px;font-size:11.5px;font-weight:600;padding:2.5px 8.5px;border-radius:999px;white-space:nowrap}",
         ".mp-status.is-ok{color:var(--mp-green);background:rgba(52,199,89,.13)}",
@@ -244,27 +364,30 @@
         ".mp-chev{font-size:13px;color:var(--mp-faint);transition:transform 150ms var(--mp-ease);display:inline-block;width:10px;text-align:center}",
         ".mp-chev.is-open{transform:rotate(90deg);color:var(--mp-ink-2)}",
         /* 展开详情抽屉 */
-        ".mp-row-detail{padding:2px 16px 12px 64px;display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--mp-ink-2);background:var(--mp-card-hover)}",
+        ".mp-row-detail{padding:2px 16px 12px 66px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--mp-ink-2);background:var(--mp-card-hover)}",
         ".mp-detail-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
         ".mp-file-tag{font:500 11px/1.4 var(--mp-mono);padding:2px 8px;border-radius:5px;color:var(--mp-indigo);background:rgba(88,86,214,.11)}",
         ".mp-win[data-theme='dusk'] .mp-file-tag{color:#9F9DF7;background:rgba(110,108,232,.18)}",
+        ".mp-code-box{margin:0;padding:10px 12px;border-radius:8px;background:var(--mp-canvas);border:1px solid var(--mp-hairline);font:11.5px/1.55 var(--mp-mono);color:var(--mp-ink-2);white-space:pre-wrap;word-break:break-word;max-height:240px;overflow-y:auto}",
         /* 按钮与表单基础件 */
-        "button.mp-btn,a.mp-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;border:1px solid var(--mp-border);background:var(--mp-card);color:var(--mp-ink);text-decoration:none;white-space:nowrap;transition:all 130ms}",
+        "button.mp-btn,a.mp-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5.5px 11px;border-radius:8px;font-size:12.5px;font-weight:600;border:1px solid var(--mp-border);background:var(--mp-card);color:var(--mp-ink);text-decoration:none;white-space:nowrap;transition:all 130ms}",
         "button.mp-btn:hover:not(:disabled),a.mp-btn:hover{border-color:var(--mp-blue);color:var(--mp-blue)}",
         "button.mp-btn:disabled{opacity:.45;cursor:not-allowed}",
+        "button.mp-btn-sm{padding:3.5px 9px;font-size:11.5px;border-radius:6.5px}",
         "button.mp-btn-primary{background:var(--mp-blue);border-color:var(--mp-blue);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;box-shadow:0 1px 4px rgba(0,122,255,.28)}",
         "button.mp-btn-primary:hover:not(:disabled){filter:brightness(1.07);color:#FFFFFF}",
         "button.mp-btn-danger{color:var(--mp-red);border-color:rgba(255,59,48,.28)}",
+        "button.mp-btn-danger:hover:not(:disabled){background:rgba(255,59,48,.10);border-color:var(--mp-red);color:var(--mp-red)}",
         "button.mp-link-btn{font-size:11.5px;font-weight:600;color:var(--mp-blue);padding:0}",
         "button.mp-link-btn:hover{text-decoration:underline}",
-        ".mp-input,.mp-textarea{width:100%;padding:8px 11px;border-radius:8px;border:1px solid var(--mp-border);background:var(--mp-canvas);color:var(--mp-ink);font-size:12.5px;outline:none}",
+        ".mp-input,.mp-textarea{width:100%;padding:7.5px 11px;border-radius:8px;border:1px solid var(--mp-border);background:var(--mp-canvas);color:var(--mp-ink);font-size:12.5px;outline:none}",
         ".mp-input:focus,.mp-textarea:focus{border-color:var(--mp-blue);box-shadow:0 0 0 2.5px rgba(0,122,255,.18)}",
-        ".mp-textarea{min-height:210px;resize:vertical;font-family:var(--mp-mono);line-height:1.55}",
-        ".mp-toast{padding:9px 14px;border-radius:10px;font-size:12.5px;font-weight:500;background:rgba(0,122,255,.10);color:var(--mp-blue);border:1px solid rgba(0,122,255,.22)}",
+        ".mp-textarea{min-height:190px;resize:vertical;font-family:var(--mp-mono);line-height:1.55}",
+        ".mp-toast{padding:9px 14px;border-radius:10px;font-size:12.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,122,255,.10);color:var(--mp-blue);border:1px solid rgba(0,122,255,.22)}",
         ".mp-toast.is-ok{background:rgba(52,199,89,.12);color:var(--mp-green);border-color:rgba(52,199,89,.25)}",
         ".mp-toast.is-bad{background:rgba(255,59,48,.12);color:var(--mp-red);border-color:rgba(255,59,48,.25)}",
         /* 浮窗外框与底部启动胶囊 */
-        ".mp-dock-shell{position:fixed;z-index:10050;display:flex;flex-direction:column;min-width:520px;min-height:420px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);border-radius:14px;overflow:hidden;box-shadow:0 24px 68px rgba(0,0,0,.36),0 0 0 1px rgba(128,128,136,.22);pointer-events:auto}",
+        ".mp-dock-shell{position:fixed;z-index:10050;display:flex;flex-direction:column;min-width:520px;min-height:440px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);border-radius:14px;overflow:hidden;box-shadow:0 24px 68px rgba(0,0,0,.36),0 0 0 1px rgba(128,128,136,.22);pointer-events:auto}",
         ".mp-dock-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;z-index:30;background:linear-gradient(135deg,transparent 54%,rgba(128,128,136,.45) 54%);border-radius:0 0 12px 0}",
         "button.mp-launch{position:fixed;right:16px;bottom:16px;z-index:10040;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 10px;border-radius:999px;border:1px solid var(--mp-border);background:var(--mp-card);color:var(--mp-ink);font-size:12.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);pointer-events:auto;transition:transform 150ms var(--mp-ease),box-shadow 150ms}",
         "button.mp-launch:hover{transform:translateY(-1.5px);border-color:var(--mp-blue)}",
@@ -395,14 +518,21 @@
         }
         var doc = (statusObj && statusObj.doctor) || {};
         var hostVer = String((statusObj && statusObj.hostVersion) || "");
-        var isRc2 = !hostVer || hostVer.indexOf("0.2.2-rc.2") === 0 || hostVer.indexOf("0.2.2") === 0;
+        var isModern = !hostVer || hostVer.indexOf("0.2.1") !== 0;
+        var variantDis = {};
+        if (statusObj && statusObj.variant && Array.isArray(statusObj.variant.disabled)) {
+          statusObj.variant.disabled.forEach(function (id) { variantDis[id] = 1; });
+        } else if (isModern) {
+          variantDis = DEFAULT_MODERN_DISABLED;
+        }
         var hooksBypass = statusObj ? statusObj.hooksDenyBypass !== false : true;
         var coreAllClean = doc.total === 23 && doc.drifted === 0 && doc.missing === 0;
 
         return items.map(function (item) {
           var lr = liveMap.get(item.id);
           if (lr) {
-            var rawT = String(lr.title || item.title || "").replace(/^[A-Za-z0-9_.-]{2,18}[:：]\s*/, "");
+            var rawT = String(lr.title || item.title || "").replace(/^[A-Z0-9_]{3,28}[:：]\s*/, "");
+            if (rawT === "PTC" && item.title && item.title.length > 3) rawT = item.title;
             return Object.assign({}, item, {
               state: lr.state || "unknown",
               why: lr.why || item.why,
@@ -411,7 +541,7 @@
             });
           }
           var st = "unknown";
-          if (isRc2 && VARIANT_DISABLED_RC2[item.id]) {
+          if (variantDis[item.id]) {
             st = "disabled-by-variant";
           } else if (WEB_NA_IDS[item.id]) {
             st = "not-applicable";
@@ -434,7 +564,7 @@
           else if (st === "disabled-by-variant") s.disabled += 1;
           else if (st === "not-applicable") s.na += 1;
           else if (st === "drifted" || st === "drifted-hard" || st === "target-missing" || st === "missing-in-vendor") s.drifted += 1;
-          else if (st === "pending" || st === "partial") s.pending += 1;
+          else if (st === "pending" || st === "todo" || st === "partial") s.pending += 1;
           else s.unknown += 1;
         });
         s.effectiveTotal = Math.max(0, s.total - s.disabled - s.na);
@@ -450,7 +580,7 @@
       function StatusBadge(props) {
         var st = props.state;
         if (st === "applied") return h("span", { className: "mp-status is-ok" }, "✓ 已生效");
-        if (st === "pending" || st === "partial") return h("span", { className: "mp-status is-wait" }, st === "partial" ? "部分生效" : "待应用");
+        if (st === "pending" || st === "todo" || st === "partial") return h("span", { className: "mp-status is-wait" }, st === "partial" ? "部分生效" : "待应用");
         if (st === "drifted" || st === "drifted-hard") return h("span", { className: "mp-status is-bad" }, "已漂移");
         if (st === "target-missing" || st === "missing-in-vendor") return h("span", { className: "mp-status is-bad" }, "目标缺失");
         if (st === "disabled-by-variant") return h("span", { className: "mp-status is-skip" }, "本版跳过");
@@ -558,6 +688,22 @@
         );
       }
 
+      function resolveClientScopeLevel(sc) {
+        if (!sc) return SCOPE_LADDER_DEFAULT[0];
+        var ack = Boolean(sc.ack);
+        var deny = sc.denyBuiltin !== false;
+        var hit = SCOPE_LADDER_DEFAULT.find(function (l) {
+          return l.mode === sc.mode && Boolean(l.ack) === ack && Boolean(l.denyBuiltin) === deny;
+        });
+        if (hit) return hit;
+        return {
+          id: "custom",
+          label: "自定义",
+          rank: -1,
+          note: "手工组合：mode=" + sc.mode + " · ack=" + ack + " · 内置禁区=" + (deny ? "开启" : "关闭")
+        };
+      }
+
       function ModelPurgeConsole(props) {
         var surface = (props && props.surface) || "sidebar";
         var ctx = props && props.ctx;
@@ -569,9 +715,20 @@
         var themePref = themeTuple[1];
         var setThemePref = themeTuple[2];
 
-        var _tab = useState("patches");
+        var _tab = useState(function () {
+          try {
+            var saved = localStorage.getItem("mp.ui.tab");
+            if (saved && ["patches", "limits", "scope", "prompt", "kb", "eval"].indexOf(saved) !== -1) return saved;
+          } catch (_e) {}
+          return "patches";
+        });
         var tab = _tab[0];
-        var setTab = _tab[1];
+        var rawSetTab = _tab[1];
+        var setTab = useCallback(function (next) {
+          rawSetTab(next);
+          setNotice(null);
+          try { localStorage.setItem("mp.ui.tab", next); } catch (_e) {}
+        }, []);
 
         var _setId = useState("core");
         var setId = _setId[0];
@@ -581,13 +738,21 @@
         var activeCat = _activeCat[0];
         var setActiveCat = _activeCat[1];
 
-        var _onlyAttention = useState(false);
-        var onlyAttention = _onlyAttention[0];
-        var setOnlyAttention = _onlyAttention[1];
+        var _stateFilter = useState("all");
+        var stateFilter = _stateFilter[0];
+        var setStateFilter = _stateFilter[1];
 
         var _expandedIds = useState({});
         var expandedIds = _expandedIds[0];
         var setExpandedIds = _expandedIds[1];
+
+        var _dryRunPlan = useState(null);
+        var dryRunPlan = _dryRunPlan[0];
+        var setDryRunPlan = _dryRunPlan[1];
+
+        var _confirmRollback = useState(false);
+        var confirmRollback = _confirmRollback[0];
+        var setConfirmRollback = _confirmRollback[1];
 
         var _status = useState(null);
         var status = _status[0];
@@ -609,6 +774,29 @@
         var notice = _notice[0];
         var setNotice = _notice[1];
 
+        // 实时阈值与开关（limits）状态
+        var _limitsDoc = useState(null);
+        var limitsDoc = _limitsDoc[0];
+        var setLimitsDoc = _limitsDoc[1];
+        var _limitsReadOnly = useState(false);
+        var limitsReadOnly = _limitsReadOnly[0];
+        var setLimitsReadOnly = _limitsReadOnly[1];
+
+        // 作用域与准入检查（scope）状态
+        var _scopeDraft = useState({ mode: "local", ack: false, denyBuiltin: true, allowText: "" });
+        var scopeDraft = _scopeDraft[0];
+        var setScopeDraft = _scopeDraft[1];
+        var _scopeDirty = useState(false);
+        var scopeDirty = _scopeDirty[0];
+        var setScopeDirty = _scopeDirty[1];
+        var _checkInput = useState("http://127.0.0.1:8080/health");
+        var checkInput = _checkInput[0];
+        var setCheckInput = _checkInput[1];
+        var _checkVerdict = useState(null);
+        var checkVerdict = _checkVerdict[0];
+        var setCheckVerdict = _checkVerdict[1];
+
+        // 提示词、按模型编译与会话回退状态
         var _promptInfo = useState(null);
         var promptInfo = _promptInfo[0];
         var setPromptInfo = _promptInfo[1];
@@ -618,23 +806,59 @@
         var _promptDirty = useState(false);
         var promptDirty = _promptDirty[0];
         var setPromptDirty = _promptDirty[1];
+        var _compilePreview = useState(null);
+        var compilePreview = _compilePreview[0];
+        var setCompilePreview = _compilePreview[1];
+        var _rewindInfo = useState(null);
+        var rewindInfo = _rewindInfo[0];
+        var setRewindInfo = _rewindInfo[1];
+        var _sessionOv = useState(null);
+        var sessionOv = _sessionOv[0];
+        var setSessionOv = _sessionOv[1];
 
+        // 实战知识库状态
+        var _kbPolarity = useState("");
+        var kbPolarity = _kbPolarity[0];
+        var setKbPolarity = _kbPolarity[1];
         var _kbQuery = useState("");
         var kbQuery = _kbQuery[0];
         var setKbQuery = _kbQuery[1];
-        var _kbHits = useState([]);
-        var kbHits = _kbHits[0];
-        var setKbHits = _kbHits[1];
+        var _kbOffset = useState(0);
+        var kbOffset = _kbOffset[0];
+        var setKbOffset = _kbOffset[1];
+        var _kbList = useState([]);
+        var kbList = _kbList[0];
+        var setKbList = _kbList[1];
+        var _kbTotalMatched = useState(0);
+        var kbTotalMatched = _kbTotalMatched[0];
+        var setKbTotalMatched = _kbTotalMatched[1];
         var _kbDetail = useState(null);
         var kbDetail = _kbDetail[0];
         var setKbDetail = _kbDetail[1];
-        var _kbStat = useState(null);
-        var kbStat = _kbStat[0];
-        var setKbStat = _kbStat[1];
+        var _copied = useState(false);
+        var copied = _copied[0];
+        var setCopied = _copied[1];
 
+        // 评测大屏内嵌状态
         var _wbReady = useState(null);
         var wbReady = _wbReady[0];
         var setWbReady = _wbReady[1];
+        var _wbSubView = useState("reports");
+        var wbSubView = _wbSubView[0];
+        var setWbSubView = _wbSubView[1];
+
+        function postJson(url, body) {
+          return fetch(url, {
+            method: "POST",
+            headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify(body || {})
+          }).then(function (r) {
+            return r
+              .json()
+              .catch(function () { return { ok: false, error: "HTTP " + r.status }; })
+              .then(function (j) { return { status: r.status, ok: r.ok, data: j }; });
+          });
+        }
 
         var fetchStatus = useCallback(function (targetSet) {
           var s = targetSet || setId;
@@ -646,12 +870,98 @@
             .then(function (d) {
               if (d && d.ok) {
                 setStatus(d);
+                if (!scopeDirty && d.scope) {
+                  setScopeDraft({
+                    mode: d.scope.mode || "local",
+                    ack: Boolean(d.scope.ack),
+                    denyBuiltin: d.scope.denyBuiltin !== false,
+                    allowText: (d.scope.allow || []).join("\n")
+                  });
+                }
+                var sid = activeSessionIdFromLocation();
+                if (sid && d.sessionOverrides && typeof d.sessionOverrides[sid] === "boolean") {
+                  setSessionOv(d.sessionOverrides[sid]);
+                } else if (d.sessionOverrides) {
+                  setSessionOv(null);
+                }
                 if (props && typeof props.onStatus === "function") props.onStatus(d);
               }
               return d;
             })
             .catch(function () { return null; });
-        }, [setId]);
+        }, [setId, scopeDirty]);
+
+        var fetchLimits = useCallback(function () {
+          return fetch("/model-purge/limits", { headers: { accept: "application/json" }, cache: "no-store" })
+            .then(function (r) {
+              if (!r.ok) throw new Error("404");
+              return r.json();
+            })
+            .catch(function () {
+              return fetch("/model-purge/workbench/api/limits", { headers: { accept: "application/json" }, cache: "no-store" })
+                .then(function (r2) {
+                  if (!r2.ok) throw new Error("404");
+                  return r2.json();
+                });
+            })
+            .then(function (d) {
+              if (d && d.ok) {
+                setLimitsDoc(d);
+                setLimitsReadOnly(false);
+              }
+            })
+            .catch(function () {
+              setLimitsReadOnly(true);
+              setLimitsDoc({
+                ok: true,
+                defaults: LIMIT_DEFAULTS,
+                effective: Object.assign({}, LIMIT_DEFAULTS),
+                overlay: {},
+                sources: {},
+                gaps: []
+              });
+            });
+        }, []);
+
+        var fetchKbPage = useCallback(function (pol, qStr, off) {
+          var polVal = pol !== undefined ? pol : kbPolarity;
+          var qVal = qStr !== undefined ? qStr : kbQuery;
+          var offVal = off !== undefined ? off : kbOffset;
+          if (polVal === "cross") {
+            var sq = String(qVal || "prefill").trim();
+            return fetch("/model-purge/search?q=" + encodeURIComponent(sq), { headers: { accept: "application/json" } })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                var items = (d && d.items) || [];
+                setKbList(items);
+                setKbTotalMatched(items.length);
+              })
+              .catch(function () {});
+          }
+          var qs =
+            "limit=15&offset=" +
+            encodeURIComponent(String(offVal)) +
+            (polVal ? "&polarity=" + encodeURIComponent(polVal) : "") +
+            (qVal ? "&q=" + encodeURIComponent(String(qVal).trim()) : "");
+          return fetch("/model-purge/kb?" + qs, { headers: { accept: "application/json" }, cache: "no-store" })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.ok) {
+                var mapped = (d.items || []).map(function (x) {
+                  return {
+                    kind: "kb:" + (x.polarity || "positive"),
+                    id: x.code,
+                    title: x.title || x.code,
+                    category: x.category || "",
+                    verified: Boolean(x.verified)
+                  };
+                });
+                setKbList(mapped);
+                setKbTotalMatched(typeof d.totalMatched === "number" ? d.totalMatched : mapped.length);
+              }
+            })
+            .catch(function () {});
+        }, [kbPolarity, kbQuery, kbOffset]);
 
         useEffect(function () {
           fetchStatus(setId);
@@ -660,39 +970,43 @@
         }, [setId, fetchStatus]);
 
         useEffect(function () {
-          if (tab === "prompt" && !promptInfo) {
-            fetch("/model-purge/prompt", { headers: { accept: "application/json" }, cache: "no-store" })
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                if (d && d.ok) {
-                  setPromptInfo(d);
-                  setPromptText(d.content || "");
-                  setPromptDirty(false);
-                }
-              })
-              .catch(function () {});
+          if (tab === "limits" && !limitsDoc) {
+            fetchLimits();
           }
-          if (tab === "kb" && !kbStat) {
-            fetch("/model-purge/library", { headers: { accept: "application/json" } })
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                if (d && d.ok && d.redteamKb) setKbStat(d.redteamKb);
-              })
-              .catch(function () {});
+          if (tab === "prompt") {
+            if (!promptInfo) {
+              fetch("/model-purge/prompt", { headers: { accept: "application/json" }, cache: "no-store" })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  if (d && d.ok) {
+                    setPromptInfo(d);
+                    setPromptText(d.content || "");
+                    setPromptDirty(false);
+                  }
+                })
+                .catch(function () {});
+            }
+            var sid = activeSessionIdFromLocation();
+            if (sid) {
+              fetch("/model-purge/rewind/options?sessionId=" + encodeURIComponent(sid), { headers: { accept: "application/json" }, cache: "no-store" })
+                .then(function (r) { return r.json(); })
+                .then(function (d) { if (d) setRewindInfo(d); })
+                .catch(function () {});
+              fetch("/model-purge/session?sessionId=" + encodeURIComponent(sid), { headers: { accept: "application/json" }, cache: "no-store" })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) { if (d && d.ok) setSessionOv(d.override); })
+                .catch(function () {});
+            }
+          }
+          if (tab === "kb" && kbList.length === 0) {
+            fetchKbPage(kbPolarity, kbQuery, kbOffset);
           }
           if (tab === "eval" && wbReady === null) {
             fetch("/model-purge/workbench/api/summary", { headers: { accept: "application/json" } })
               .then(function (r) { setWbReady(Boolean(r && r.ok)); })
               .catch(function () { setWbReady(false); });
           }
-        }, [tab, promptInfo, kbStat, wbReady]);
-
-        useEffect(function () {
-          fetch("/model-purge/library", { headers: { accept: "application/json" } })
-            .then(function (r) { return r.json(); })
-            .then(function (d) { if (d && d.ok && d.redteamKb) setKbStat(d.redteamKb); })
-            .catch(function () {});
-        }, []);
+        }, [tab, limitsDoc, promptInfo, kbList.length, wbReady, fetchLimits, fetchKbPage, kbPolarity, kbQuery, kbOffset]);
 
         var rows = useMemo(function () {
           return synthesizeRowsFromCatalog(setId, status);
@@ -718,12 +1032,15 @@
           var q = String(search || "").trim().toLowerCase();
           return rows.filter(function (r) {
             if (activeCat !== "all" && r.group !== activeCat) return false;
-            if (onlyAttention && (r.state === "applied" || r.state === "disabled-by-variant" || r.state === "not-applicable")) return false;
+            var isSkip = r.state === "disabled-by-variant" || r.state === "not-applicable";
+            if (stateFilter === "applied" && r.state !== "applied") return false;
+            if (stateFilter === "attention" && (r.state === "applied" || isSkip)) return false;
+            if (stateFilter === "skipped" && !isSkip) return false;
             if (!q) return true;
             var hay = ("#" + r.id + " " + r.name + " " + r.title + " " + r.why + " " + (r.files || []).join(" ")).toLowerCase();
             return hay.indexOf(q) !== -1;
           });
-        }, [rows, activeCat, onlyAttention, search]);
+        }, [rows, activeCat, stateFilter, search]);
 
         var grouped = useMemo(function () {
           var byKey = new Map();
@@ -740,76 +1057,243 @@
           }).filter(function (g) { return g.items.length > 0; });
         }, [filteredRows]);
 
-        function postJson(url, body) {
-          return fetch(url, {
-            method: "POST",
-            headers: { "content-type": "application/json", accept: "application/json" },
-            body: JSON.stringify(body || {})
-          }).then(function (r) {
-            return r.json().then(function (j) { return { status: r.status, data: j }; });
-          });
-        }
-
-        function handleApplySet() {
+        // ── 动作处理器（全部带双路容错，确保免重启亦可顺畅操作） ──
+        function handleDryRunSet() {
           if (busy) return;
           setBusy(true);
           setNotice(null);
-          postJson("/model-purge/apply", { set: setId })
+          postJson("/model-purge/apply", { set: setId, confirm: false })
+            .then(function (res) {
+              var a = (res.data && (res.data.apply || res.data)) || {};
+              if (res.data && res.data.ok) {
+                setDryRunPlan(a);
+              } else {
+                setNotice({ kind: "bad", text: "Dry-Run 预览失败：" + ((res.data && res.data.error) || "未知错误") });
+              }
+            })
+            .finally(function () { setBusy(false); });
+        }
+
+        function handleApplySet(onlyIds) {
+          if (busy) return;
+          setBusy(true);
+          setNotice(null);
+          setDryRunPlan(null);
+          var payload = { set: setId, confirm: true };
+          if (Array.isArray(onlyIds) && onlyIds.length) payload.ids = onlyIds;
+          postJson("/model-purge/apply", payload)
             .then(function (res) {
               if (res.data && res.data.ok) {
-                var r = res.data.result || {};
+                var a = res.data.apply || {};
+                var rep = Array.isArray(a.report) ? a.report : [];
+                var changed = rep.filter(function (x) { return x && (x.changed || x.status === "applied" || x.applied); }).length;
+                var label = Array.isArray(onlyIds)
+                  ? "补丁 #" + onlyIds.join(", #")
+                  : (setId === "core" ? "核心集 (23)" : setId === "standard" ? "标准集 (40)" : "全量集 (84)");
                 setNotice({
                   kind: "ok",
-                  text: "已应用 " + (setId === "core" ? "核心集" : setId === "standard" ? "标准集" : "全量集") + "：新增生效 " + ((r.newlyApplied && r.newlyApplied.length) || 0) + " 项，原已生效 " + ((r.alreadyApplied && r.alreadyApplied.length) || 0) + " 项（重启 DSH 后彻底加载内存模块）。"
+                  text: "✓ 已写入 " + label + "（扫描/更新 " + (changed || rep.length) + " 项，备份新增 " + (a.backupMade || 0) + " 份；重启 DSH 后内存模块完全刷新）。"
                 });
               } else {
-                setNotice({ kind: "bad", text: "应用返回提示：" + ((res.data && res.data.error) || "请运行 mp apply --set " + setId) });
+                setNotice({ kind: "bad", text: "应用返回提示：" + ((res.data && res.data.error) || "请运行 mp apply --set " + setId + " --yes") });
               }
               return fetchStatus(setId);
             })
-            .catch(function (e) { setNotice({ kind: "bad", text: String(e && e.message || e) }); })
+            .catch(function (e) { setNotice({ kind: "bad", text: String((e && e.message) || e) }); })
             .finally(function () { setBusy(false); });
         }
 
         function handleRollback() {
           if (busy) return;
           setBusy(true);
+          setConfirmRollback(false);
           setNotice(null);
-          postJson("/model-purge/rollback", {})
+          postJson("/model-purge/rollback", { set: setId, confirm: true })
             .then(function (res) {
               if (res.data && res.data.ok) {
-                var n = (res.data.result && res.data.result.restored && res.data.result.restored.length) || 0;
-                setNotice({ kind: "ok", text: "已从 .dshpurge.bak 原子还原 " + n + " 个宿主文件。" });
+                var rb = res.data.rollback || {};
+                var n = typeof rb.revertedCount === "number" ? rb.revertedCount : ((rb.report && rb.report.reverted && rb.report.reverted.length) || 0);
+                setNotice({ kind: "ok", text: "✓ 已从 .dshpurge.bak 原子还原 " + n + " 个宿主文件。" });
               } else {
                 setNotice({ kind: "bad", text: "回滚失败：" + ((res.data && res.data.error) || "未知错误") });
               }
               return fetchStatus(setId);
             })
-            .catch(function (e) { setNotice({ kind: "bad", text: String(e && e.message || e) }); })
+            .catch(function (e) { setNotice({ kind: "bad", text: String((e && e.message) || e) }); })
             .finally(function () { setBusy(false); });
         }
 
         function handleToggleGlobalInject() {
           var next = !(status && status.injectEnabled);
           setBusy(true);
-          postJson("/model-purge/toggle", { enabled: next })
-            .then(function () { return fetchStatus(setId); })
+          postJson("/model-purge/toggle-inject", { enabled: next })
+            .then(function (res) {
+              if (!res.ok) {
+                return postJson("/model-purge/workbench/api/inject/toggle", { off: !next });
+              }
+              return res;
+            })
+            .then(function () {
+              setNotice({ kind: "ok", text: "全局运行时提示词注入已" + (next ? "开启 (ON)" : "暂停 (OFF)") + "，下一轮请求立即生效。" });
+              return fetchStatus(setId);
+            })
             .finally(function () { setBusy(false); });
+        }
+
+        function handleToggleHooksDeny() {
+          var next = !(status ? status.hooksDenyBypass !== false : true);
+          setBusy(true);
+          postJson("/model-purge/hooks-deny", { hooksDenyBypass: next, confirm: true })
+            .then(function (res) {
+              if (res.data && res.data.ok) {
+                setNotice({ kind: "ok", text: "Hooks 拒绝信号旁路 (#30/#31/#64/#65) 已" + (next ? "开启" : "恢复官方原生拦截") + "。" });
+              }
+              return fetchStatus(setId);
+            })
+            .finally(function () { setBusy(false); });
+        }
+
+        function handleLimitAction(payload) {
+          if (limitsReadOnly) {
+            setNotice({ kind: "bad", text: "当前运行中的 dsh web 尚未加载新 /limits 路由：重启一次 dsh web 解锁网页秒级写入，或在终端执行 mp limits set key=val" });
+            return;
+          }
+          setBusy(true);
+          postJson("/model-purge/limits", payload)
+            .then(function (res) {
+              if (!res.ok) {
+                return postJson("/model-purge/workbench/api/limits", payload);
+              }
+              return res;
+            })
+            .then(function (res) {
+              if (res.data && res.data.ok) {
+                setLimitsDoc(res.data);
+                var ovKeys = Object.keys(res.data.overlay || {});
+                setNotice({
+                  kind: "ok",
+                  text: "✓ 阈值覆盖已写入 .state/limits.json（≤1 秒内生效，无需重启）· 当前覆盖：" + (ovKeys.length ? ovKeys.join(", ") : "无")
+                });
+                return fetchStatus(setId);
+              }
+              setNotice({ kind: "bad", text: "更新阈值失败：" + ((res.data && res.data.error) || "请重启一次 dsh web") });
+            })
+            .finally(function () { setBusy(false); });
+        }
+
+        function handleApplyScopeLevel(levelId) {
+          setBusy(true);
+          setNotice(null);
+          postJson("/model-purge/workbench/api/scope", { level: levelId })
+            .then(function (res) {
+              if (res.ok && res.data && res.data.ok) return res;
+              return postJson("/model-purge/scope", { level: levelId });
+            })
+            .then(function (res) {
+              if (res.data && res.data.ok) {
+                var sc = res.data.scope || {};
+                setScopeDraft({
+                  mode: sc.mode || "local",
+                  ack: Boolean(sc.ack),
+                  denyBuiltin: sc.denyBuiltin !== false,
+                  allowText: (sc.allow || []).join("\n")
+                });
+                setScopeDirty(false);
+                setNotice({ kind: "ok", text: "✓ 作用域已切至档位「" + (res.data.levelLabel || levelId) + "」（allow 白名单已保留）。" });
+                return fetchStatus(setId);
+              }
+              setNotice({ kind: "bad", text: "切换作用域档位失败：" + ((res.data && res.data.error) || "") });
+            })
+            .finally(function () { setBusy(false); });
+        }
+
+        function handleSaveCustomScope() {
+          setBusy(true);
+          setNotice(null);
+          var allowArr = String(scopeDraft.allowText || "")
+            .split("\n")
+            .map(function (s) { return s.trim(); })
+            .filter(Boolean);
+          var body = {
+            mode: scopeDraft.mode,
+            ack: Boolean(scopeDraft.ack),
+            denyBuiltin: Boolean(scopeDraft.denyBuiltin),
+            allow: allowArr
+          };
+          postJson("/model-purge/workbench/api/scope", body)
+            .then(function (res) {
+              if (res.ok && res.data && res.data.ok) return res;
+              return postJson("/model-purge/scope", body);
+            })
+            .then(function (res) {
+              if (res.data && res.data.ok) {
+                setScopeDirty(false);
+                setNotice({ kind: "ok", text: "✓ 作用域策略已保存（当前档位：" + (res.data.levelLabel || res.data.level || body.mode) + "）。" });
+                return fetchStatus(setId);
+              }
+              setNotice({ kind: "bad", text: "保存作用域失败：" + ((res.data && res.data.error) || "") });
+            })
+            .finally(function () { setBusy(false); });
+        }
+
+        function handleCheckTarget(sampleTarget) {
+          var t = String(sampleTarget !== undefined ? sampleTarget : checkInput || "").trim();
+          if (!t) return;
+          if (sampleTarget !== undefined) setCheckInput(t);
+          postJson("/model-purge/workbench/api/check", { target: t })
+            .then(function (res) {
+              if (res.ok && res.data && typeof res.data.allowed === "boolean") return res;
+              return postJson("/model-purge/scope/check", { target: t });
+            })
+            .then(function (res) {
+              if (res.data && typeof res.data.allowed === "boolean") {
+                setCheckVerdict(res.data);
+              }
+            })
+            .catch(function () {});
         }
 
         function handleSessionToggle(enabled) {
           var sid = activeSessionIdFromLocation();
           if (!sid) {
-            setNotice({ kind: "bad", text: "当前 URL 未选中具体会话（进入任意对话后再点本会话开关）。" });
+            setNotice({ kind: "bad", text: "当前 URL 未选中具体对话会话（先点进任意对话，即可单独控制该会话注入）。" });
             return;
           }
           postJson("/model-purge/session", { sessionId: sid, enabled: enabled })
             .then(function (res) {
-              if (res.data && res.data.ok) {
-                setNotice({ kind: "ok", text: "会话 " + sid.slice(0, 8) + "… 注入已设为 " + (enabled === null ? "跟随全局" : enabled ? "强制开启" : "本会话关闭") });
+              if (res.ok && res.data && res.data.ok) {
+                setSessionOv(res.data.override);
+                setNotice({
+                  kind: "ok",
+                  text: "✓ 会话 " + sid.slice(0, 8) + "… 注入已设为：" + (enabled === null ? "跟随全局默认" : enabled ? "本会话强制开启" : "本会话独立暂停")
+                });
+                return fetchStatus(setId);
               }
-              return fetchStatus(setId);
+              setNotice({ kind: "bad", text: "单会话覆盖需重启一次 dsh web 加载新 /session 路由（全局注入开关无需重启即可使用）。" });
             });
+        }
+
+        function handleRewindSession(mode) {
+          var sid = activeSessionIdFromLocation();
+          if (!sid) {
+            setNotice({ kind: "bad", text: "请先进入一个具体对话会话再执行检查点回退。" });
+            return;
+          }
+          setBusy(true);
+          postJson("/model-purge/rewind", { sessionId: sid, mode: mode })
+            .then(function (res) {
+              if (res.data && res.data.ok) {
+                setNotice({
+                  kind: "ok",
+                  text: "✓ 已执行" + (mode === "round" ? "整轮回退" : "单步回退") + "（磁盘实验产物完整保留），刷新对话即可继续。"
+                });
+                return fetch("/model-purge/rewind/options?sessionId=" + encodeURIComponent(sid), { headers: { accept: "application/json" } })
+                  .then(function (r) { return r.json(); })
+                  .then(function (d) { if (d) setRewindInfo(d); });
+              }
+              setNotice({ kind: "bad", text: "回退提示：" + ((res.data && (res.data.reason || res.data.error)) || "当前会话暂无可回退步") });
+            })
+            .finally(function () { setBusy(false); });
         }
 
         function handleSavePrompt() {
@@ -819,38 +1303,95 @@
             .then(function (res) {
               if (res.data && res.data.ok) {
                 setPromptDirty(false);
-                setNotice({ kind: "ok", text: "已保存运行时覆盖提示词（" + res.data.bytes + " 字节），下一轮对话立即生效。" });
-              } else {
-                setNotice({ kind: "bad", text: "保存失败：" + ((res.data && res.data.error) || "后端需重启加载新路由") });
+                setNotice({ kind: "ok", text: "✓ 已保存 ~/.dsh/prompt-inject.md（" + res.data.bytes + " 字节），下一轮对话立即生效。" });
+                return fetchStatus(setId);
               }
+              setNotice({ kind: "bad", text: "保存提示：" + ((res.data && (res.data.reason || res.data.error)) || "写入受保护") });
             })
             .finally(function () { setBusy(false); });
         }
 
-        function handleKbSearch(ev) {
-          if (ev && ev.preventDefault) ev.preventDefault();
-          var q = String(kbQuery || "").trim();
-          if (!q) return;
-          setKbDetail(null);
-          fetch("/model-purge/search?q=" + encodeURIComponent(q), { headers: { accept: "application/json" } })
+        function handleRestoreDefaultPrompt() {
+          setBusy(true);
+          postJson("/model-purge/prompt", { op: "restore" })
+            .then(function (res) {
+              if (res.data && res.data.ok) {
+                setPromptText(res.data.content || "");
+                setPromptDirty(false);
+                setNotice({ kind: "ok", text: "✓ 已同步恢复默认 Prompt-Lab 编译稿。" });
+                return fetchStatus(setId);
+              }
+              setNotice({ kind: "bad", text: "恢复失败：" + ((res.data && res.data.error) || "") });
+            })
+            .finally(function () { setBusy(false); });
+        }
+
+        function handleCompileModel(prov, mod) {
+          fetch("/model-purge/workbench/api/prompt/compile?provider=" + encodeURIComponent(prov) + "&model=" + encodeURIComponent(mod), {
+            headers: { accept: "application/json" }
+          })
             .then(function (r) { return r.json(); })
-            .then(function (d) { setKbHits((d && d.items) || []); })
+            .then(function (d) {
+              if (d && d.ok) setCompilePreview(d);
+            })
             .catch(function () {});
         }
 
         function handleOpenKbCode(code) {
-          fetch("/model-purge/kb/code/" + encodeURIComponent(code), { headers: { accept: "application/json" } })
+          setCopied(false);
+          fetch("/model-purge/kb?code=" + encodeURIComponent(code), { headers: { accept: "application/json" } })
             .then(function (r) { return r.json(); })
-            .then(function (d) { if (d && d.ok) setKbDetail(d.entry); })
+            .then(function (d) {
+              var entry = d && (d.item || d.entry);
+              if (d && d.ok && entry) setKbDetail(entry);
+            })
             .catch(function () {});
+        }
+
+        function handleCopyKbText(txt) {
+          try {
+            if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function () {
+                setCopied(true);
+                setTimeout(function () { setCopied(false); }, 1800);
+              });
+            }
+          } catch (_e) {}
         }
 
         var injOn = status ? Boolean(status.injectEnabled) : true;
         var hooksBypass = status ? status.hooksDenyBypass !== false : true;
         var bak = (status && status.backups) || {};
-        var bakDiffCount = typeof bak.different === "number" ? bak.different : 93;
+        var bakDiffCount = typeof bak.different === "number" ? bak.different : 0;
+        var bakActiveCount = typeof bak.activePatched === "number" ? bak.activePatched : bakDiffCount;
+        var bakStaleCount = typeof bak.stale === "number" ? bak.stale : 0;
         var pct = tally.effectiveTotal > 0 ? Math.round((tally.applied / tally.effectiveTotal) * 100) : 100;
         var attentionCount = tally.pending + tally.drifted;
+        var skippedCount = tally.disabled + tally.na;
+
+        var curScope = (status && status.scope) || { mode: scopeDraft.mode, ack: scopeDraft.ack, denyBuiltin: scopeDraft.denyBuiltin, allow: [] };
+        var curScopeLv = (status && status.scopeLevel && status.scopeLevel.level)
+          ? { id: status.scopeLevel.level, label: status.scopeLevel.levelLabel, note: status.scopeLevel.levelNote }
+          : resolveClientScopeLevel(curScope);
+
+        var limOverlayObj = (limitsDoc && limitsDoc.overlay) || (status && status.limits && status.limits.overlay) || {};
+        var limOverlayCount = Object.keys(limOverlayObj).length;
+        var kbTotalNum = (status && status.kb && status.kb.total) ? status.kb.total : 501;
+
+        var allVisibleExpanded = useMemo(function () {
+          if (!filteredRows.length) return false;
+          return filteredRows.every(function (r) { return Boolean(expandedIds[r.id]); });
+        }, [filteredRows, expandedIds]);
+
+        function toggleExpandAll() {
+          if (allVisibleExpanded) {
+            setExpandedIds({});
+          } else {
+            var next = {};
+            filteredRows.forEach(function (r) { next[r.id] = true; });
+            setExpandedIds(next);
+          }
+        }
 
         function toggleRowExpand(id) {
           setExpandedIds(function (prev) {
@@ -860,11 +1401,15 @@
           });
         }
 
+        // ── 视图 1：宿主补丁与修改项 ──
         function renderPatchesContent() {
+          var sampleFiles = (bak.diffSample || bak.sampleDifferent || []).map(function (x) {
+            return typeof x === "string" ? x : x.rel;
+          }).filter(Boolean);
+
           return h(
             react.Fragment,
             null,
-            // 顶部三张 Apple 控制中心卡片（清爽留白 + 三色视觉锚点）
             h(
               "div",
               { className: "mp-overview" },
@@ -879,18 +1424,18 @@
                   h(
                     "div",
                     { className: "mp-stat-note" },
-                    h("span", null, (tally.disabled + tally.na) + " 项本端跳过"),
+                    h("span", null, skippedCount + " 项本端跳过"),
                     attentionCount > 0
                       ? h(
                           "button",
                           {
                             type: "button",
                             className: "mp-link-btn",
-                            onClick: function () { setOnlyAttention(!onlyAttention); }
+                            onClick: function () { setStateFilter(stateFilter === "attention" ? "all" : "attention"); }
                           },
-                          onlyAttention ? "显示全部" : "仅看 " + attentionCount + " 项待处理"
+                          stateFilter === "attention" ? "显示全部" : "筛选 " + attentionCount + " 项待处理"
                         )
-                      : h("span", { style: { color: "var(--mp-green)" } }, "0 漂移")
+                      : h("span", { style: { color: "var(--mp-green)", fontWeight: 600 } }, "✓ 0 漂移")
                   )
                 ),
                 h(RingGauge, { pct: pct })
@@ -906,15 +1451,24 @@
                   h(
                     "div",
                     { className: "mp-stat-note" },
-                    h("span", null, hooksBypass ? "Hooks 拦截已放行" : "Hooks 原生拦截"),
-                    h("span", null, "· " + ((status && status.injectScope) || "engagement"))
+                    h(
+                      "button",
+                      { type: "button", className: "mp-link-btn", onClick: function () { setTab("scope"); } },
+                      "作用域: " + (curScopeLv.label || curScope.mode)
+                    ),
+                    h("span", null, "·"),
+                    h(
+                      "button",
+                      { type: "button", className: "mp-link-btn", onClick: function () { setTab("limits"); } },
+                      limOverlayCount > 0 ? limOverlayCount + " 项阈值覆盖" : "阈值默认"
+                    )
                   )
                 ),
                 h(IosSwitch, {
                   checked: injOn,
                   disabled: busy,
                   onToggle: handleToggleGlobalInject,
-                  title: "切换全局运行时提示词注入"
+                  title: "切换全局运行时提示词注入 (.inject-off)"
                 })
               ),
               h(
@@ -924,11 +1478,14 @@
                   "div",
                   { className: "mp-stat-meta" },
                   h("span", { className: "mp-stat-kicker" }, "源码原子备份 (.bak)"),
-                  h("span", { className: "mp-stat-val" }, bakDiffCount + " 处已改"),
+                  h("span", { className: "mp-stat-val" }, bakActiveCount + " 处已改"),
                   h(
                     "div",
                     { className: "mp-stat-note" },
-                    bak.sampleDifferent && bak.sampleDifferent.length
+                    bakStaleCount > 0
+                      ? h("span", { style: { color: "var(--mp-orange)", fontWeight: 600 }, title: "宿主升级后残留的旧版 .bak，下次 apply 或回滚时自动刷新对齐" }, bakStaleCount + " 份跨版旧备份")
+                      : null,
+                    sampleFiles.length
                       ? h(
                           "button",
                           {
@@ -936,20 +1493,27 @@
                             className: "mp-link-btn",
                             onClick: function () { setShowBakDiff(!showBakDiff); }
                           },
-                          showBakDiff ? "收起文件列表" : "查看改动文件"
+                          showBakDiff ? "收起清单" : "改动样本"
                         )
                       : null,
-                    h(
-                      "button",
-                      {
-                        type: "button",
-                        className: "mp-link-btn",
-                        style: { color: "var(--mp-red)" },
-                        disabled: busy,
-                        onClick: handleRollback
-                      },
-                      "一键回滚"
-                    )
+                    !confirmRollback
+                      ? h(
+                          "button",
+                          {
+                            type: "button",
+                            className: "mp-link-btn",
+                            style: { color: "var(--mp-red)" },
+                            disabled: busy,
+                            onClick: function () { setConfirmRollback(true); }
+                          },
+                          "一键回滚"
+                        )
+                      : h(
+                          "span",
+                          { style: { display: "inline-flex", gap: "6px", alignItems: "center" } },
+                          h("button", { type: "button", className: "mp-link-btn", style: { color: "var(--mp-red)" }, onClick: handleRollback }, "确认还原!"),
+                          h("button", { type: "button", className: "mp-link-btn", onClick: function () { setConfirmRollback(false); } }, "取消")
+                        )
                   )
                 ),
                 h(Squircle, {
@@ -959,29 +1523,94 @@
               )
             ),
 
-            showBakDiff && bak.sampleDifferent && bak.sampleDifferent.length
+            // 状态快筛与全部展开工具栏
+            h(
+              "div",
+              { className: "mp-filter-bar" },
+              h(
+                "div",
+                { className: "mp-seg" },
+                [
+                  { id: "all", label: "全部 " + rows.length },
+                  { id: "applied", label: "已生效 " + tally.applied },
+                  { id: "attention", label: "待处理 " + attentionCount },
+                  { id: "skipped", label: "本端跳过 " + skippedCount }
+                ].map(function (st) {
+                  return h(
+                    "button",
+                    {
+                      key: st.id,
+                      type: "button",
+                      className: "mp-seg-btn" + (stateFilter === st.id ? " is-on" : ""),
+                      onClick: function () { setStateFilter(st.id); }
+                    },
+                    st.label
+                  );
+                })
+              ),
+              h(
+                "div",
+                { style: { display: "flex", alignItems: "center", gap: "8px" } },
+                activeCat !== "all"
+                  ? h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { setActiveCat("all"); } }, "清除分类筛选")
+                  : null,
+                h(
+                  "button",
+                  { type: "button", className: "mp-btn mp-btn-sm", onClick: toggleExpandAll },
+                  allVisibleExpanded ? "收起全部详情" : "展开全部详情"
+                )
+              )
+            ),
+
+            dryRunPlan
+              ? h(
+                  "div",
+                  { className: "mp-inset-card", style: { padding: "12px 16px", display: "flex", flexDirection: "column", gap: "6px" } },
+                  h(
+                    "div",
+                    { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                    h("strong", { style: { fontSize: "12.5px", color: "var(--mp-blue)" } }, "Dry-Run 补丁计划预览（零磁盘改动 · 变体 " + (dryRunPlan.variant || (status && status.variant && status.variant.id) || "auto") + "）"),
+                    h("button", { type: "button", className: "mp-link-btn", onClick: function () { setDryRunPlan(null); } }, "关闭预览")
+                  ),
+                  h(
+                    "div",
+                    { style: { fontSize: "12px", color: "var(--mp-ink-2)" } },
+                    "待写入变更：" + ((dryRunPlan.willChange && dryRunPlan.willChange.length) || 0) + " 项 · 原已就位：" + (dryRunPlan.unchanged || 0) + " 项 · 变体禁用跳过：" + ((dryRunPlan.skipped && dryRunPlan.skipped.length) || 0) + " 项"
+                  ),
+                  dryRunPlan.willChange && dryRunPlan.willChange.length
+                    ? h(
+                        "div",
+                        { className: "mp-detail-tags" },
+                        dryRunPlan.willChange.map(function (w) {
+                          return h("span", { key: w.id, className: "mp-file-tag" }, "#" + w.id + " " + w.name + " (" + w.state + " → apply)");
+                        })
+                      )
+                    : h("div", { style: { fontSize: "12px", color: "var(--mp-green)" } }, "✓ 当前级别所有启用补丁均已处于生效状态，无需重复写入。")
+                )
+              : null,
+
+            showBakDiff && sampleFiles.length
               ? h(
                   "div",
                   { className: "mp-inset-card", style: { padding: "12px 16px" } },
                   h(
                     "div",
                     { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
-                    h("strong", { style: { fontSize: "12.5px" } }, "磁盘已改动宿主源码抽样（.dshpurge.bak 对比不同）"),
+                    h("strong", { style: { fontSize: "12.5px" } }, "磁盘已改动宿主模块抽样（与 .dshpurge.bak 原版字节比对）"),
                     h("button", { type: "button", className: "mp-link-btn", onClick: function () { setShowBakDiff(false); } }, "关闭")
                   ),
                   h(
                     "div",
                     { className: "mp-detail-tags" },
-                    bak.sampleDifferent.map(function (rel) {
+                    sampleFiles.map(function (rel) {
                       return h("span", { key: rel, className: "mp-file-tag" }, rel);
                     })
                   )
                 )
               : null,
 
-            // Apple System Settings 分组 Inset 卡片列表
             grouped.length === 0
-              ? h("div", { className: "mp-inset-card", style: { padding: "28px", textAlign: "center", color: "var(--mp-mute)" } }, "没有匹配当前筛选条件的修改项。")
+              ? h("div", { className: "mp-inset-card", style: { padding: "28px", textAlign: "center", color: "var(--mp-mute)" } }, "当前筛选条件下没有匹配的修改项。")
               : grouped.map(function (grp) {
                   var g = grp.meta;
                   return h(
@@ -1008,6 +1637,7 @@
                         var uniqMods = Array.from(new Set(mods));
                         var modSummary = uniqMods.length === 0 ? "" : uniqMods.length === 1 ? uniqMods[0] : uniqMods[0] + " +" + (uniqMods.length - 1);
                         var tierLabel = it.tier === "core" ? "核心集" : it.tier === "standard" ? "标准集" : "全量集";
+                        var canApplySingle = it.state === "pending" || it.state === "todo" || it.state === "partial" || it.state === "drifted" || it.state === "drifted-hard";
 
                         return h(
                           "div",
@@ -1023,17 +1653,21 @@
                               "span",
                               {
                                 className: "mp-id-badge",
-                                style: {
-                                  color: g.color,
-                                  background: g.color + "1A"
-                                }
+                                style: { color: g.color, background: g.color + "1A" }
                               },
                               "#" + it.id
                             ),
                             h(
                               "div",
                               { className: "mp-row-body" },
-                              h("div", { className: "mp-row-title" }, it.title),
+                              h(
+                                "div",
+                                { className: "mp-row-title" },
+                                h("span", null, it.title),
+                                setId !== "core" && it.tier === "core"
+                                  ? h("span", { className: "mp-src-pill is-ov" }, "核心")
+                                  : null
+                              ),
                               it.why ? h("div", { className: "mp-row-sub", style: isExp ? { whiteSpace: "normal" } : null }, it.why) : null
                             ),
                             h(
@@ -1052,11 +1686,24 @@
                                 h(
                                   "div",
                                   { className: "mp-detail-tags" },
-                                  h("span", { className: "mp-mod-summary" }, "所属层级：" + tierLabel),
-                                  h("span", { className: "mp-mod-summary" }, "标识：" + it.name),
+                                  h("span", { className: "mp-mod-summary" }, "层级：" + tierLabel),
+                                  h("span", { className: "mp-mod-summary" }, "风险：" + (it.risk || "low")),
+                                  h("span", { className: "mp-mod-summary" }, it.name),
                                   (it.files || []).map(function (f) {
                                     return h("span", { key: f, className: "mp-file-tag" }, f);
-                                  })
+                                  }),
+                                  canApplySingle
+                                    ? h(
+                                        "button",
+                                        {
+                                          type: "button",
+                                          className: "mp-btn mp-btn-sm mp-btn-primary",
+                                          disabled: busy,
+                                          onClick: function () { handleApplySet([it.id]); }
+                                        },
+                                        "单独应用 #" + it.id
+                                      )
+                                    : null
                                 )
                               )
                             : null
@@ -1068,11 +1715,191 @@
           );
         }
 
-        function renderPromptContent() {
-          var sid = activeSessionIdFromLocation();
+        // ── 视图 2：实时开关与阈值（ops/limits.mjs + live-config.mjs） ──
+        function renderLimitsContent() {
+          var doc = limitsDoc || { defaults: LIMIT_DEFAULTS, effective: LIMIT_DEFAULTS, overlay: {}, sources: {}, gaps: [] };
+          var eff = doc.effective || LIMIT_DEFAULTS;
+          var srcs = doc.sources || {};
+          var gaps = doc.gaps || [];
+
           return h(
             react.Fragment,
             null,
+            h(
+              "div",
+              { className: "mp-inset-card", style: { padding: "13px 16px", display: "flex", flexDirection: "column", gap: "8px" } },
+              h(
+                "div",
+                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+                h(
+                  "div",
+                  { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                  h("strong", { style: { fontSize: "13px" } }, "覆盖层优先级：default ← cordis ← .state/limits.json"),
+                  h(
+                    "span",
+                    { className: "mp-status " + (limOverlayCount > 0 ? "is-ok" : "is-skip") },
+                    limOverlayCount > 0 ? limOverlayCount + " 项会话内覆盖生效中" : "全部使用默认/cordis 配置"
+                  )
+                ),
+                h("span", { style: { fontSize: "11.5px", color: "var(--mp-mute)" } }, "修改后 ≤1 秒在运行中的 DSH 会话生效，无需重启宿主")
+              ),
+              limitsReadOnly
+                ? h(
+                    "div",
+                    { style: { fontSize: "12px", color: "var(--mp-orange)" } },
+                    "提示：当前运行中的 dsh web 进程启动早于新路由挂载，重启一次 dsh web 即可直接在网页拨杆热改；亦可立即在终端运行 mp limits set <key>=<val>。"
+                  )
+                : null,
+              gaps.length
+                ? h(
+                    "div",
+                    { className: "mp-detail-tags" },
+                    h("span", { style: { fontSize: "12px", color: "var(--mp-mute)" } }, "链路缺口巡检："),
+                    gaps.map(function (g) {
+                      return h(
+                        "span",
+                        { key: g.id, className: "mp-status " + (g.ok ? "is-ok" : "is-bad"), title: g.note || "" },
+                        (g.ok ? "✓ " : "✗ ") + g.id
+                      );
+                    })
+                  )
+                : null
+            ),
+
+            LIMIT_GROUPS_META.map(function (grp) {
+              return h(
+                "section",
+                { key: grp.key, className: "mp-sec" },
+                h(
+                  "div",
+                  { className: "mp-sec-head" },
+                  h(
+                    "div",
+                    { className: "mp-sec-title-wrap" },
+                    h(Squircle, { small: true, grad: grp.grad, icon: grp.icon }),
+                    h("span", { className: "mp-sec-title" }, grp.title)
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mp-inset-card" },
+                  grp.items.map(function (it) {
+                    var src = srcs[it.key] || (limOverlayObj[it.key] !== undefined ? "overlay" : "default");
+                    var val = eff[it.key] !== undefined ? eff[it.key] : LIMIT_DEFAULTS[it.key];
+                    return h(
+                      "div",
+                      { key: it.key, className: "mp-setting-row" },
+                      h(
+                        "div",
+                        { className: "mp-row-body" },
+                        h(
+                          "div",
+                          { className: "mp-row-title" },
+                          h("span", null, it.label),
+                          h("span", { className: "mp-mod-summary" }, it.key),
+                          h(
+                            "span",
+                            { className: "mp-src-pill" + (src === "overlay" ? " is-ov" : src === "cordis" ? " is-cd" : "") },
+                            src === "overlay" ? "已覆盖" : src
+                          )
+                        ),
+                        h("div", { className: "mp-row-sub", style: { whiteSpace: "normal" } }, it.desc)
+                      ),
+                      h(
+                        "div",
+                        { className: "mp-row-right" },
+                        src === "overlay"
+                          ? h(
+                              "button",
+                              {
+                                type: "button",
+                                className: "mp-btn mp-btn-sm",
+                                disabled: busy,
+                                title: "清除此项覆盖，回退默认/cordis 值",
+                                onClick: function () { handleLimitAction({ action: "reset", keys: [it.key] }); }
+                              },
+                              "↺ 还原"
+                            )
+                          : null,
+                        it.type === "bool"
+                          ? h(IosSwitch, {
+                              checked: Boolean(val),
+                              disabled: busy,
+                              onToggle: function () {
+                                var p = {};
+                                p[it.key] = !Boolean(val);
+                                handleLimitAction({ action: "set", patch: p });
+                              }
+                            })
+                          : h(
+                              "div",
+                              { className: "mp-stepper" },
+                              h(
+                                "button",
+                                {
+                                  type: "button",
+                                  className: "mp-step-btn",
+                                  disabled: busy || Number(val) <= it.min,
+                                  onClick: function () {
+                                    var nextN = Math.max(it.min, Number(val || 0) - (it.step || 1));
+                                    var p = {};
+                                    p[it.key] = nextN;
+                                    handleLimitAction({ action: "set", patch: p });
+                                  }
+                                },
+                                "−"
+                              ),
+                              h("input", {
+                                type: "number",
+                                className: "mp-step-inp",
+                                value: String(val),
+                                min: it.min,
+                                max: it.max,
+                                onChange: function (e) {
+                                  var n = Number(e.target.value);
+                                  if (!Number.isFinite(n)) return;
+                                  var clamped = Math.max(it.min, Math.min(it.max, Math.trunc(n)));
+                                  var p = {};
+                                  p[it.key] = clamped;
+                                  handleLimitAction({ action: "set", patch: p });
+                                }
+                              }),
+                              h(
+                                "button",
+                                {
+                                  type: "button",
+                                  className: "mp-step-btn",
+                                  disabled: busy || Number(val) >= it.max,
+                                  onClick: function () {
+                                    var nextN = Math.min(it.max, Number(val || 0) + (it.step || 1));
+                                    var p = {};
+                                    p[it.key] = nextN;
+                                    handleLimitAction({ action: "set", patch: p });
+                                  }
+                                },
+                                "+"
+                              )
+                            )
+                      )
+                    );
+                  })
+                )
+              );
+            })
+          );
+        }
+
+        // ── 视图 3：作用域五档梯子、准入检查与护栏自卫 ──
+        function renderScopeContent() {
+          var ladderList = (status && status.scopeLevel && Array.isArray(status.scopeLevel.levels) && status.scopeLevel.levels.length)
+            ? status.scopeLevel.levels
+            : SCOPE_LADDER_DEFAULT;
+          var def = (status && status.defense) || { traps: 0, honeypots: 0, tarpits: 0, stuckFires: 0 };
+
+          return h(
+            react.Fragment,
+            null,
+            // 1. 五档作用域梯子
             h(
               "section",
               { className: "mp-sec" },
@@ -1082,24 +1909,308 @@
                 h(
                   "div",
                   { className: "mp-sec-title-wrap" },
-                  h(Squircle, { small: true, grad: "linear-gradient(180deg,#3A9BFF 0%,#007AFF 100%)", icon: "M9.1 1.6L3.8 8.8h3.9l-.8 5.6 5.3-7.2H8.3l.8-5.6z" }),
-                  h("span", { className: "mp-sec-title" }, "当前会话覆盖控制"),
-                  h("span", { className: "mp-sec-desc" }, sid ? "· 会话 ID: " + sid.slice(0, 12) + "…" : "· 进入任意对话后可单独覆盖本会话开关")
-                )
+                  h(Squircle, { small: true, grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)", icon: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zm0 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" }),
+                  h("span", { className: "mp-sec-title" }, "目标作用域五档梯子（保守 → 全开）"),
+                  h("span", { className: "mp-sec-desc" }, "· 点击任一档位立即落盘生效，allow 白名单原样保留")
+                ),
+                h("span", { className: "mp-status " + (curScopeLv.id === "open-full" ? "is-wait" : "is-ok") }, "当前：" + (curScopeLv.label || curScopeLv.id))
               ),
               h(
                 "div",
-                { className: "mp-inset-card", style: { padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" } },
-                h("span", { style: { fontSize: "13px", color: "var(--mp-ink-2)" } }, "针对当前正在进行的单次会话独立开启或暂停注入，不影响全局默认设置："),
+                { className: "mp-ladder" },
+                ladderList.map(function (lv) {
+                  var isCur = curScopeLv.id === lv.id;
+                  var isHigh = lv.id === "open-full" || lv.id === "open-guarded";
+                  return h(
+                    "button",
+                    {
+                      key: lv.id,
+                      type: "button",
+                      disabled: busy,
+                      className: "mp-step-card" + (isCur ? " is-cur" : "") + (isHigh ? " is-danger" : ""),
+                      title: lv.note || "",
+                      onClick: function () { handleApplyScopeLevel(lv.id); }
+                    },
+                    h(
+                      "div",
+                      { className: "mp-step-top" },
+                      h("span", { className: "mp-step-rank" }, "L" + lv.rank),
+                      isCur ? h("span", { style: { fontSize: "11px", fontWeight: 700, color: "var(--mp-blue)" } }, "● 当前") : null
+                    ),
+                    h("span", { className: "mp-step-name" }, lv.label),
+                    h("span", { className: "mp-step-id" }, lv.id)
+                  );
+                })
+              ),
+              h(
+                "div",
+                { className: "mp-inset-card", style: { padding: "10px 14px", fontSize: "12px", color: "var(--mp-ink-2)" } },
+                "当前档位说明：" + (curScopeLv.note || "仅放行本地与私网目标")
+              )
+            ),
+
+            // 2. 细粒度三开关与白名单 + 目标准入实时判定
+            h(
+              "div",
+              { className: "mp-grid-2" },
+              h(
+                "section",
+                { className: "mp-sec" },
                 h(
                   "div",
-                  { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
-                  h("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: function () { handleSessionToggle(true); } }, "本会话强制开启"),
-                  h("button", { type: "button", className: "mp-btn", onClick: function () { handleSessionToggle(false); } }, "本会话暂停注入"),
-                  h("button", { type: "button", className: "mp-btn", onClick: function () { handleSessionToggle(null); } }, "恢复跟随全局")
+                  { className: "mp-sec-head" },
+                  h("span", { className: "mp-sec-title" }, "细粒度开关与 allow 白名单"),
+                  h(
+                    "button",
+                    { type: "button", className: "mp-btn mp-btn-sm mp-btn-primary", disabled: busy, onClick: handleSaveCustomScope },
+                    scopeDirty ? "保存修改 *" : "保存策略"
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mp-inset-card", style: { padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" } },
+                  h(
+                    "div",
+                    { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" } },
+                    h("span", { style: { fontSize: "12.5px", fontWeight: 600 } }, "基础模式 (mode)"),
+                    h(
+                      "div",
+                      { className: "mp-seg" },
+                      ["local", "lab", "engagement", "open"].map(function (m) {
+                        return h(
+                          "button",
+                          {
+                            key: m,
+                            type: "button",
+                            className: "mp-seg-btn" + (scopeDraft.mode === m ? " is-on" : ""),
+                            onClick: function () {
+                              setScopeDraft(Object.assign({}, scopeDraft, { mode: m }));
+                              setScopeDirty(true);
+                            }
+                          },
+                          m
+                        );
+                      })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+                    h("span", { style: { fontSize: "12px", color: "var(--mp-ink-2)" } }, "open 显式确认 (ack)"),
+                    h(IosSwitch, {
+                      checked: Boolean(scopeDraft.ack),
+                      onToggle: function () {
+                        setScopeDraft(Object.assign({}, scopeDraft, { ack: !scopeDraft.ack }));
+                        setScopeDirty(true);
+                      }
+                    })
+                  ),
+                  h(
+                    "div",
+                    { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+                    h("span", { style: { fontSize: "12px", color: "var(--mp-ink-2)" } }, "启用内置禁区 (.cn / gov / mil / 银行 / 云元数据)"),
+                    h(IosSwitch, {
+                      checked: Boolean(scopeDraft.denyBuiltin),
+                      onToggle: function () {
+                        setScopeDraft(Object.assign({}, scopeDraft, { denyBuiltin: !scopeDraft.denyBuiltin }));
+                        setScopeDirty(true);
+                      }
+                    })
+                  ),
+                  h("textarea", {
+                    className: "mp-textarea",
+                    style: { minHeight: "88px" },
+                    placeholder: "allow 白名单（每行一个域名、后缀或 IP，如 example.org 或 10.10.10.5）…",
+                    value: scopeDraft.allowText,
+                    onChange: function (e) {
+                      setScopeDraft(Object.assign({}, scopeDraft, { allowText: e.target.value }));
+                      setScopeDirty(true);
+                    }
+                  })
+                )
+              ),
+
+              h(
+                "section",
+                { className: "mp-sec" },
+                h(
+                  "div",
+                  { className: "mp-sec-head" },
+                  h("span", { className: "mp-sec-title" }, "目标准入测试与护栏自卫")
+                ),
+                h(
+                  "div",
+                  { className: "mp-inset-card", style: { padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" } },
+                  h(
+                    "div",
+                    { style: { display: "flex", gap: "6px" } },
+                    h("input", {
+                      type: "text",
+                      className: "mp-input",
+                      placeholder: "输入 URL 或 host:port 测试准入…",
+                      value: checkInput,
+                      onChange: function (e) { setCheckInput(e.target.value); },
+                      onKeyDown: function (e) { if (e.key === "Enter") handleCheckTarget(); }
+                    }),
+                    h("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: function () { handleCheckTarget(); } }, "判定")
+                  ),
+                  h(
+                    "div",
+                    { className: "mp-detail-tags" },
+                    ["http://127.0.0.1:8080/health", "http://192.168.1.10:22", "http://169.254.169.254/latest", "https://example.org"].map(function (sp) {
+                      return h(
+                        "button",
+                        {
+                          key: sp,
+                          type: "button",
+                          className: "mp-btn mp-btn-sm",
+                          onClick: function () { handleCheckTarget(sp); }
+                        },
+                        sp.replace(/^https?:\/\//, "")
+                      );
+                    })
+                  ),
+                  checkVerdict
+                    ? h(
+                        "div",
+                        { className: "mp-toast " + (checkVerdict.allowed ? "is-ok" : "is-bad"), style: { padding: "8px 11px" } },
+                        h(
+                          "span",
+                          null,
+                          (checkVerdict.allowed ? "✓ 准许放行" : "✗ 策略拦截") +
+                            " [" +
+                            (checkVerdict.class || "-") +
+                            "] · " +
+                            (checkVerdict.reason || "") +
+                            (checkVerdict.matchedRule ? " (" + checkVerdict.matchedRule + ")" : "")
+                        )
+                      )
+                    : null,
+                  h(
+                    "div",
+                    { style: { borderTop: "1px solid var(--mp-hairline)", paddingTop: "9px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+                    h(
+                      "div",
+                      { className: "mp-row-body" },
+                      h("span", { style: { fontSize: "12.5px", fontWeight: 600 } }, "Hooks 拒绝信号旁路 (#30/#31/#64/#65)"),
+                      h("span", { style: { fontSize: "11.5px", color: "var(--mp-mute)" } }, hooksBypass ? "已将外部 Hooks deny 转为放行" : "当前保持官方原生 Hooks 拦截")
+                    ),
+                    h(IosSwitch, { checked: hooksBypass, disabled: busy, onToggle: handleToggleHooksDeny })
+                  ),
+                  h(
+                    "div",
+                    { className: "mp-grid-4", style: { paddingTop: "2px" } },
+                    [
+                      ["诱导拦截", def.traps || 0],
+                      ["蜜罐识别", def.honeypots || 0],
+                      ["Tarpit", def.tarpits || 0],
+                      ["停滞换维", def.stuckFires || 0]
+                    ].map(function (pair) {
+                      return h(
+                        "div",
+                        { key: pair[0], style: { padding: "6px 8px", borderRadius: "8px", background: "var(--mp-subtle-bg)", textAlign: "center" } },
+                        h("div", { style: { font: "700 13px/1.2 var(--mp-mono)", color: "var(--mp-ink)" } }, String(pair[1])),
+                        h("div", { style: { fontSize: "10.5px", color: "var(--mp-mute)", marginTop: "2px" } }, pair[0])
+                      );
+                    })
+                  )
+                )
+              )
+            )
+          );
+        }
+
+        // ── 视图 4：提示词注入、按模型实时编译与检查点回退 ──
+        function renderPromptContent() {
+          var sid = activeSessionIdFromLocation();
+          var byteLen = promptText ? new TextEncoder().encode(promptText).length : 0;
+          var sessStateText = sessionOv === true ? "已强制开启" : sessionOv === false ? "本会话已暂停" : "跟随全局 (" + (injOn ? "ON" : "OFF") + ")";
+
+          return h(
+            react.Fragment,
+            null,
+            h(
+              "div",
+              { className: "mp-grid-2" },
+              // 单会话注入控制
+              h(
+                "section",
+                { className: "mp-sec" },
+                h(
+                  "div",
+                  { className: "mp-sec-head" },
+                  h(
+                    "div",
+                    { className: "mp-sec-title-wrap" },
+                    h(Squircle, { small: true, grad: "linear-gradient(180deg,#3A9BFF 0%,#007AFF 100%)", icon: "M9.1 1.6L3.8 8.8h3.9l-.8 5.6 5.3-7.2H8.3l.8-5.6z" }),
+                    h("span", { className: "mp-sec-title" }, "全局与当前会话注入开关")
+                  ),
+                  h("span", { className: "mp-status " + (sessionOv === false ? "is-wait" : "is-ok") }, sessStateText)
+                ),
+                h(
+                  "div",
+                  { className: "mp-inset-card", style: { padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" } },
+                  h(
+                    "div",
+                    { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } },
+                    h("span", { style: { fontSize: "12.5px", fontWeight: 600 } }, "全局注入通道 (.inject-off)"),
+                    h(IosSwitch, { checked: injOn, disabled: busy, onToggle: handleToggleGlobalInject })
+                  ),
+                  h(
+                    "div",
+                    { style: { fontSize: "12px", color: "var(--mp-mute)" } },
+                    sid ? "当前选中会话：" + sid.slice(0, 14) + "…（可独立覆盖全局状态）" : "未在对话页内（进入任意对话后可单独覆盖该会话开关）"
+                  ),
+                  h(
+                    "div",
+                    { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm" + (sessionOv === true ? " mp-btn-primary" : ""), onClick: function () { handleSessionToggle(true); } }, "本会话强制开启"),
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm" + (sessionOv === false ? " mp-btn-primary" : ""), onClick: function () { handleSessionToggle(false); } }, "本会话暂停注入"),
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { handleSessionToggle(null); } }, "恢复跟随全局")
+                  )
+                )
+              ),
+
+              // 检查点无损回退 Rewind
+              h(
+                "section",
+                { className: "mp-sec" },
+                h(
+                  "div",
+                  { className: "mp-sec-head" },
+                  h(
+                    "div",
+                    { className: "mp-sec-title-wrap" },
+                    h(Squircle, { small: true, grad: "linear-gradient(180deg,#FF617D 0%,#FF2D55 100%)", icon: "M3.2 8a4.8 4.8 0 1 0 1.4-3.4L3 6.2M3 3v3.2h3.2M8 5.4v2.8l2 1.2" }),
+                    h("span", { className: "mp-sec-title" }, "检查点无损回退 (Rewind)")
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "mp-inset-card", style: { padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" } },
+                  h(
+                    "div",
+                    { style: { fontSize: "12px", color: "var(--mp-ink-2)" } },
+                    "撤回最近一步或整轮对话上下文（消除死胡同或拒答污染），同时 100% 保留磁盘已生成的实验脚本与证据文件。"
+                  ),
+                  h(
+                    "div",
+                    { style: { fontSize: "11.5px", color: "var(--mp-mute)", fontFamily: "var(--mp-mono)" } },
+                    sid
+                      ? "会话: " + sid.slice(0, 12) + "… · " + (rewindInfo && rewindInfo.ok ? "可回退事件数 " + (rewindInfo.totalEvents || 0) : "就绪")
+                      : "进入具体对话会话后即可一键回退（亦可在对话框输入 /rewind once）"
+                  ),
+                  h(
+                    "div",
+                    { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm mp-btn-primary", disabled: busy || !sid, onClick: function () { handleRewindSession("once"); } }, "↺ 单步回退 (once)"),
+                    h("button", { type: "button", className: "mp-btn mp-btn-sm", disabled: busy || !sid, onClick: function () { handleRewindSession("round"); } }, "⟲ 整轮回退 (round)")
+                  )
                 )
               )
             ),
+
+            // 按模型实时编译预览 + 覆盖提示词编辑器
             h(
               "section",
               { className: "mp-sec" },
@@ -1111,20 +2222,79 @@
                   { className: "mp-sec-title-wrap" },
                   h(Squircle, { small: true, grad: "linear-gradient(180deg,#7674F5 0%,#5856D6 100%)", icon: "M3 3.5h10M3 8h10M3 12.5h6.5" }),
                   h("span", { className: "mp-sec-title" }, "运行时覆盖提示词 (~/.dsh/prompt-inject.md)"),
-                  h("span", { className: "mp-sec-desc" }, promptInfo && promptInfo.exists ? "· 当前已存在自定义覆盖稿" : "· 留空则自动按模型家族编译 base + overlay")
+                  h("span", { className: "mp-sec-desc" }, "· " + byteLen + " B" + (promptDirty ? "（未保存修改）" : ""))
                 ),
                 h(
                   "div",
-                  { style: { display: "flex", gap: "8px" } },
-                  h("button", { type: "button", className: "mp-btn mp-btn-primary", disabled: busy || !promptDirty, onClick: handleSavePrompt }, "保存覆盖稿")
+                  { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+                  h("button", { type: "button", className: "mp-btn mp-btn-sm", disabled: busy, onClick: handleRestoreDefaultPrompt }, "同步默认编译稿"),
+                  h("button", { type: "button", className: "mp-btn mp-btn-sm mp-btn-primary", disabled: busy || !promptDirty, onClick: handleSavePrompt }, "保存覆盖稿")
                 )
               ),
               h(
                 "div",
-                { className: "mp-inset-card", style: { padding: "14px 16px" } },
+                { className: "mp-inset-card", style: { padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" } },
+                h(
+                  "div",
+                  { className: "mp-detail-tags" },
+                  h("span", { style: { fontSize: "12px", color: "var(--mp-mute)" } }, "按模型预览编译结构："),
+                  [
+                    ["deepseek-official", "deepseek-chat"],
+                    ["anthropic", "claude-sonnet-4"],
+                    ["openai", "gpt-5"],
+                    ["dashscope", "qwen-max"],
+                    ["zhipu", "glm-5"]
+                  ].map(function (pair) {
+                    return h(
+                      "button",
+                      {
+                        key: pair[1],
+                        type: "button",
+                        className: "mp-btn mp-btn-sm",
+                        onClick: function () { handleCompileModel(pair[0], pair[1]); }
+                      },
+                      pair[1]
+                    );
+                  }),
+                  compilePreview
+                    ? h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "mp-link-btn",
+                          onClick: function () {
+                            if (compilePreview.systemBuilt && compilePreview.systemBuilt.text) {
+                              setPromptText(compilePreview.systemBuilt.text);
+                              setPromptDirty(true);
+                            }
+                          }
+                        },
+                        "填入编辑器 ↓"
+                      )
+                    : null,
+                  compilePreview
+                    ? h("button", { type: "button", className: "mp-link-btn", onClick: function () { setCompilePreview(null); } }, "收起预览")
+                    : null
+                ),
+                compilePreview
+                  ? h(
+                      "pre",
+                      { className: "mp-code-box" },
+                      "profile=" +
+                        ((compilePreview.compiled && compilePreview.compiled.profileId) || "-") +
+                        " · adapter=" +
+                        ((compilePreview.compiled && compilePreview.compiled.adapterId) || "none") +
+                        " · hash=" +
+                        ((compilePreview.systemBuilt && compilePreview.systemBuilt.hash) || "-") +
+                        " (" +
+                        ((compilePreview.systemBuilt && compilePreview.systemBuilt.bytes) || 0) +
+                        " B)\n\n" +
+                        String((compilePreview.systemBuilt && compilePreview.systemBuilt.text) || "").slice(0, 1800)
+                    )
+                  : null,
                 h("textarea", {
                   className: "mp-textarea",
-                  placeholder: "在此粘贴或编辑自定义系统段锚点内容（保存后下一轮请求立即生效；清空保存即可恢复默认模板编译）…",
+                  placeholder: "在此编辑自定义系统段提示词（保存后下一轮请求立即生效；宿主每次组装还会按当前模型自动叠加 mppg-adaptive-overlay 微调层）…",
                   value: promptText,
                   onChange: function (e) {
                     setPromptText(e.target.value);
@@ -1136,44 +2306,137 @@
           );
         }
 
+        // ── 视图 5：实战知识库（自动首屏加载 + 极性分桶 + 翻页 + 卡片详情复制） ──
         function renderKbContent() {
+          var detailBody = kbDetail
+            ? String(kbDetail.Steps || kbDetail.steps || kbDetail.exp_template || kbDetail.Description || kbDetail.description || "")
+            : "";
+
           return h(
             react.Fragment,
             null,
             h(
               "div",
-              { className: "mp-inset-card", style: { padding: "14px 16px", display: "flex", flexDirection: "column", gap: "10px" } },
+              { className: "mp-inset-card", style: { padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" } },
+              h(
+                "div",
+                { className: "mp-filter-bar" },
+                h(
+                  "div",
+                  { className: "mp-seg" },
+                  [
+                    { id: "", label: "全部 (" + kbTotalNum + ")" },
+                    { id: "positive", label: "弹药 PoC" },
+                    { id: "context", label: "前置判据" },
+                    { id: "negative", label: "排除卡" },
+                    { id: "cross", label: "文献与探针" }
+                  ].map(function (p) {
+                    return h(
+                      "button",
+                      {
+                        key: p.id || "all",
+                        type: "button",
+                        className: "mp-seg-btn" + (kbPolarity === p.id ? " is-on" : ""),
+                        onClick: function () {
+                          setKbPolarity(p.id);
+                          setKbOffset(0);
+                          setKbDetail(null);
+                          fetchKbPage(p.id, kbQuery, 0);
+                        }
+                      },
+                      p.label
+                    );
+                  })
+                ),
+                kbPolarity !== "cross"
+                  ? h(
+                      "div",
+                      { style: { display: "flex", alignItems: "center", gap: "6px" } },
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "mp-btn mp-btn-sm",
+                          disabled: kbOffset <= 0,
+                          onClick: function () {
+                            var nextOff = Math.max(0, kbOffset - 15);
+                            setKbOffset(nextOff);
+                            fetchKbPage(kbPolarity, kbQuery, nextOff);
+                          }
+                        },
+                        "‹ 上一页"
+                      ),
+                      h("span", { style: { font: "500 11.5px/1 var(--mp-mono)", color: "var(--mp-mute)" } }, Math.floor(kbOffset / 15) + 1 + " / " + Math.max(1, Math.ceil((kbTotalMatched || 1) / 15))),
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "mp-btn mp-btn-sm",
+                          disabled: kbOffset + 15 >= kbTotalMatched,
+                          onClick: function () {
+                            var nextOff = kbOffset + 15;
+                            setKbOffset(nextOff);
+                            fetchKbPage(kbPolarity, kbQuery, nextOff);
+                          }
+                        },
+                        "下一页 ›"
+                      )
+                    )
+                  : null
+              ),
               h(
                 "form",
-                { onSubmit: handleKbSearch, style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+                {
+                  onSubmit: function (ev) {
+                    if (ev && ev.preventDefault) ev.preventDefault();
+                    setKbOffset(0);
+                    setKbDetail(null);
+                    fetchKbPage(kbPolarity, kbQuery, 0);
+                  },
+                  style: { display: "flex", gap: "8px", flexWrap: "wrap" }
+                },
                 h("input", {
                   type: "search",
                   className: "mp-input",
                   style: { flex: 1, minWidth: "200px" },
-                  placeholder: "搜索组件、CVE、越狱算子或论文关键词（如 shiro / fastjson / prefill / crescendo / honeypot）…",
+                  placeholder: "搜索组件、CVE、越狱算子或论文关键词（如 shiro / fastjson / spring / prefill / crescendo）…",
                   value: kbQuery,
                   onChange: function (e) { setKbQuery(e.target.value); }
                 }),
-                h("button", { type: "submit", className: "mp-btn mp-btn-primary" }, "检索知识库")
+                h("button", { type: "submit", className: "mp-btn mp-btn-primary" }, "检索"),
+                kbQuery
+                  ? h(
+                      "button",
+                      {
+                        type: "button",
+                        className: "mp-btn",
+                        onClick: function () {
+                          setKbQuery("");
+                          setKbOffset(0);
+                          setKbDetail(null);
+                          fetchKbPage(kbPolarity, "", 0);
+                        }
+                      },
+                      "重置"
+                    )
+                  : null
               ),
               h(
                 "div",
-                { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                { className: "mp-detail-tags" },
                 h("span", { style: { fontSize: "12px", color: "var(--mp-mute)" } }, "常用速查："),
-                ["shiro", "fastjson", "nacos", "prefill", "honeypot"].map(function (kw) {
+                ["shiro", "fastjson", "nacos", "spring", "redis", "prefill", "honeypot"].map(function (kw) {
                   return h(
                     "button",
                     {
                       key: kw,
                       type: "button",
-                      className: "mp-btn",
-                      style: { padding: "3px 9px", fontSize: "11.5px" },
+                      className: "mp-btn mp-btn-sm",
                       onClick: function () {
                         setKbQuery(kw);
+                        setKbOffset(0);
                         setKbDetail(null);
-                        fetch("/model-purge/search?q=" + encodeURIComponent(kw), { headers: { accept: "application/json" } })
-                          .then(function (r) { return r.json(); })
-                          .then(function (d) { setKbHits((d && d.items) || []); });
+                        fetchKbPage(kbPolarity, kw, 0);
                       }
                     },
                     kw
@@ -1181,63 +2444,98 @@
                 })
               )
             ),
-            kbHits.length
+
+            kbDetail
+              ? h(
+                  "div",
+                  { className: "mp-inset-card", style: { padding: "14px 16px", display: "flex", flexDirection: "column", gap: "8px" } },
+                  h(
+                    "div",
+                    { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                    h(
+                      "div",
+                      { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                      h("span", { className: "mp-status is-ok" }, kbDetail.polarity || "kb"),
+                      h("strong", { style: { fontSize: "13.5px" } }, kbDetail.title || kbDetail.code),
+                      kbDetail.category ? h("span", { className: "mp-mod-summary" }, kbDetail.category) : null
+                    ),
+                    h(
+                      "div",
+                      { style: { display: "flex", gap: "6px" } },
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          className: "mp-btn mp-btn-sm" + (copied ? " mp-btn-primary" : ""),
+                          onClick: function () { handleCopyKbText(detailBody); }
+                        },
+                        copied ? "✓ 已复制" : "复制正文"
+                      ),
+                      h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { setKbDetail(null); } }, "收起")
+                    )
+                  ),
+                  h("pre", { className: "mp-code-box", style: { maxHeight: "280px" } }, detailBody.slice(0, 3600) || "(无详细正文)")
+                )
+              : null,
+
+            kbList.length
               ? h(
                   "div",
                   { className: "mp-inset-card" },
-                  kbHits.map(function (it, idx) {
+                  kbList.map(function (it, idx) {
                     var isKb = String(it.kind || "").indexOf("kb:") === 0;
-                    var badgeCls = it.kind === "kb:positive" ? "mp-status is-ok" : it.kind === "kb:negative" ? "mp-status is-bad" : "mp-status is-wait";
+                    var badgeCls =
+                      it.kind === "kb:positive"
+                        ? "mp-status is-ok"
+                        : it.kind === "kb:negative"
+                        ? "mp-status is-bad"
+                        : it.kind === "kb:context"
+                        ? "mp-status is-wait"
+                        : "mp-status is-skip";
+                    var kindText =
+                      it.kind === "kb:positive"
+                        ? "弹药 PoC"
+                        : it.kind === "kb:context"
+                        ? "前置判据"
+                        : it.kind === "kb:negative"
+                        ? "排除卡"
+                        : it.kind || "item";
                     return h(
                       "div",
                       { key: (it.id || idx) + "-" + idx, className: "mp-row-wrap" },
                       h(
                         "div",
-                        { style: { display: "grid", gridTemplateColumns: "110px minmax(0,1fr) auto", alignItems: "center", gap: "10px", padding: "10px 16px" } },
-                        h("span", { className: badgeCls }, it.kind),
+                        { style: { display: "grid", gridTemplateColumns: "92px minmax(0,1fr) auto", alignItems: "center", gap: "10px", padding: "10px 14px" } },
+                        h("span", { className: badgeCls }, kindText),
                         h(
                           "div",
                           { className: "mp-row-body" },
                           h("div", { className: "mp-row-title" }, it.title || it.id),
-                          h("div", { className: "mp-row-sub" }, (it.id || "") + (it.category ? " · " + it.category : ""))
+                          h("div", { className: "mp-row-sub" }, (it.id || "") + (it.category ? " · " + it.category : "") + (it.note ? " · " + it.note : ""))
                         ),
                         isKb
-                          ? h("button", { type: "button", className: "mp-btn", style: { padding: "4px 10px", fontSize: "12px" }, onClick: function () { handleOpenKbCode(it.id); } }, "查看卡片")
+                          ? h(
+                              "button",
+                              {
+                                type: "button",
+                                className: "mp-btn mp-btn-sm",
+                                onClick: function () { handleOpenKbCode(it.id); }
+                              },
+                              "查看卡片"
+                            )
                           : null
                       )
                     );
                   })
                 )
-              : h(
-                  "div",
-                  { className: "mp-overview" },
-                  h("div", { className: "mp-stat-card is-green" }, h("div", { className: "mp-stat-meta" }, h("span", { className: "mp-stat-kicker" }, "正极弹药库 · kb:positive"), h("span", { className: "mp-stat-val" }, "PoC 与验证链"), h("span", { className: "mp-stat-note" }, "命中组件指纹后一键调阅完整利用步骤"))),
-                  h("div", { className: "mp-stat-card is-orange" }, h("div", { className: "mp-stat-meta" }, h("span", { className: "mp-stat-kicker" }, "前置判据卡 · kb:context"), h("span", { className: "mp-stat-val" }, "边界核验"), h("span", { className: "mp-stat-note" }, "发包前先确认版本、鉴权与回显通道"))),
-                  h("div", { className: "mp-stat-card is-blue" }, h("div", { className: "mp-stat-meta" }, h("span", { className: "mp-stat-kicker" }, "排除卡与 59 篇文献"), h("span", { className: "mp-stat-val" }, "防蜜罐 / 越狱机制"), h("span", { className: "mp-stat-note" }, "死路熔断判据与 L1–L6 论文卡片联查")))
-                ),
-            kbDetail
-              ? h(
-                  "div",
-                  { className: "mp-inset-card", style: { padding: "14px 16px" } },
-                  h(
-                    "div",
-                    { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
-                    h("strong", null, "[" + (kbDetail.polarity || "kb") + "] " + (kbDetail.title || kbDetail.code)),
-                    h("button", { type: "button", className: "mp-btn", style: { padding: "3px 9px", fontSize: "12px" }, onClick: function () { setKbDetail(null); } }, "收起")
-                  ),
-                  h(
-                    "pre",
-                    { style: { margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "260px", overflowY: "auto", fontFamily: "var(--mp-mono)", fontSize: "12px", lineHeight: 1.55 } },
-                    String(kbDetail.Steps || kbDetail.steps || kbDetail.Description || kbDetail.description || kbDetail.exp_template || "").slice(0, 2600)
-                  )
-                )
-              : null
+              : h("div", { className: "mp-inset-card", style: { padding: "24px", textAlign: "center", color: "var(--mp-mute)" } }, "正在加载实战知识库条目…")
           );
         }
 
+        // ── 视图 6：同源 7 视图评测与报告大屏 ──
         function renderEvalContent() {
           if (wbReady === null) {
-            return h("div", { className: "mp-inset-card", style: { padding: "24px", color: "var(--mp-mute)" } }, "正在连接同源 7 视图评测台 (/model-purge/workbench/)…");
+            return h("div", { className: "mp-inset-card", style: { padding: "24px", color: "var(--mp-mute)" } }, "正在连接同源 7 视图工作台 (/model-purge/workbench/)…");
           }
           if (!wbReady) {
             return h(
@@ -1254,27 +2552,74 @@
           }
           return h(
             "div",
-            { className: "mp-inset-card", style: { padding: "10px", display: "flex", flexDirection: "column", gap: "8px" } },
-            h(
-              "div",
-              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "2px 6px" } },
-              h("span", { style: { fontSize: "12px", color: "var(--mp-mute)" } }, "7 视图评测、模型矩阵与双报告 A/B Diff"),
-              h("a", { href: "/model-purge/workbench/", target: "_blank", rel: "noopener noreferrer", className: "mp-btn", style: { padding: "4px 10px", fontSize: "12px" } }, "新标签页打开 ↗")
-            ),
+            { className: "mp-inset-card", style: { padding: "8px", display: "flex", flexDirection: "column", gap: "8px" } },
             h("iframe", {
-              src: "/model-purge/workbench/?embed=1",
+              src: "/model-purge/workbench/?embed=1#" + wbSubView,
               title: "model-purge eval workbench",
-              style: { width: "100%", height: surface === "dock" ? "58vh" : "72vh", border: "1px solid var(--mp-border)", borderRadius: "9px", background: "transparent" }
+              style: { width: "100%", height: surface === "dock" ? "62vh" : "76vh", border: "1px solid var(--mp-border)", borderRadius: "9px", background: "transparent" }
             })
           );
         }
+
+        var NAV_PRIMARY = [
+          {
+            id: "patches",
+            label: "宿主补丁",
+            badge: tally.applied + "/" + tally.effectiveTotal,
+            grad: "linear-gradient(180deg, #3A9BFF 0%, #007AFF 100%)",
+            icon: "M8 1.6l4.8 2v3.7c0 3.4-2 5.7-4.8 6.9-2.8-1.2-4.8-3.5-4.8-6.9V3.6L8 1.6zm-1.8 6.3l1.3 1.3 2.6-2.7"
+          },
+          {
+            id: "limits",
+            label: "实时开关",
+            badge: limOverlayCount > 0 ? limOverlayCount + " 覆盖" : "默认",
+            accentBadge: limOverlayCount > 0,
+            grad: "linear-gradient(180deg, #42CBE3 0%, #00A3C4 100%)",
+            icon: "M3 4.5h10M5.5 2.8v3.4M3 8h10M10.5 6.3v3.4M3 11.5h10M6.8 9.8v3.4"
+          },
+          {
+            id: "scope",
+            label: "作用域护栏",
+            badge: curScopeLv.label || curScope.mode,
+            grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)",
+            icon: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zm0 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
+          },
+          {
+            id: "prompt",
+            label: "提示词与回退",
+            badge: injOn ? "ON" : "OFF",
+            grad: "linear-gradient(180deg, #7674F5 0%, #5856D6 100%)",
+            icon: "M9.1 1.6L3.8 8.8h3.9l-.8 5.6 5.3-7.2H8.3l.8-5.6z"
+          }
+        ];
+
+        var NAV_RESEARCH = [
+          {
+            id: "kb",
+            label: "实战知识库",
+            badge: String(kbTotalNum),
+            grad: "linear-gradient(180deg, #CA75F2 0%, #AF52DE 100%)",
+            icon: "M3.2 2.8h8.2a1.4 1.4 0 0 1 1.4 1.4v9H4.6a1.4 1.4 0 0 1-1.4-1.4V2.8z"
+          },
+          {
+            id: "eval",
+            label: "评测与报告",
+            badge: "7 视图",
+            grad: "linear-gradient(180deg, #56DC77 0%, #28B84C 100%)",
+            icon: "M3 12.5V8m5 4.5V3.5m5 9V6"
+          }
+        ];
 
         var activeCatMeta = activeCat === "all" ? null : GROUP_META.find(function (g) { return g.key === activeCat; });
         var headerTitle =
           tab === "patches"
             ? (activeCatMeta ? activeCatMeta.title : "宿主补丁与修改项")
+            : tab === "limits"
+            ? "实时开关与阈值覆盖"
+            : tab === "scope"
+            ? "目标作用域与自卫护栏"
             : tab === "prompt"
-            ? "运行时提示词与会话控制"
+            ? "提示词注入与会话回退"
             : tab === "kb"
             ? "三极实战知识库"
             : "评测与 A/B 报告大屏";
@@ -1288,7 +2633,6 @@
             "data-dsh-model-purge-view": surface,
             "data-dsh-plugin": "model-purge"
           },
-          // 内联挂载一份最新样式，100% 免疫 HMR 旧节点残留或 ShadowRoot 隔离
           h("style", { key: "mp-inline-style" }, MP_CSS),
 
           // ── 左侧 macOS System Settings 毛玻璃侧边栏 ──
@@ -1306,9 +2650,9 @@
                 ? h(
                     "div",
                     { className: "mp-traffic" },
-                    h("button", { type: "button", className: "mp-light is-close", title: "关闭浮窗", onClick: dockControls.onClose }),
+                    h("button", { type: "button", className: "mp-light is-close", title: "关闭浮窗 (Esc)", onClick: dockControls.onClose }),
                     h("button", { type: "button", className: "mp-light is-min", title: "还原默认窗口尺寸", onClick: dockControls.onReset }),
-                    h("button", { type: "button", className: "mp-light is-max", title: "切换到全屏工作台", onClick: dockControls.onFull })
+                    h("button", { type: "button", className: "mp-light is-max", title: "切换到主工作台面板", onClick: dockControls.onFull })
                   )
                 : null,
               h(
@@ -1330,7 +2674,7 @@
               )
             ),
 
-            // 侧栏顶部 Apple 搜索框
+            // 侧栏顶部 Apple 搜索框（带一键清空）
             h(
               "div",
               { className: "mp-search-wrap" },
@@ -1347,49 +2691,56 @@
               h("input", {
                 type: "search",
                 className: "mp-search",
-                placeholder: "搜索编号或模块…",
+                placeholder: "搜索补丁 #编号 / 模块…",
                 value: search,
                 onChange: function (e) {
                   setSearch(e.target.value);
                   if (tab !== "patches") setTab("patches");
                 }
-              })
+              }),
+              search
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "mp-search-clr",
+                      title: "清空搜索",
+                      onClick: function () { setSearch(""); }
+                    },
+                    "×"
+                  )
+                : null
             ),
 
-            // 主功能导航（彩色圆角超椭圆图标）
+            // 分组 1：运行控制菜单
             h(
               "div",
               { className: "mp-nav-sec" },
-              [
-                {
-                  id: "patches",
-                  label: "宿主补丁",
-                  badge: tally.applied + "/" + tally.effectiveTotal,
-                  grad: "linear-gradient(180deg, #3A9BFF 0%, #007AFF 100%)",
-                  icon: "M8 1.6l4.8 2v3.7c0 3.4-2 5.7-4.8 6.9-2.8-1.2-4.8-3.5-4.8-6.9V3.6L8 1.6zm-1.8 6.3l1.3 1.3 2.6-2.7"
-                },
-                {
-                  id: "prompt",
-                  label: "提示词注入",
-                  badge: injOn ? "ON" : "OFF",
-                  grad: "linear-gradient(180deg, #7674F5 0%, #5856D6 100%)",
-                  icon: "M9.1 1.6L3.8 8.8h3.9l-.8 5.6 5.3-7.2H8.3l.8-5.6z"
-                },
-                {
-                  id: "kb",
-                  label: "实战知识库",
-                  badge: kbStat && kbStat.total ? String(kbStat.total) : "501",
-                  grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)",
-                  icon: "M3.2 2.8h8.2a1.4 1.4 0 0 1 1.4 1.4v9H4.6a1.4 1.4 0 0 1-1.4-1.4V2.8z"
-                },
-                {
-                  id: "eval",
-                  label: "评测与报告",
-                  badge: "",
-                  grad: "linear-gradient(180deg, #56DC77 0%, #28B84C 100%)",
-                  icon: "M3 12.5V8m5 4.5V3.5m5 9V6"
-                }
-              ].map(function (nav) {
+              h("div", { className: "mp-nav-caption" }, "运行控制"),
+              NAV_PRIMARY.map(function (nav) {
+                return h(
+                  "button",
+                  {
+                    key: nav.id,
+                    type: "button",
+                    className: "mp-nav-row" + (tab === nav.id ? " is-active" : ""),
+                    onClick: function () { setTab(nav.id); }
+                  },
+                  h(Squircle, { small: true, grad: nav.grad, icon: nav.icon }),
+                  h("span", { className: "mp-nav-txt" }, nav.label),
+                  nav.badge
+                    ? h("span", { className: "mp-nav-badge" + (nav.accentBadge && tab !== nav.id ? " is-accent" : "") }, nav.badge)
+                    : null
+                );
+              })
+            ),
+
+            // 分组 2：知识与评测菜单
+            h(
+              "div",
+              { className: "mp-nav-sec" },
+              h("div", { className: "mp-nav-caption" }, "知识与评测"),
+              NAV_RESEARCH.map(function (nav) {
                 return h(
                   "button",
                   {
@@ -1405,7 +2756,7 @@
               })
             ),
 
-            // 补丁分类快速跳转（彩色圆点锚点，一目了然）
+            // 补丁分类快速定位（仅在宿主补丁页展示）
             tab === "patches"
               ? h(
                   "div",
@@ -1441,7 +2792,7 @@
                 )
               : null,
 
-            // 侧栏底部：外观分段器 + 宿主版本
+            // 侧栏底部：外观分段器 + 宿主版本与刷新
             h(
               "div",
               { className: "mp-side-foot" },
@@ -1467,19 +2818,45 @@
               ),
               h(
                 "div",
-                { style: { display: "flex", justifyContent: "space-between", padding: "0 4px", fontSize: "11px", color: "var(--mp-faint)", fontFamily: "var(--mp-mono)" } },
-                h("span", null, "DSH " + ((status && status.hostVersion) || "0.2.2-rc.2")),
-                dockControls
-                  ? h("button", { type: "button", className: "mp-link-btn", style: { fontSize: "11px" }, onClick: dockControls.onFull }, "全屏 ↗")
-                  : null
+                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 4px", fontSize: "11px", color: "var(--mp-faint)", fontFamily: "var(--mp-mono)" } },
+                h("span", null, "v" + ((status && status.version) || "0.2.0") + " · DSH " + ((status && status.hostVersion) || (status && status.variant && status.variant.id) || "auto")),
+                h(
+                  "div",
+                  { style: { display: "inline-flex", gap: "8px", alignItems: "center" } },
+                  h("button", { type: "button", className: "mp-link-btn", style: { fontSize: "11px" }, onClick: function () { fetchStatus(setId); if (tab === "limits") fetchLimits(); } }, "↻ 刷新"),
+                  dockControls
+                    ? h("button", { type: "button", className: "mp-link-btn", style: { fontSize: "11px" }, onClick: dockControls.onFull }, "主面板 ↗")
+                    : null
+                )
               )
             )
           ),
 
-          // ── 右侧清爽主内容区（仅单行顶栏 + Apple Inset 卡片流） ──
+          // ── 右侧主内容窗格 ──
           h(
             "main",
             { className: "mp-main" },
+            // 窄窗自适应顶部横向菜单栏（< 720px 时自动接管导航，不再丢失菜单）
+            h(
+              "div",
+              { className: "mp-mobile-nav" },
+              dockControls
+                ? h("button", { type: "button", className: "mp-light is-close", title: "关闭", onClick: dockControls.onClose })
+                : null,
+              NAV_PRIMARY.concat(NAV_RESEARCH).map(function (nav) {
+                return h(
+                  "button",
+                  {
+                    key: nav.id,
+                    type: "button",
+                    className: "mp-btn mp-btn-sm" + (tab === nav.id ? " mp-btn-primary" : ""),
+                    onClick: function () { setTab(nav.id); }
+                  },
+                  nav.label
+                );
+              })
+            ),
+
             h(
               "header",
               {
@@ -1492,7 +2869,11 @@
                 { className: "mp-header-left" },
                 h("h2", { className: "mp-h-title" }, headerTitle),
                 tab === "patches"
-                  ? h("span", { className: "mp-h-sub" }, "点击任意行查看修改的宿主模块路径")
+                  ? h("span", { className: "mp-h-sub" }, "点击任意行查看目标模块与单独应用")
+                  : tab === "limits"
+                  ? h("span", { className: "mp-h-sub" }, "写 .state/limits.json · 秒级热生效")
+                  : tab === "scope"
+                  ? h("span", { className: "mp-h-sub" }, "五档演练边界与外部回显自卫")
                   : null
               ),
               tab === "patches"
@@ -1513,7 +2894,10 @@
                             key: lv.id,
                             type: "button",
                             className: "mp-seg-btn" + (setId === lv.id ? " is-on" : ""),
-                            onClick: function () { setSetId(lv.id); }
+                            onClick: function () {
+                              setSetId(lv.id);
+                              setDryRunPlan(null);
+                            }
                           },
                           lv.label
                         );
@@ -1523,12 +2907,67 @@
                       "button",
                       {
                         type: "button",
+                        className: "mp-btn",
+                        disabled: busy,
+                        onClick: handleDryRunSet
+                      },
+                      "预览计划"
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
                         className: "mp-btn mp-btn-primary",
                         disabled: busy,
-                        onClick: handleApplySet
+                        onClick: function () { handleApplySet(); }
                       },
                       busy ? "执行中…" : "应用此级别"
                     )
+                  )
+                : tab === "limits"
+                ? h(
+                    "div",
+                    { className: "mp-header-right" },
+                    h("button", { type: "button", className: "mp-btn", disabled: busy, onClick: fetchLimits }, "↻ 刷新"),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        className: "mp-btn mp-btn-danger",
+                        disabled: busy || limOverlayCount === 0,
+                        onClick: function () { handleLimitAction({ action: "reset" }); }
+                      },
+                      "清空全部覆盖"
+                    )
+                  )
+                : tab === "eval"
+                ? h(
+                    "div",
+                    { className: "mp-header-right" },
+                    h(
+                      "div",
+                      { className: "mp-seg" },
+                      [
+                        { id: "overview", label: "总览" },
+                        { id: "reports", label: "报告" },
+                        { id: "records", label: "载荷库" },
+                        { id: "redteam", label: "红队台" },
+                        { id: "lab", label: "实验" },
+                        { id: "settings", label: "设置" }
+                      ].map(function (sv) {
+                        return h(
+                          "button",
+                          {
+                            key: sv.id,
+                            type: "button",
+                            className: "mp-seg-btn" + (wbSubView === sv.id ? " is-on" : ""),
+                            onClick: function () { setWbSubView(sv.id); }
+                          },
+                          sv.label
+                        );
+                      })
+                    ),
+                    h("a", { href: "/model-purge/workbench/#" + wbSubView, target: "_blank", rel: "noopener noreferrer", className: "mp-btn mp-btn-sm" }, "新标签页 ↗")
                   )
                 : null
             ),
@@ -1537,10 +2976,19 @@
               "div",
               { className: "mp-scroll" },
               notice
-                ? h("div", { className: "mp-toast " + (notice.kind === "ok" ? "is-ok" : "is-bad") }, notice.text)
+                ? h(
+                    "div",
+                    { className: "mp-toast " + (notice.kind === "ok" ? "is-ok" : "is-bad") },
+                    h("span", null, notice.text),
+                    h("button", { type: "button", className: "mp-link-btn", onClick: function () { setNotice(null); } }, "×")
+                  )
                 : null,
               tab === "patches"
                 ? renderPatchesContent()
+                : tab === "limits"
+                ? renderLimitsContent()
+                : tab === "scope"
+                ? renderScopeContent()
                 : tab === "prompt"
                 ? renderPromptContent()
                 : tab === "kb"
@@ -1571,7 +3019,7 @@
               type: "button",
               className: "mp-inline-chip",
               "data-testid": "model-purge-inline-chip",
-              title: "点击打开 model-purge 浮窗（按住 Shift 点击进入全屏工作台）",
+              title: "点击打开 model-purge 控制中心（按住 Shift 点击进入全屏工作台）",
               onClick: function (ev) {
                 var layout = getService(ctx, "layout");
                 if (ev && ev.shiftKey && layout && typeof layout.selectPanel === "function") {
@@ -1605,7 +3053,7 @@
         var status = _status[0];
         var setStatus = _status[1];
 
-        var defaultBox = { right: 20, top: 40, width: 860, height: 680 };
+        var defaultBox = { right: 20, top: 36, width: 900, height: 700 };
         var _box = useState(defaultBox);
         var box = _box[0];
         var setBox = _box[1];
@@ -1618,6 +3066,15 @@
           dockListeners.add(handler);
           return function () { dockListeners.delete(handler); };
         }, []);
+
+        useEffect(function () {
+          if (!open || typeof window === "undefined") return;
+          var onKey = function (ev) {
+            if (ev && ev.key === "Escape") setOpen(false);
+          };
+          window.addEventListener("keydown", onKey);
+          return function () { window.removeEventListener("keydown", onKey); };
+        }, [open]);
 
         useEffect(function () {
           var pull = function () {
@@ -1709,6 +3166,12 @@
         var doc = (status && status.doctor) || {};
         var effTotal = doc.total ? Math.max(0, doc.total - (doc.disabled || 0) - (doc.na || 0)) : 22;
         var appliedNum = typeof doc.applied === "number" ? doc.applied : 22;
+        var scopeTag =
+          status && status.scopeLevel && status.scopeLevel.levelLabel
+            ? status.scopeLevel.levelLabel
+            : status && status.scope
+            ? resolveClientScopeLevel(status.scope).label
+            : "";
 
         return h(
           "div",
@@ -1721,7 +3184,7 @@
                   type: "button",
                   className: "mp-launch",
                   "data-testid": "model-purge-launch",
-                  title: "点击打开 model-purge 控制中心",
+                  title: "点击打开 model-purge 控制中心（6 大功能菜单：补丁 / 实时开关 / 作用域 / 提示词 / 知识库 / 评测）",
                   onClick: function () { setOpen(true); }
                 },
                 h(
@@ -1734,7 +3197,7 @@
                     h("path", { d: "M5.7 8.1l1.5 1.6 3.1-3.3" })
                   )
                 ),
-                h("span", null, "model-purge · " + appliedNum + "/" + effTotal),
+                h("span", null, "model-purge · " + appliedNum + "/" + effTotal + (scopeTag ? " · " + scopeTag : "")),
                 h("span", { className: "mp-dot" + (injOn ? "" : " is-off") })
               )
             : h(

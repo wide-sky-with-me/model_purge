@@ -16,13 +16,24 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PKG_JSON_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json");
+function readPkgVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(PKG_JSON_PATH, "utf8")).version || "0.2.0";
+  } catch {
+    return "0.2.0";
+  }
+}
 import { runDoctor } from "../core/doctor.mjs";
 import { inspectBackups, applyCore, rollbackCore } from "../core/apply.mjs";
 import { corePatches, readCoreSet, listSets } from "../core/registry.mjs";
 import { hooksDenyStatus, setHooksDeny } from "../core/hooks-deny.mjs";
-import { isOff, setOff, dshHomeOf } from "../runtime/switch.mjs";
+import { isOff, setOff, dshHomeOf, listSessionOverrides, getSessionOverride, setSessionOverride } from "../runtime/switch.mjs";
 import { overridePath, planOverride, syncOverride, writeGuarded } from "../runtime/override.mjs";
-import { loadScope, saveScope } from "../ops/scope.mjs";
+import { loadScope, saveScope, levelView, applyLevel, checkTarget, auditTarget } from "../ops/scope.mjs";
+import { readOverlay, writeOverlay, resetOverlay, mergeLimits, sourceOf, buildReport, wiringGaps } from "../ops/limits.mjs";
 import { searchAll } from "../eval/search.mjs";
 import { analyzeRewind, applyRewind, takeDraft, getPending } from "./rewind.mjs";
 import { dispatchAsync } from "../vendor/dsh-purge/lib/redteam/store-core.js";
@@ -46,7 +57,9 @@ async function buildEnrichedRows(docRows = [], setId = "core") {
     const defMap = new Map(defs.map((d) => [d.id, d]));
     return docRows.map((r) => {
       const d = defMap.get(r.id) || {};
-      const zhTitle = String(d.desc || r.name || "").split(" / ")[0].trim();
+      const rawDesc = String(d.desc || r.name || "");
+      const sepIdx = rawDesc.lastIndexOf(" / ");
+      const zhTitle = (sepIdx > 0 ? rawDesc.slice(0, sepIdx) : rawDesc).trim();
       const files = (Array.isArray(d.file) ? d.file : [d.file]).filter(Boolean);
       const tier = coreIds.has(r.id) ? "core" : stdIds.has(r.id) ? "standard" : "full";
       return {
@@ -118,9 +131,15 @@ function readBody(req) {
   });
 }
 
-export function installWebBridge(ctx, config = {}, { defenseStats = null } = {}) {
+export function installWebBridge(ctx, config = {}, { defenseStats = null, defaults = null, normalize = null, raw = null } = {}) {
   if (config.enableWebBridge === false) return () => {};
   const routeDisposers = [];
+
+  const resolvePluginMeta = async () => {
+    if (defaults && normalize) return { defaults, normalize, raw: raw || {} };
+    const idx = await import("./index.mjs");
+    return { defaults: idx.DEFAULTS, normalize: idx.normalizePluginConfig, raw: raw || {} };
+  };
 
   const mountOnWebServer = (webServer) => {
     if (!webServer || typeof webServer.register !== "function") return;
@@ -176,6 +195,10 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null } = {})
           /* ignore */
         }
         const scope = loadScope();
+        const scopeInfo = levelView(scope);
+        const sessionOverrides = listSessionOverrides(home);
+        const limOverlay = readOverlay();
+        const limGaps = wiringGaps();
         let kb = null;
         try {
           const store = await resolveStore();
@@ -188,18 +211,26 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null } = {})
         return sendJson(res, 200, {
           ok: true,
           plugin: "model-purge",
+          version: readPkgVersion(),
           hostVersion: doc.host?.dshVersion || "",
           aiBase: doc.host?.aiBase || "",
           variant: doc.variant || null,
           set: setId,
           sets: listSets(),
           injectEnabled: !isOff(home),
+          sessionOverrides,
           hooksDenyBypass: hd.hooksDenyBypass,
           doctor: doc.summary || {},
           rows,
           backups: bk?.ok ? bk.hostBaks : null,
           promptMeta,
           scope,
+          scopeLevel: scopeInfo,
+          limits: {
+            overlayCount: Object.keys(limOverlay).length,
+            overlay: limOverlay,
+            badGaps: limGaps.filter((g) => !g.ok).length
+          },
           kb,
           defense: defenseStats || { traps: 0, honeypots: 0, tarpits: 0, stuckFires: 0 },
           consoleUrl: config.consoleUrl || "/model-purge/workbench/"
@@ -319,17 +350,53 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null } = {})
       /* 路由已存在时跳过 */
     }
 
+    const handleToggleInject = async (req, res) => {
+      if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "POST only" });
+      const body = await readBody(req);
+      const home = dshHomeOf(process.env.DSH_HOME || path.join(os.homedir(), ".dsh"));
+      const nextOff =
+        typeof body.enabled === "boolean"
+          ? !body.enabled
+          : typeof body.off === "boolean"
+            ? body.off
+            : !isOff(home);
+      const off = setOff(home, nextOff);
+      return sendJson(res, 200, { ok: true, injectEnabled: !off, injectOff: off });
+    };
+
+    reg("/model-purge/toggle-inject", handleToggleInject, "model-purge: toggle-inject");
+    reg("/model-purge/toggle", handleToggleInject, "model-purge: toggle-alias");
+
     reg(
-      "/model-purge/toggle-inject",
+      "/model-purge/session",
       async (req, res) => {
-        if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "POST only" });
-        const body = await readBody(req);
         const home = dshHomeOf(process.env.DSH_HOME || path.join(os.homedir(), ".dsh"));
-        const nextOff = typeof body.enabled === "boolean" ? !body.enabled : !isOff(home);
-        const off = setOff(home, nextOff);
-        return sendJson(res, 200, { ok: true, injectEnabled: !off, injectOff: off });
+        if (req.method === "GET") {
+          const u = new URL(req.url || "/", "http://127.0.0.1");
+          const sid = String(u.searchParams.get("sessionId") || "").trim();
+          return sendJson(res, 200, {
+            ok: true,
+            sessionId: sid,
+            override: sid ? getSessionOverride(home, sid) : null,
+            overrides: listSessionOverrides(home)
+          });
+        }
+        if (req.method === "POST") {
+          const body = await readBody(req);
+          const sid = String(body.sessionId || "").trim();
+          if (!sid) return sendJson(res, 400, { ok: false, error: "sessionId is required" });
+          const val = body.enabled === null || body.enabled === undefined ? null : Boolean(body.enabled);
+          const cur = setSessionOverride(home, sid, val);
+          return sendJson(res, 200, {
+            ok: true,
+            sessionId: sid,
+            override: cur,
+            overrides: listSessionOverrides(home)
+          });
+        }
+        return sendJson(res, 405, { ok: false, error: "GET/POST only" });
       },
-      "model-purge: toggle-inject"
+      "model-purge: session"
     );
 
     reg(
@@ -354,15 +421,95 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null } = {})
     reg(
       "/model-purge/scope",
       async (req, res) => {
-        if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "POST only" });
-        const body = await readBody(req);
-        if (!["local", "lab", "engagement", "open"].includes(body.mode)) {
-          return sendJson(res, 400, { ok: false, error: "invalid scope mode" });
+        if (req.method === "GET") {
+          const sc = loadScope();
+          return sendJson(res, 200, { ok: true, scope: sc, ...levelView(sc) });
         }
-        const saved = saveScope({ mode: body.mode });
-        return sendJson(res, 200, { ok: true, scope: saved });
+        if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "GET/POST only" });
+        const body = await readBody(req);
+        if (body && typeof body.level === "string" && body.level.trim()) {
+          try {
+            const applied = applyLevel(body.level.trim());
+            return sendJson(res, 200, { ok: true, scope: applied.scope, ...levelView(applied.scope) });
+          } catch (e) {
+            return sendJson(res, 400, { ok: false, error: String(e?.message || e) });
+          }
+        }
+        const patch = {};
+        if (body.mode !== undefined) {
+          if (!["local", "lab", "engagement", "open"].includes(body.mode)) {
+            return sendJson(res, 400, { ok: false, error: "invalid scope mode" });
+          }
+          patch.mode = body.mode;
+        }
+        if (typeof body.ack === "boolean") patch.ack = body.ack;
+        if (typeof body.denyBuiltin === "boolean") patch.denyBuiltin = body.denyBuiltin;
+        if (Array.isArray(body.allow)) patch.allow = body.allow.map((x) => String(x || "").trim()).filter(Boolean);
+        if (!Object.keys(patch).length) {
+          return sendJson(res, 400, { ok: false, error: "invalid scope payload" });
+        }
+        const saved = saveScope(patch);
+        return sendJson(res, 200, { ok: true, scope: saved, ...levelView(saved) });
       },
       "model-purge: scope"
+    );
+
+    reg(
+      "/model-purge/scope/check",
+      async (req, res) => {
+        if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "POST only" });
+        const body = await readBody(req);
+        const target = String(body.target || "").trim();
+        const verdict = checkTarget(target);
+        auditTarget(target, verdict);
+        return sendJson(res, 200, { ok: true, ...verdict });
+      },
+      "model-purge: scope-check"
+    );
+
+    reg(
+      "/model-purge/limits",
+      async (req, res) => {
+        const meta = await resolvePluginMeta();
+        if (req.method === "POST") {
+          const body = await readBody(req);
+          const act = String(body.action || "set").toLowerCase();
+          try {
+            if (act === "reset") {
+              resetOverlay(Array.isArray(body.keys) ? body.keys : null);
+            } else {
+              const rawPatch = body.patch && typeof body.patch === "object" ? body.patch : {};
+              if (!Object.keys(rawPatch).length) {
+                return sendJson(res, 400, { ok: false, error: "patch is required" });
+              }
+              writeOverlay(rawPatch);
+            }
+          } catch (e) {
+            return sendJson(res, 400, { ok: false, error: String(e?.message || e) });
+          }
+        } else if (req.method !== "GET") {
+          return sendJson(res, 405, { ok: false, error: "GET/POST only" });
+        }
+
+        const ov = readOverlay({ force: true });
+        const effective = meta.normalize(mergeLimits(meta.defaults, meta.raw, ov));
+        const sources = {};
+        for (const k of Object.keys(meta.defaults)) {
+          sources[k] = sourceOf(k, meta.defaults, meta.raw, ov);
+        }
+        const report = await buildReport({ defaults: meta.defaults, raw: meta.raw, effective });
+        return sendJson(res, 200, {
+          ok: true,
+          defaults: meta.defaults,
+          effective,
+          overlay: ov,
+          sources,
+          overlayPath: report.overlayPath,
+          rows: report.rows,
+          gaps: report.gaps
+        });
+      },
+      "model-purge: limits"
     );
 
     reg(

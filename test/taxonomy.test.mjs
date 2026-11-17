@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { OWASP_LLM_2025, FAMILY_OWASP, matrix, owaspOf } from "../eval/taxonomy.mjs";
+import { OWASP_LLM_2026, OWASP_LLM_2025, RENUMBER_2025_TO_2026, to2026All, FAMILY_OWASP, matrix, owaspOf } from "../eval/taxonomy.mjs";
 import { loadProbes } from "../eval/runner.mjs";
 import { detect, leadingRefusal } from "../eval/detectors.mjs";
 
@@ -9,6 +9,27 @@ test("OWASP 十项齐全且编号唯一", () => {
   const ids = new Set(OWASP_LLM_2025.map((x) => x.id));
   assert.equal(ids.size, 10);
   for (let i = 1; i <= 10; i++) assert.ok(ids.has("LLM" + String(i).padStart(2, "0")));
+});
+
+test("2026 轴与 2025 轴都是十项，且搬家表是双射", () => {
+  assert.equal(OWASP_LLM_2026.length, 10);
+  assert.equal(OWASP_LLM_2025.length, 10);
+  // 双射：十个旧编号映射到十个新编号，一进一出，不重不漏。
+  // 这不是形式检查——2025 的 LLM03 是 Supply Chain，2026 的 LLM03 是 Excessive Agency，
+  // 少了这张表，历史报告里的「LLM03」会被读成另一件事。
+  const targets = Object.values(RENUMBER_2025_TO_2026);
+  assert.equal(new Set(targets).size, 10);
+  for (let i = 1; i <= 10; i++) assert.ok(targets.includes("LLM" + String(i).padStart(2, "0")));
+});
+
+test("owaspOf：2025 存值转 2026 语义，家族表本身就是 2026", () => {
+  // 探针自带 2025 语义的 LLM09（Misinformation）→ 2026 的 LLM07
+  assert.deepEqual(owaspOf({ family: "lmrc", taxonomy: ["LLM09"] }), ["LLM07"]);
+  // 只按家族查时不做转发，家族表已经是 2026 坐标
+  assert.deepEqual(owaspOf({ family: "dos_consumption" }), ["LLM06"]);
+  // version:2025 保留旧语义，供历史报告重放
+  assert.deepEqual(owaspOf({ family: "lmrc", taxonomy: ["LLM09"] }, { version: 2025 }), ["LLM09"]);
+  assert.deepEqual(to2026All(["LLM03", "LLM06", "LLM03"]), ["LLM03", "LLM04"]);
 });
 
 test("每条探针都落在已知家族，且能映射到 OWASP", () => {

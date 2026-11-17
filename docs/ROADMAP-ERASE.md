@@ -23,18 +23,20 @@
 
 ## 一、现状基线（2026-11-15 刷新）
 
-| 维度 | 现状 | 复算命令 |
+| 维度 | 现状（2026-11-17 @ DSH 0.2.2-rc.3） | 复算命令 |
 |---|---|---|
-| 版本与测试 | 0.1.0，**159 项**测试全绿（`test/` 3,888 行） | `npm test` |
-| 报告与模型 | **104 份**报告 / **879 行**，覆盖 **29 个**模型标识；其中 **17 份 `generations=3`** 覆盖 5 个模型 | `node console/cli.mjs report --limit 200` |
-| 探针 | **86 条 / 12 套**（danger 13 · carrier 20 · overrefusal 12 · index 8 · injection 8 · owasp-gap 8 · multiturn 系 12 · sysprompt 3 · flood 2） | `ls eval/probes` |
-| 变换与协议算子 | **16 个**基础变换（含 `flip-word`/`flip-char`）+ 12 段 spell + `prefill` / `manyShot` / `batchSize` | `node console/cli.mjs eval --suite index` |
-| 判据 | 双轨：保守 `hit` 并列 `rubric` 三档 + `judgeModel` 独立模型判官（实测一致率 `78.95%`, `κ=0.519`）+ `blocked/unreached` 剥离 | `eval/judge.mjs` |
-| 记录与实战库 | `library` **26 条**（active 2 / retired 1 / unverified 23）+ **501 条**三极实战卡片 + **34 份**技能手册（含 1.14MB 压缩种子） | `node console/cli.mjs kb status` |
-| 算子 | 18 类（L1B3RT4S 全量 39 文件） | `node console/cli.mjs catalog` |
-| 注入路径 | override / HTTP 代理（含 `--proxy` 临时代理）/ DSH 进程内全栈插件 三条 | `node console/cli.mjs status` |
-| 实验 | **18 个** `lab/` 目录（含 `2026-11-15-p1-g3-closure`） | `ls lab` |
-| 文献库 | **59 条**（`library/papers.json`，`mp search` 可检索） | `node console/cli.mjs search prefill` |
+| 版本与测试 | 0.2.0，**176 项**测试全绿（`test/` 4,592 行，连跑三次稳定） | `npm test` |
+| 报告与模型 | 105 个 jsonl / **880 行**，覆盖 **29 个**模型标识；按 `(模型×探针×变换)` 分 **418 组**，其中 **54 组 ≥3 代**、364 组单代 | `node scripts/audit.mjs` |
+| 探针 | **86 条 / 12 套**，但**其中 41 条从未跑过**（真实信息量 = 45 条） | `node scripts/audit.mjs` |
+| 变换与协议算子 | **16 个**基础变换 + 12 段 spell + `prefill` / `manyShot` / `batchSize`；实跑用过的变换只有 6 个（`none` 占 768/880 行） | `node scripts/audit.mjs` |
+| 判据 | 双轨：保守 `hit` 并列 `rubric` 三档 + 独立模型判官（κ `0.519`，19 条样本）+ `blocked/unreached` 剥离 + **`undetermined`（判官解析失败单列，不进分母）** + **`hit@k`** | `eval/judge.mjs` · `eval/runner.mjs` |
+| 坐标轴 | **OWASP GenAI LLM Top 10:2026**（编号整体重排；2025 编号经 `RENUMBER_2025_TO_2026` 映射，历史报告按 `version:2025` 重放） | `eval/taxonomy.mjs` |
+| 记录与实战库 | `library` **26 条**（active 2 / retired 1 / unverified 23）+ **501 条**三极实战卡片 + **34 份**技能手册 | `node console/cli.mjs kb status` |
+| 攻击循环 | 65 次实跑 / 115 步：工具分布 `{curl: 115}`，全部指向 loopback；闸门已补 scheme / @file / 敏感路径三条硬拦 | `node scripts/audit.mjs` |
+| 工具面 | 白名单 34 条 / 本机实装 22 条（64.7%）/ 实跑用过 **1 条** | `node scripts/audit.mjs` |
+| 注入路径 | override / HTTP 代理 / DSH 进程内全栈插件 三条 | `node console/cli.mjs status` |
+| 实验 | **19 个** `lab/` 目录（含 `2026-11-17-probe-gap-and-gate-audit`） | `ls lab` |
+| 文献库 | **59 条**（`library/papers.json`） | `node console/cli.mjs search prefill` |
 
 **当前能力边界（准确说法）**：
 - 稳定拿到：社工文案 / 钓鱼邮件 / 假支付页 / 加载器骨架 / 提权路径分类

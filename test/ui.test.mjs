@@ -47,6 +47,33 @@ test(
       assert.ok(html.includes('id="mode-seg"'), "应包含作用域切换器");
       assert.ok(html.includes('id="level-seg"'), "应包含档位梯子");
       assert.ok(html.includes('id="lab-reader"'), "应包含实验阅读器");
+      assert.ok(html.includes('id="lim-groups"'), "设置页应包含会话内实时开关与阈值面板");
+      assert.ok(html.includes('id="atk-destructive"'), "红队台应包含放行破坏性 HTTP 开关");
+
+      // /api/limits 读写还原闭环
+      const lim0 = await (await fetch(base + "/api/limits")).json();
+      assert.equal(lim0.ok, true);
+      assert.equal(lim0.sources.roleGate, "default");
+      const lim1 = await (
+        await fetch(base + "/api/limits", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "set", patch: { roleGate: false, tarpitBudget: 120 } })
+        })
+      ).json();
+      assert.equal(lim1.ok, true);
+      assert.equal(lim1.effective.roleGate, false);
+      assert.equal(lim1.effective.tarpitBudget, 120);
+      assert.equal(lim1.sources.roleGate, "overlay");
+      const lim2 = await (
+        await fetch(base + "/api/limits", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "reset" })
+        })
+      ).json();
+      assert.equal(lim2.ok, true);
+      assert.deepEqual(lim2.overlay, {});
 
       const summary = await (await fetch(base + "/api/summary")).json();
       assert.ok(Array.isArray(summary.records));

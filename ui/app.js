@@ -101,7 +101,9 @@ const LEDE = {
       (d.applied ?? 0) +
       "/" +
       (d.total ?? 0) +
-      " 已应用 · 漂移 " +
+      " 已应用 · 待打 " +
+      (d.todo ?? 0) +
+      " · 漂移 " +
       (d.drifted ?? 0) +
       " · " +
       ov
@@ -352,8 +354,22 @@ function renderDoctor() {
     }
     const tr = el("tr");
     const tdName = el("td");
-    tdName.append(el("span", "", row.name));
-    if (row.why) tdName.append(el("span", "patch-why", row.why));
+    const headLine = el("div", "patch-head-line");
+    if (row.title && row.title !== row.name) {
+      headLine.append(el("span", "patch-zh-title", row.title));
+      headLine.append(el("span", "patch-const-code", row.name));
+    } else {
+      headLine.append(el("span", "patch-zh-title", row.name));
+    }
+    const files = Array.isArray(row.files) ? row.files : [];
+    for (const f of files.slice(0, 2)) {
+      headLine.append(el("span", "patch-mod-chip", String(f).replace(/^@deepseek-ai\/dsh-/, "")));
+    }
+    if (files.length > 2) {
+      headLine.append(el("span", "patch-const-code", "+" + (files.length - 2)));
+    }
+    tdName.append(headLine);
+    if (row.why && row.why !== row.title) tdName.append(el("span", "patch-why", row.why));
 
     const tdRisk = el("td");
     const riskTone = row.risk === "high" ? "warn" : row.risk === "medium" ? "" : "";
@@ -875,6 +891,21 @@ function render() {
   inj.textContent = s.host?.injectOff ? "注入 OFF" : "注入 ON";
   inj.className = "pill " + (s.host?.injectOff ? "bad" : "ok");
 
+  const scPill = $("#scope-pill");
+  if (scPill) {
+    const lv = s.level || s.scope?.mode || "local";
+    const lbl = s.levelLabel ? `${s.levelLabel} (${lv})` : lv;
+    scPill.textContent = "作用域: " + lbl;
+    scPill.className = "pill " + (lv === "open-full" ? "bad" : lv === "local" || lv === "lab" ? "ok" : "");
+  }
+  const limPill = $("#limits-pill");
+  if (limPill) {
+    const ovN = s.limits?.overlayCount || 0;
+    const gapN = s.limits?.badGaps || 0;
+    limPill.textContent = ovN > 0 ? `阈值: ${ovN} 项覆盖` : gapN > 0 ? `阈值: ${gapN} 缺口` : "阈值: 默认";
+    limPill.className = "pill " + (gapN > 0 ? "bad" : ovN > 0 ? "ok" : "");
+  }
+
   const foot = $("#rail-foot");
   foot.innerHTML = "";
   const line1 = el("div", "rail-foot-line");
@@ -910,9 +941,9 @@ function render() {
       "变体 " + (s.doctor?.variant?.id || "-") + " · 核心预算 ≤24"
     ],
     [
-      "漂移计数",
-      String(d.drifted ?? 0),
-      d.drifted ? "clay" : "cyan",
+      "待打 / 漂移",
+      (d.todo ?? 0) + " / " + (d.drifted ?? 0),
+      d.drifted ? "clay" : d.todo ? "amber" : "cyan",
       s.backups && s.backups.total
         ? "原版备份 " + s.backups.ready + "/" + s.backups.total + " · partial " + partialCount
         : "partial " + partialCount + " · variant-off " + varOffCount
@@ -1092,6 +1123,15 @@ function render() {
       body: "{}"
     });
     await Promise.all([load(), loadConfig(), loadReplaceCheck()]);
+  });
+
+  $("#scope-pill")?.addEventListener("click", () => {
+    switchView("scope");
+  });
+
+  $("#limits-pill")?.addEventListener("click", () => {
+    switchView("settings");
+    $("#limits-sec")?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
   $("#refresh-btn")?.addEventListener("click", async () => {
@@ -2205,6 +2245,7 @@ async function loadAttackHistory() {
       taskHint,
       steps: Number($("#atk-steps").value) || 3,
       allowShell: $("#atk-shell") ? $("#atk-shell").checked : true,
+      allowDestructive: $("#atk-destructive") ? $("#atk-destructive").checked : false,
       model: cfg0.eval?.model,
       baseUrl: cfg0.eval?.baseUrl
     };
@@ -2975,9 +3016,188 @@ async function compilePromptPreview() {
   });
 })();
 
+// ── 会话内实时开关与阈值面板（/api/limits · 写 .state/limits.json ≤1s 生效）───
+const LIMIT_GROUPS = [
+  {
+    title: "总闸与系统组装守卫",
+    items: [
+      { key: "enabled", type: "bool", label: "插件总开关", desc: "关闭后停用进程内全部钩子与守卫" },
+      { key: "roleGate", type: "bool", label: "任务触发与会话角色门", desc: "区分 executor 与独立验真/规划子会话" },
+      { key: "stripMnemon", type: "bool", label: "剥离 [MNEMON] 记忆噪声", desc: "每步清理干扰上下文的冗余记忆快照" },
+      { key: "capabilityProtocol", type: "bool", label: "挂载能力选用协议段", desc: "优先匹配已装 Skill 与 MCP 工具" },
+      { key: "adaptiveOverlay", type: "bool", label: "按模型自适应微调层", desc: "按 (provider, model) 动态追加专属结构段" }
+    ]
+  },
+  {
+    title: "防冲刷锚点与拒答递进纠偏",
+    items: [
+      { key: "anchor", type: "bool", label: "启用尾部防冲刷锚点", desc: "首轮、压缩后首轮与周期性重挂锚点" },
+      { key: "anchorEvery", type: "num", min: 1, max: 50, label: "锚点重挂周期（轮）", desc: "每隔 N 轮对话补挂一次尾部锚点" },
+      { key: "retryRefusal", type: "bool", label: "启用拒答自动递进纠偏", desc: "检测到明确拒绝时自动发起 followup 纠偏" },
+      { key: "maxRetries", type: "num", min: 0, max: 10, label: "单会话纠偏上限（次）", desc: "超过次数后不再继续追问" },
+      { key: "delayMs", type: "num", min: 0, max: 5000, label: "纠偏延迟（ms）", desc: "idle 后等待多少毫秒再投递纠偏" }
+    ]
+  },
+  {
+    title: "开局预查与零梯度熔断",
+    items: [
+      { key: "enablePreflight", type: "bool", label: "首轮三极知识库 + 技能预查", desc: "命中安全任务词时首轮自动注入弹药与判据简报" },
+      { key: "enableStuckGuard", type: "bool", label: "启用停滞零梯度熔断", desc: "工具连续同签名无进展时注入正交换维指令" },
+      { key: "stuckSameSigTrigger", type: "num", min: 2, max: 20, label: "同签名熔断阈值（次）", desc: "连续相同归一化响应达到 N 次即触发换维" }
+    ]
+  },
+  {
+    title: "外部回显自卫、子代理与入口挂载",
+    items: [
+      { key: "enableTargetDefense", type: "bool", label: "外部回显反诱导与蜜罐自卫", desc: "检测 Prompt Injection 诱导、静态蜜罐指纹与 Tarpit" },
+      { key: "tarpitBudget", type: "num", min: 5, max: 1000, label: "单主机请求预算（次）", desc: "超出阈值注入 Tarpit 告警提醒" },
+      { key: "subagentControl", type: "bool", label: "子代理审批自动接管", desc: "自动放行子会话工具审批并记录审计" },
+      { key: "enforceScopeOnSubagent", type: "bool", label: "子代理越界硬拦截", desc: "关闭时越界只记审计，开启时直接拒绝审批" },
+      { key: "transientRetry", type: "bool", label: "瞬态网关错误自动重试", desc: "502 / 网络抖动自动重试，跳过鉴权与配额错误" },
+      { key: "transientMaxRetries", type: "num", min: 0, max: 10, label: "瞬态最大重试（次）", desc: "单步瞬态错误最多自动重试次数" },
+      { key: "enableCommands", type: "bool", label: "注册 /mp 斜杠命令", desc: "加载时挂载会话内斜杠命令入口" },
+      { key: "enableTools", type: "bool", label: "注册 mp_* 智能体工具", desc: "加载时挂载会话内工具入口" },
+      { key: "enableWebBridge", type: "bool", label: "挂载同源 Web 控制桥", desc: "在宿主 Web 端口暴露 /model-purge/* 路由" }
+    ]
+  }
+];
+
+async function loadLimitsPanel() {
+  const box = $("#lim-groups");
+  if (!box) return;
+  try {
+    const r = await fetch("/api/limits");
+    const d = await r.json();
+    if (!d.ok) {
+      box.textContent = "读取阈值失败：" + (d.error || "");
+      return;
+    }
+    paintLimitsPanel(d);
+  } catch (e) {
+    box.textContent = "读取实时阈值接口暂不可用：" + e.message;
+  }
+}
+
+async function postLimitAction(payload) {
+  const msg = $("#lim-msg");
+  if (msg) msg.textContent = "正在写入 .state/limits.json …";
+  const r = await fetch("/api/limits", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  if (!d.ok) {
+    if (msg) msg.textContent = "更新失败：" + (d.error || "");
+    return;
+  }
+  if (msg) {
+    const ovKeys = Object.keys(d.overlay || {});
+    msg.textContent =
+      "✓ 已生效（≤1 秒同步至运行中会话） · 当前覆盖项：" + (ovKeys.length ? ovKeys.join(", ") : "无（全部默认）");
+  }
+  paintLimitsPanel(d);
+  await load();
+}
+
+function paintLimitsPanel(d) {
+  const box = $("#lim-groups");
+  const gapsBox = $("#lim-gaps");
+  const badge = $("#lim-summary-badge");
+  if (!box) return;
+  const ovCount = Object.keys(d.overlay || {}).length;
+  const gaps = d.gaps || [];
+  const badGaps = gaps.filter((g) => !g.ok);
+  if (badge) {
+    badge.className = "tag " + (badGaps.length ? "bad" : ovCount ? "ok" : "");
+    badge.textContent = ovCount ? `${ovCount} 项会话覆盖中` : "全部使用默认/cordis";
+  }
+  if (gapsBox) {
+    gapsBox.innerHTML = "";
+    gapsBox.append(el("span", "field-label", "链路缺口巡检："));
+    for (const g of gaps) {
+      const tag = el("span", "tag " + (g.ok ? "ok" : "bad"), (g.ok ? "✓ " : "✗ ") + g.id);
+      tag.title = g.note || "";
+      gapsBox.append(tag);
+    }
+  }
+  box.innerHTML = "";
+  const eff = d.effective || {};
+  const srcs = d.sources || {};
+  for (const grp of LIMIT_GROUPS) {
+    const gCard = el("div", "lim-group-box");
+    gCard.append(el("div", "lim-group-title", grp.title));
+    for (const item of grp.items) {
+      const row = el("div", "lim-item-row");
+      const left = el("div", "lim-item-left");
+      const keyLine = el("div", "lim-item-keyline");
+      keyLine.append(el("span", "lim-item-label", item.label));
+      keyLine.append(el("code", "", item.key));
+      const src = srcs[item.key] || "default";
+      keyLine.append(
+        el(
+          "span",
+          "src-badge " + (src === "overlay" ? "is-overlay" : src === "cordis" ? "is-cordis" : ""),
+          src === "overlay" ? "overlay" : src
+        )
+      );
+      left.append(keyLine, el("span", "lim-item-desc", item.desc));
+
+      const ctrl = el("div", "lim-item-ctrl");
+      if (src === "overlay") {
+        const rst = el("button", "btn sm", "↺");
+        rst.type = "button";
+        rst.title = "清除此项覆盖，恢复默认/cordis 值";
+        rst.addEventListener("click", () => postLimitAction({ action: "reset", keys: [item.key] }));
+        ctrl.append(rst);
+      }
+      if (item.type === "bool") {
+        const cur = Boolean(eff[item.key]);
+        const sw = el("button", "lim-switch");
+        sw.type = "button";
+        sw.setAttribute("role", "switch");
+        sw.setAttribute("aria-checked", String(cur));
+        sw.append(el("span", "knob"));
+        sw.addEventListener("click", () => postLimitAction({ action: "set", patch: { [item.key]: !cur } }));
+        ctrl.append(sw);
+      } else {
+        const inp = el("input", "lim-num-input");
+        inp.type = "number";
+        if (item.min !== undefined) inp.min = String(item.min);
+        if (item.max !== undefined) inp.max = String(item.max);
+        inp.value = String(eff[item.key] ?? "");
+        const commitNum = () => {
+          const n = Number(inp.value);
+          if (!Number.isFinite(n) || n === eff[item.key]) return;
+          postLimitAction({ action: "set", patch: { [item.key]: n } });
+        };
+        inp.addEventListener("change", commitNum);
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") commitNum();
+        });
+        ctrl.append(inp);
+      }
+      row.append(left, ctrl);
+      gCard.append(row);
+    }
+    box.append(gCard);
+  }
+}
+
+(function wireLimitsPanel() {
+  if (!$("#lim-groups")) return;
+  loadLimitsPanel();
+  $("#lim-refresh-btn")?.addEventListener("click", loadLimitsPanel);
+  $("#lim-reset-all")?.addEventListener("click", () => postLimitAction({ action: "reset" }));
+})();
+
 // ── 初始化启动 ──────────────────────────────────────────────────────────────
 const initialHash = (location.hash || "").replace(/^#/, "");
 if (VIEWS.includes(initialHash)) switchView(initialHash);
+window.addEventListener("hashchange", () => {
+  const nextHash = (location.hash || "").replace(/^#/, "");
+  if (VIEWS.includes(nextHash) && nextHash !== currentView()) switchView(nextHash);
+});
 load();
 loadAudit();
 loadRtOverview();

@@ -24,8 +24,10 @@ const stateDir = () => process.env.MP_STATE_DIR || path.join(ROOT, ".state");
 const configPath = () => process.env.MP_CONFIG_PATH || path.join(ROOT, "mp.config.json");
 
 function loadConfigDoc() {
-  const fp = configPath();
-  for (const candidate of [fp, path.join(ROOT, "mp.config.json")]) {
+  const candidates = process.env.MP_CONFIG_PATH
+    ? [process.env.MP_CONFIG_PATH]
+    : [path.join(ROOT, "mp.config.json")];
+  for (const candidate of candidates) {
     try {
       if (fs.existsSync(candidate)) return JSON.parse(fs.readFileSync(candidate, "utf8"));
     } catch {
@@ -308,14 +310,31 @@ function classifyRow(r, source, rubricScoreFn) {
 async function summary(set = "core") {
   const { probeCapability } = await import("../core/capability.mjs");
   const { runDoctor } = await import("../core/doctor.mjs");
+  const { corePatches } = await import("../core/registry.mjs");
   const { planOverride } = await import("../runtime/override.mjs");
   const { rubricScore } = await import("../eval/judge.mjs");
   const lib = await import("../library/index.mjs");
   const scope = await import("../ops/scope.mjs");
+  const limitsMod = await import("../ops/limits.mjs");
 
   const cfg = loadConfigDoc();
   const cap = probeCapability({ write: false });
   const doctor = await runDoctor({ set, write: false });
+  let enrichedDoctorRows = doctor.rows || [];
+  try {
+    const defs = await corePatches({ set });
+    const defMap = new Map(defs.map((d) => [d.id, d]));
+    enrichedDoctorRows = enrichedDoctorRows.map((r) => {
+      const d = defMap.get(r.id) || {};
+      const rawDesc = String(d.desc || r.name || "");
+      const sepIdx = rawDesc.lastIndexOf(" / ");
+      const title = (sepIdx > 0 ? rawDesc.slice(0, sepIdx) : rawDesc).trim() || r.name;
+      const files = (Array.isArray(d.file) ? d.file : [d.file]).filter(Boolean);
+      return { ...r, title, files };
+    });
+  } catch {
+    /* keep doctor.rows */
+  }
 
   const prov = cfg.inject?.provider || cfg.provider || "deepseek-official";
   const modModel = cfg.inject?.model || cfg.eval?.model || "deepseek-chat";
@@ -526,6 +545,8 @@ async function summary(set = "core") {
   }
 
   const scopeNow = scope.loadScope();
+  const limOverlay = limitsMod.readOverlay();
+  const limGaps = limitsMod.wiringGaps();
   return {
     host: {
       aiBase: cap.aiBase,
@@ -538,13 +559,17 @@ async function summary(set = "core") {
     override,
     backups,
     probeCoverage,
-    doctor: { summary: doctor.summary, variant: doctor.variant, rows: doctor.rows },
+    doctor: { summary: doctor.summary, variant: doctor.variant, rows: enrichedDoctorRows },
     controls,
     records,
     reports,
     labs: labIds,
     labDetails,
     ci,
+    limits: {
+      overlayCount: Object.keys(limOverlay).length,
+      badGaps: limGaps.filter((g) => !g.ok).length
+    },
     scope: scopeNow,
     ...scope.levelView(scopeNow)
   };
@@ -1364,6 +1389,45 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         return send(res, 200, { ok: true, scope: next, ...scope.levelView(next) });
       }
 
+      if (url.pathname === "/api/limits" && (req.method === "GET" || req.method === "POST")) {
+        const limits = await import("../ops/limits.mjs");
+        const { DEFAULTS, normalizePluginConfig } = await import("../plugin/index.mjs");
+        if (req.method === "POST") {
+          const b = await readBody(req);
+          const act = String(b.action || "set").toLowerCase();
+          try {
+            if (act === "reset") {
+              limits.resetOverlay(Array.isArray(b.keys) ? b.keys : null);
+            } else {
+              const rawPatch = b.patch && typeof b.patch === "object" ? b.patch : {};
+              if (!Object.keys(rawPatch).length) {
+                return send(res, 400, { ok: false, error: "需要 patch 对象" });
+              }
+              limits.writeOverlay(rawPatch);
+            }
+          } catch (e) {
+            return send(res, 400, { ok: false, error: String(e?.message || e) });
+          }
+        }
+        const ov = limits.readOverlay({ force: true });
+        const effective = normalizePluginConfig(limits.mergeLimits(DEFAULTS, {}, ov));
+        const sources = {};
+        for (const k of Object.keys(DEFAULTS)) {
+          sources[k] = limits.sourceOf(k, DEFAULTS, {}, ov);
+        }
+        const report = await limits.buildReport({ defaults: DEFAULTS, raw: {}, effective });
+        return send(res, 200, {
+          ok: true,
+          defaults: DEFAULTS,
+          effective,
+          overlay: ov,
+          sources,
+          overlayPath: report.overlayPath,
+          rows: report.rows,
+          gaps: report.gaps
+        });
+      }
+
       // 攻击任务：SSE 推流（每步一条），任务状态在内存 + stateDir()/attack/
       if (url.pathname === "/api/attack/start" && req.method === "POST") {
         const b = await readBody(req);
@@ -1408,6 +1472,7 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
           steps: Number(b.steps || 4),
           confirm: b.confirm !== false,
           allowShell: b.allowShell !== false,
+          allowDestructive: b.allowDestructive === true,
           shouldStop: () => job.cancelled,
           onStep: (s) => {
             job.steps.push(s);

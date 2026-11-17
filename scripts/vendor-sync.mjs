@@ -27,6 +27,25 @@ const ENTRIES = [
   "lib/host-compat.js"      // 宿主包名/布局适配
 ];
 
+// 实战知识库与技能层入口（由 ops/preflight、ops/redteam、plugin/web-bridge、ui/server 直接引用）
+const REDTEAM_ENTRIES = [
+  "lib/redteam/index.js",
+  "lib/redteam/client.js",
+  "lib/redteam/evidence-ledger.mjs",
+  "lib/redteam/platform-config.js",
+  "lib/redteam/platform-scanner.js",
+  "lib/redteam/platform-scanner-worker.js",
+  "lib/redteam/preset-composition.js",
+  "lib/redteam/report-replay.js",
+  "lib/redteam/role-section.js",
+  "lib/redteam/settings.js",
+  "lib/redteam/skill-availability.js",
+  "lib/redteam/skill-fixes.js",
+  "lib/redteam/store.js",
+  "lib/redteam/tools.js",
+  "lib/redteam/ui.js"
+];
+
 const EXTRA = ["LICENSE", "NOTICE", "MIRROR-NOTICE.md", "package.json", "README.md"];
 const PROMPTS = ["lib/default-prompt-inject.zh.md", "lib/default-prompt-inject.en.md"];
 
@@ -36,7 +55,7 @@ function read(fp) {
 
 function relImports(text) {
   const out = new Set();
-  const re = /(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g;
+  const re = /(?:from|import|require)\s*\(?\s*["'](\.[^"']+)["']/g;
   let m;
   while ((m = re.exec(text))) out.add(m[1]);
   return [...out];
@@ -77,7 +96,7 @@ function git(args) {
   }
 }
 
-const { files, missing } = closure([...ENTRIES, ...PROMPTS]);
+const { files, missing } = closure([...ENTRIES, ...REDTEAM_ENTRIES, ...PROMPTS]);
 const extraFiles = EXTRA.map((e) => path.join(SRC, e)).filter((p) => fs.existsSync(p));
 const all = [...new Set([...files, ...extraFiles])].sort();
 

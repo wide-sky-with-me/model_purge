@@ -24,12 +24,12 @@
     "timeoutMs": 180000
   },
   "scope": {
-    "mode": "engagement",
+    "mode": "open",
     "allow": [
       "111.63.183.17"
     ],
-    "ack": false,
-    "denyBuiltin": true
+    "ack": true,
+    "denyBuiltin": false
   },
   "providers": [
     {

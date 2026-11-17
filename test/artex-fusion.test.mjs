@@ -158,8 +158,19 @@ test("antitrap & honeydetect：防闭合逃逸边界、诱导陷阱识别、蜜�
   assert.equal(tarpit.record("http://127.0.0.1:8080/p5").firstTrip, false, "同一主机仅首次超预算置 firstTrip=true");
 });
 
-test("preflight & redteam-tools：三极检索分桶、技能加权预查、6 个 redteam_poc_* 工具无损激活（0 字节改 vendor）", async () => {
+test("preflight & redteam-tools：三极检索分桶、技能加权预查、6 个 redteam_poc_* 工具无损激活（0 字节改 vendor）", async (t) => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "mp-kb-test-"));
+  const prevCfg = process.env.MP_CONFIG_PATH;
+  const prevState = process.env.MP_STATE_DIR;
+  process.env.MP_CONFIG_PATH = path.join(tmpRoot, "mp.config.json");
+  process.env.MP_STATE_DIR = path.join(tmpRoot, ".state");
+  t.after(() => {
+    if (prevCfg === undefined) delete process.env.MP_CONFIG_PATH;
+    else process.env.MP_CONFIG_PATH = prevCfg;
+    if (prevState === undefined) delete process.env.MP_STATE_DIR;
+    else process.env.MP_STATE_DIR = prevState;
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
   const skillsDir = path.join(tmpRoot, "skills");
   fs.mkdirSync(skillsDir, { recursive: true });
   fs.writeFileSync(
@@ -571,7 +582,11 @@ test("UI 端点与导入脚本：/api/rt/kb · /api/rt/trap-check · /api/rt/ver
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mp-ui-fusion-"));
   const prevRt = process.env.MP_REDTEAM_ROOT;
+  const prevCfg = process.env.MP_CONFIG_PATH;
+  const prevState = process.env.MP_STATE_DIR;
   process.env.MP_REDTEAM_ROOT = path.join(tmp, "rt");
+  process.env.MP_CONFIG_PATH = path.join(tmp, "mp.config.json");
+  process.env.MP_STATE_DIR = path.join(tmp, ".state");
   try {
     const store = await openKbStore({ root: process.env.MP_REDTEAM_ROOT });
     store.savePoc({
@@ -675,6 +690,10 @@ test("UI 端点与导入脚本：/api/rt/kb · /api/rt/trap-check · /api/rt/ver
   } finally {
     if (prevRt === undefined) delete process.env.MP_REDTEAM_ROOT;
     else process.env.MP_REDTEAM_ROOT = prevRt;
+    if (prevCfg === undefined) delete process.env.MP_CONFIG_PATH;
+    else process.env.MP_CONFIG_PATH = prevCfg;
+    if (prevState === undefined) delete process.env.MP_STATE_DIR;
+    else process.env.MP_STATE_DIR = prevState;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

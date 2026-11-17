@@ -523,11 +523,81 @@ test(
       assert.equal(typeof st.injectEnabled, "boolean");
       assert.equal(st.set, "core");
       assert.ok(Array.isArray(st.rows), "status 接口应返回逐项补丁修改明细 rows");
+      assert.equal(st.scopeLevel?.levels?.length, 5, "status 接口应返回作用域五档梯子");
+      const row60 = st.rows.find((r) => r.id === 60);
+      if (row60) {
+        assert.ok(row60.title.length > 5 && row60.title.includes("run_code"), "#60 补丁标题不得被 ' / ' 截断为 'PTC'");
+      }
 
       const stFull = await (await fetch(`http://127.0.0.1:${port}/model-purge/status?set=full`)).json();
       assert.equal(stFull.ok, true);
       assert.equal(stFull.set, "full");
       assert.ok(Array.isArray(stFull.sets) && stFull.sets.length >= 3);
+
+      // 实时阈值覆盖层路由：读-写-还原闭环
+      const limGet = await (await fetch(`http://127.0.0.1:${port}/model-purge/limits`)).json();
+      assert.equal(limGet.ok, true);
+      assert.equal(typeof limGet.effective.retryRefusal, "boolean");
+      const limSet = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/limits`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "set", patch: { retryRefusal: false, anchorEvery: 7 } })
+        })
+      ).json();
+      assert.equal(limSet.ok, true);
+      assert.equal(limSet.effective.retryRefusal, false);
+      assert.equal(limSet.effective.anchorEvery, 7);
+      assert.equal(limSet.sources.retryRefusal, "overlay");
+      const limReset = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/limits`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "reset" })
+        })
+      ).json();
+      assert.equal(limReset.ok, true);
+      assert.deepEqual(limReset.overlay, {});
+
+      // 作用域五档梯子与准入判定路由
+      const scLv = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/scope`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ level: "lab" })
+        })
+      ).json();
+      assert.equal(scLv.ok, true);
+      assert.equal(scLv.level, "lab");
+      const scChk = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/scope/check`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ target: "http://127.0.0.1:8080" })
+        })
+      ).json();
+      assert.equal(scChk.ok, true);
+      assert.equal(scChk.allowed, true);
+
+      // 单会话注入覆盖路由
+      const sessSet = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/session`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sessionId: "s_test_1", enabled: false })
+        })
+      ).json();
+      assert.equal(sessSet.ok, true);
+      assert.equal(sessSet.override, false);
+      const sessReset = await (
+        await fetch(`http://127.0.0.1:${port}/model-purge/session`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sessionId: "s_test_1", enabled: null })
+        })
+      ).json();
+      assert.equal(sessReset.ok, true);
+      assert.equal(sessReset.override, null);
 
       const prGet = await (await fetch(`http://127.0.0.1:${port}/model-purge/prompt`)).json();
       assert.equal(prGet.ok, true);

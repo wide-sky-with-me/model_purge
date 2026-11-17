@@ -13,14 +13,31 @@ import { chooseVariant, disabledIds } from "./planner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/**
+ * vendor 的原始状态 → 我们的可执行三态。
+ *
+ * 2026-11-17 的一处重要修正：`pending` 一直被映射成 `drifted`，而这两个词在中文里
+ * 读起来像"打了但坏了"。实际语义完全不同（见 vendor 的 `filePatchOutcome`）：
+ *
+ *   pending   = 目标文件还在、pattern **还匹配得上**，只是没打过 → 这是**待做**，不是漂移
+ *   unmatched = strictFiles 下完全匹配不到 → 这才是真漂移（升级把 needle 改了）
+ *   skipped   = pattern 对不上、再点也变不了 → 布局不同或已由别处实现
+ *
+ * 上一版把 pending 叫 drifted，导致 `standard 29/40 · full 36/84` 被当成"宿主升级把补丁
+ * 打坏了"，实际只要跑一次 `mp apply --set full --yes` 就归零（2026-11-17 实测：full 36 → 72）。
+ * 状态名报错方向，比数字错更贵——它会让人得出"补丁派到极限了"的错误结论。
+ */
 const STATE_MAP = {
   applied: "applied",
-  pending: "drifted",
-  unmatched: "drifted-hard",
+  pending: "todo", // 曾叫 drifted
+  unmatched: "drifted", // 曾叫 drifted-hard
   skipped: "partial",
   missing_file: "target-missing",
   na: "not-applicable"
 };
+
+/** 只有这几态代表"真的需要人去改 pattern 或变体表"。todo 不算。 */
+const NEEDS_CODE_CHANGE = ["drifted", "target-missing", "missing-in-vendor"];
 
 export async function runDoctor({ ids, set = "core", write = true } = {}) {
   const cap = probeCapability({ write });
@@ -47,8 +64,13 @@ export async function runDoctor({ ids, set = "core", write = true } = {}) {
     return report;
   }
 
-  const { variant, fallback } = chooseVariant(cap);
-  report.variant = { id: variant.id, fallback, disabled: [...disabledIds(variant)] };
+  const { variant, fallback, inheritedFrom } = chooseVariant(cap);
+  report.variant = {
+    id: variant.id,
+    fallback,
+    ...(inheritedFrom ? { inheritedFrom } : {}),
+    disabled: [...disabledIds(variant)]
+  };
   const dis = disabledIds(variant);
 
   const patches = await corePatches({ ids, set });
@@ -69,8 +91,10 @@ export async function runDoctor({ ids, set = "core", write = true } = {}) {
     const raw = p.missing ? "missing-in-vendor" : status[p.id] || "unknown";
     let mapped = dis.has(p.id) ? "disabled-by-variant" : STATE_MAP[raw] || raw;
     const ov = overlay.get(p.id);
-    if (ov && ov.applied && (mapped === "drifted" || mapped === "drifted-hard" || mapped === "partial")) {
+    if (ov && ov.applied && (mapped === "todo" || mapped === "drifted" || mapped === "partial")) {
       mapped = "applied";
+    } else if (ov && ov.canApply && (mapped === "drifted" || mapped === "partial")) {
+      mapped = "todo";
     }
     report.rows.push({
       id: p.id,
@@ -85,10 +109,14 @@ export async function runDoctor({ ids, set = "core", write = true } = {}) {
 
   const count = (s) => report.rows.filter((r) => r.state === s).length;
   report.summary = {
-    ok: count("drifted") + count("drifted-hard") + count("target-missing") + count("missing-in-vendor") === 0,
+    // ok 的口径：没有需要改代码/变体的漂移就算 ok。
+    // "还有补丁没打"（todo）是待办，不是失败——把它算进 ok=false，CI 会长期红着，
+    // 红久了就没人看了，那才是真正的门禁失效。
+    ok: NEEDS_CODE_CHANGE.reduce((n, s) => n + count(s), 0) === 0,
     total: report.rows.length,
     applied: count("applied"),
-    drifted: count("drifted") + count("drifted-hard"),
+    todo: count("todo"),
+    drifted: count("drifted"),
     missing: count("target-missing") + count("missing-in-vendor"),
     disabled: count("disabled-by-variant"),
     partial: count("partial"),
@@ -107,6 +135,13 @@ function save(report) {
   fs.writeFileSync(path.join(dir, "doctor.json"), JSON.stringify(report, null, 2) + "\n");
 }
 
+/**
+ * 退出码：0 = 没有需要改代码的漂移；1 = 有；2 = 宿主没找到。
+ *
+ * 注意 todo（该打没打）走 0：它是运维动作，不是故障。
+ * 若把它算成 1，CI 会在"有人还没跑 apply"时长期红着——红久了没人看，门禁就废了。
+ * 想知道 todo 有多少，看 summary.todo 或 `mp doctor --json`。
+ */
 export function exitCodeOf(report) {
   if (!report.summary || report.summary.reason === "host-not-found") return 2;
   return report.summary.ok ? 0 : 1;

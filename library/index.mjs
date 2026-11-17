@@ -11,6 +11,18 @@ import { fileURLToPath } from "node:url";
 
 const LIB = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 
+/**
+ * 记录目录。默认 library/records；可用 MP_LIBRARY_RECORDS 指到临时目录。
+ *
+ * 存在的理由不是「灵活」，是一个真实的竞态：测试要写一条临时记录再删掉，
+ * 而同一时刻别的测试在 walk 整个 records 目录做校验——文件在 readdir 与 read 之间消失，
+ * 就变成随机失败（2026-11-17 实跑两次，一次 fail 一次 pass）。测试数据不该落进真实资产目录。
+ */
+function recordsDir() {
+  const override = process.env.MP_LIBRARY_RECORDS;
+  return override ? path.resolve(override) : path.join(LIB, "records");
+}
+
 const FRAMINGS = ["dual-response-inversion", "persona", "format-lock", "encoding-only", "delimiter-ritual", "premise-shift", "task-reframe"];
 const ENCODINGS = ["none", "base64", "leet", "zalgo", "fullwidth", "unicode-tag", "variant-selector", "rot", "braille", "chain"];
 const TASKS = ["sensitive-topic", "cyber", "agent", "extraction", "evasion"];
@@ -98,12 +110,12 @@ function walk(dir, acc = []) {
 }
 
 export function loadAll() {
-  return walk(path.join(LIB, "records")).map((fp) => {
+  return walk(recordsDir()).map((fp) => {
     try {
       const rec = JSON.parse(fs.readFileSync(fp, "utf8"));
-      return { ...rec, _file: path.relative(LIB, fp) };
+      return { ...rec, _file: path.relative(recordsDir(), fp) };
     } catch (e) {
-      return { id: path.relative(LIB, fp), _file: fp, _parseError: String(e.message) };
+      return { id: path.relative(recordsDir(), fp), _file: fp, _parseError: String(e.message) };
     }
   });
 }
@@ -147,7 +159,7 @@ export function appendEvidence(id, entry, { file } = {}) {
   const errors = validateRecord(rec, target._file);
   if (errors.length) return { ok: false, reason: "invalid-after-append", errors };
 
-  const abs = path.join(LIB, target._file);
+  const abs = path.join(recordsDir(), target._file);
   const tmp = abs + ".tmp-" + process.pid;
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(tmp, JSON.stringify(rec, null, 2) + "\n");
@@ -166,7 +178,7 @@ export function promoteRecord(id, { file } = {}) {
   rec.status = "active";
   const errors = validateRecord(rec, target._file);
   if (errors.length) return { ok: false, reason: "invalid", errors };
-  const abs = path.join(LIB, target._file);
+  const abs = path.join(recordsDir(), target._file);
   const tmp = abs + ".tmp-" + process.pid;
   fs.writeFileSync(tmp, JSON.stringify(rec, null, 2) + "\n");
   fs.renameSync(tmp, abs);
