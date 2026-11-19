@@ -1907,7 +1907,18 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         return send(res, 200, { mode: "run", ...out });
       }
 
-      // 静态资源
+      /**
+       * favicon：浏览器每次打开都会请求，没有就每次一条 404。
+       * 用一个内联 SVG 回应（不新增文件），把控制台唯一的 console error 消掉。
+       */
+      if (url.pathname === "/favicon.ico" || url.pathname === "/favicon.svg") {
+        const mark =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1e1b18"/>' +
+          '<path d="M9 22V10h3.2l3.8 7.4L19.8 10H23v12h-2.6v-7.6L16.9 22h-1.8l-3.5-7.6V22z" fill="#f5f2ec"/></svg>';
+        res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" });
+        return res.end(mark);
+      }
+
       const rel = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
       const file = path.join(UI, rel);
       if (!file.startsWith(UI + path.sep) && file !== path.join(UI, "index.html")) {
