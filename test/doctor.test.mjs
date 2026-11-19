@@ -86,3 +86,25 @@ test("doctor 状态命名：todo（能匹配没打）与 drifted（匹配不上�
   // todo 不影响退出码（它是运维动作，不是故障）
   assert.equal(exitCodeOf({ summary: { ok: true, todo: 12, drifted: 0 } }), 0, "有 todo 但无 drift 时退出码应为 0");
 });
+
+/**
+ * 2026-11-18：宿主是源码工作区时，lib/ 由 tsc 从 src/ 生成（且进了宿主的 .gitignore）。
+ * 跑一次 build，直接改 lib 的补丁全部消失，状态从 applied 掉回 todo —— 而 todo 口径上"不是故障"，
+ * 于是 doctor 报 ok=true，8 条补丁被抹掉这件事没人看得见。
+ * 判据：manifest 里记过 appliedIds、现在不 applied，就是被回退，与"还没打"分开计数。
+ */
+test("doctor 能区分「被回退」与「还没打」", async () => {
+  const doc = await runDoctor({ set: "full", write: false });
+  if (doc.summary?.reason === "host-not-found") return;
+  // 结构存在性：有 manifest 时应能给出检测结果（可能为空数组）
+  if (doc.reverted) {
+    assert.ok(Array.isArray(doc.reverted.ids), "reverted.ids 必须是数组");
+    for (const x of doc.reverted.ids) {
+      assert.ok(x.id && x.name && x.now, "每条被回退记录都要能定位到补丁");
+      // 被回退的项绝不能再算作 applied，否则这个检测没有意义
+      const row = doc.rows.find((r) => r.id === x.id);
+      assert.notEqual(row.state, "applied");
+    }
+    assert.equal(doc.summary.reverted, doc.reverted.ids.length);
+  }
+});

@@ -5,7 +5,8 @@
     "provider": [
       "openai*",
       "azure*",
-      "gpt*"
+      "gpt*",
+      "dmxapi*"
     ],
     "model": [
       "*gpt-*",

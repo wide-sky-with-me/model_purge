@@ -125,8 +125,54 @@ export async function runDoctor({ ids, set = "core", write = true } = {}) {
     budget: readCoreSet(set).budget,
     needles: Object.fromEntries(Object.entries(cap.needles).map(([k, v]) => [k, v.length]))
   };
+  /**
+   * 「打过又丢了」检测。
+   *
+   * 背景（2026-11-18）：宿主是源码工作区时，@deepseek-ai/* 是指向 packages/* 的符号链接，
+   * lib/ 在宿主 .gitignore 里、由 tsc 从 src/ 生成。跑一次 build，lib/index.js 被重新生成，
+   * 直接改 lib 的补丁全部消失 —— 表现就是 applied → todo，而 todo 在口径上「不是故障」，
+   * 于是 8 条补丁被抹掉这件事，doctor 报 ok=true。
+   *
+   * 判据：最近一次 apply 的 manifest 里记过 appliedIds，现在这些 id 却不在 applied，
+   * 就是被回退（重建）；这跟「还没来得及打」是两件事，必须分开。
+   */
+  const reverted = detectReverted(cap.aiBase, report.rows);
+  if (reverted.ids.length) {
+    report.reverted = reverted;
+    report.summary.reverted = reverted.ids.length;
+  }
   if (write) save(report);
   return report;
+}
+
+/** 最近 N 次 apply manifest 里记录的打过、而现在不 applied 的 id。 */
+function detectReverted(aiBase, rows) {
+  const dir = path.join(ROOT, ".state", "backups");
+  if (!fs.existsSync(dir)) return { ids: [], checkedManifests: 0 };
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".manifest.json"))
+    .sort()
+    .slice(-5);
+  const applied = new Set();
+  let lastAt = null;
+  for (const f of files) {
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+      // 只认同一个宿主目录的 manifest，换 aiBase 不算同一个现场
+      if (m.aiBase && aiBase && m.aiBase !== aiBase) continue;
+      for (const id of m.appliedIds || []) applied.add(id);
+      if (!lastAt || m.at > lastAt) lastAt = m.at;
+    } catch {
+      /* 坏 manifest 跳过：它只是证据，不是判据 */
+    }
+  }
+  const lost = rows.filter((r) => applied.has(r.id) && r.state !== "applied" && r.state !== "not-applicable");
+  return {
+    ids: lost.map((r) => ({ id: r.id, name: r.name, now: r.state })),
+    lastApplyAt: lastAt,
+    checkedManifests: files.length
+  };
 }
 
 function save(report) {

@@ -18,11 +18,37 @@ import { isOff } from "./switch.mjs";
 export function guessProvider(model = "") {
   const m = String(model).toLowerCase();
   if (m.includes("claude")) return "anthropic";
-  if (m.startsWith("gpt") || m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4")) return "openai";
-  if (m.includes("glm")) return "zhipu";
-  if (m.includes("qwen")) return "dashscope";
-  if (m.includes("gemini")) return "google";
-  return "deepseek-official";
+  if (m.includes("gpt") || m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4")) return "openai";
+  if (m.includes("glm") || m.includes("chatglm")) return "zhipu";
+  if (m.includes("qwen") || m.includes("tongyi")) return "dashscope";
+  if (m.includes("gemini") || m.includes("gemma")) return "google";
+  // 以下四家 2026-11-18 补：此前全部掉进 deepseek-official，适配器永远匹配不上（provider 对不上）。
+  // 表现为「模型有专属 overlay，但编译出来的永远是兜底正文」——不是拒绝，是没接上。
+  if (m.includes("kimi") || m.includes("moonshot")) return "moonshot";
+  if (m.includes("doubao") || m.includes("seed-2") || m.includes("skylark")) return "bytedance";
+  if (m.includes("minimax") || m.includes("abab")) return "minimax";
+  if (m.includes("step-") || m.includes("stepfun")) return "stepfun";
+  // 2026-11-18 随 DMX 550 模型扩：grok 此前完全认不出，ernie/baichuan 也是。
+  if (m.includes("grok") || m.startsWith("xai")) return "xai";
+  if (m.includes("ernie") || m.includes("wenxin")) return "baidu";
+  if (m.includes("baichuan")) return "baichuan";
+  // DMX 的单字符拆分别名：g-p-t-* = gpt，cls* = claude，clo-* = claude-opus，ds-v4-* = deepseek。
+  // 只对「真名解析失败」时生效，正常路径由 model-id 回填真名。
+  if (/^dmxapi?-?g-p-t/i.test(m)) return "openai";
+  if (/^dmxapi?-?cls/i.test(m)) return "anthropic";
+  if (/^dmxapi?-?clo/i.test(m)) return "anthropic";
+  if (/^dmxapi?-?ds-v4/i.test(m)) return "deepseek-official";
+  if (/^dmxapi?-?mm-/i.test(m)) return "minimax";
+  if (/^dmxapi?-?g[0-9]/i.test(m)) return "google";
+  if (m.includes("deepseek")) return "deepseek-official";
+  /**
+   * 未识别一律返回空串，交给 resolveProfile 落 _fallback。
+   *
+   * 这里曾经 return "deepseek-official"，后果是「不认识的名字被当成 DeepSeek」：
+   * resolveProfile 用 deepseek 的 provider 模式去匹配，匹配不上照样落 _fallback，
+   * 但调用方会误以为「provider 已确定」。空串让 matched=false 如实反映"没认出来"。
+   */
+  return "";
 }
 
 function injectMessages(messages, systemText) {

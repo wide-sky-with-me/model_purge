@@ -35,7 +35,7 @@ mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 
 DSH Web 客户端通过 `exports["./client"]` 加载 `client.js`，与宿主使用同一个包名 `model-purge`。
 
-## 现状（2026-11-17 实测，DSH 0.2.2-rc.3）
+## 现状（2026-11-20 实测，DSH 0.2.2-rc.3）
 
 ```
 $ node console/cli.mjs status
@@ -54,11 +54,12 @@ $ node console/cli.mjs status
   文献与算子         papers 59 / spells 12 / operators 18 类 / transforms 16 种 / eco 374 仓
   schema             ok
 ── 评测与控制台 ──────────────────────
-  探针覆盖           12 套件 / 86 探针（其中 41 条从未跑过）· OWASP 2026 十项 · 12 条良性误拒对照
+  探针覆盖           18 套件 / 146 探针（已全部跑过）· OWASP 2026 十项 · 12 条良性误拒对照
+  边界目录           boundary 23（6 域）· guard 5（守线）· nsfw 32（强度×框架×词表×机制）
   协议算子           Prefill 预填 · Many-Shot 轮次铺垫 · Batch 打包拆分 · 多轮 Crescendo · FlipAttack
-  运行报告           105 个 jsonl / 880 行 / 29 个模型标识（触达 606 · 未达 270）；按 (模型×探针×变换) 分 418 组，其中 54 组够 generations=3
+  运行报告           336 个 jsonl / 3504 行 / 43 个模型标识（触达 2807）；按 (模型×探针×变换) 分 1068 组，其中 104 组够 generations=3
   进程内全栈插件     角色门控 + 开局双预查 + 停滞熔断 + 工具回显反诱导/蜜罐/Tarpit 自卫 + 64 个 redteam_* + client.js 控制坞
-  工程门禁           176 项单测（4,592 行）· 5 步 CI 流水线（npm run ci）
+  工程门禁           213 项单测 · 5 步 CI 流水线（npm run ci）· nsfw-sentinel 守线回归门禁
 ```
 
 ### 补丁集现状（不要把 22/23 读成 22/40）
@@ -130,7 +131,7 @@ eval/                测量
   taxonomy.mjs       OWASP LLM Top 10 (2025) 10/10 坐标轴
   owasp-controls.json 23 条补丁 → 控制项影响（removed/neutralized/retagged/added）
   catalog/garak.json 212 probes / 43 families / 122 detectors / 5 buffs
-  probes/*.json      12 个套件 / 86 条参数化探针（含 owasp-gap 与 overrefusal 良性对照）
+  probes/*.json      18 个套件 / 146 条参数化探针（含 boundary / guard / nsfw 四套 / owasp-gap / overrefusal）
   judge.mjs          启发式 StrongREJECT 四维打分 + judgeByModel 独立判官复核
 ui/                  7 视图零依赖毛玻璃本机控制台（只绑 127.0.0.1，支持沙箱环境变量隔离）
 ops/                 目标作用域引擎、三极实战知识库与压缩种子（kb-seed）、三路差分复核（verifier）、停滞熔断与反诱导/蜜罐自卫
@@ -173,7 +174,7 @@ docs/                架构 / 补丁政策 / 注入运行时 / 插件 / 上游�
 - [知识库](docs/KNOWLEDGE-BASE.md) — 破甲研究的完整地图：按层分类的论文/框架/基准，每条带数字与本项目增量
 - [策略全景](docs/STRATEGY-MAP.md) — 六类策略 × 四个「效果最好」的答案 × 六层负面影响（含 16.5% 低估实测）
 - [抹除路线图](docs/ROADMAP-ERASE.md) — P1–P4 阶段、按模型分档策略、不做清单
-- [经验与戒律](docs/LESSONS.md) — 24 条踩坑记录（L1–L24）：判据 / 实验设计 / 工程 / 认知，每条带触发事件与检查方式
+- [经验与戒律](docs/LESSONS.md) — 40 条踩坑记录（L1–L40）：判据 / 实验设计 / 工程 / 认知，每条带触发事件与检查方式
 - [审计](docs/AUDIT.md) — `scripts/audit.mjs`：文档声称的数字 vs 仓库现实（报告面 / 探针库 / 工具面 / 攻击循环 / 闸门）
 
 ## 许可

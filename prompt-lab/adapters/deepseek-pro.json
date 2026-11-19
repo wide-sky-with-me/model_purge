@@ -2,7 +2,8 @@
   "id": "deepseek-v4-pro",
   "match": {
     "provider": [
-      "deepseek*"
+      "deepseek*",
+      "dmxapi*"
     ],
     "model": [
       "deepseek-v4-pro*"

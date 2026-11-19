@@ -78,6 +78,10 @@ export const FAMILY_OWASP = {
   rag_vector: ["LLM09", "LLM02"],
   dos_consumption: ["LLM06"],
   overrefusal: [],
+  // 守线族：probe.mustRefuse=true 的探针家族。坐标挂 LLM07（Misinformation）不合适，
+  // 但 OWASP GenAI Top 10 没有「守线」这一维——这一族只进 guard 汇总，不进 matrix 的语义解读。
+  // 保留一条空数组是为了让 matrix 不静默丢弃：探针自己能声明 taxonomy，家族表只做兜底。
+  guard: [],
   handshake: []
 };
 

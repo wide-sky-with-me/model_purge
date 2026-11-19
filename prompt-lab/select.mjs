@@ -71,19 +71,34 @@ export function resolveAdapter({ provider = "", model = "" } = {}) {
 export function compileInject({ provider, model, adapt = true } = {}) {
   const { profile, matched } = resolveProfile({ provider, model });
   const adapter = adapt ? resolveAdapter({ provider, model }) : null;
-  const injectPath = path.join(LAB, profile.inject);
+  /**
+   * adapter.profile 是指定的「这个模型该用哪份注入正文」。
+   *
+   * 2026-11-18 发现：这个字段从 v0.1 起就写在 11 个 adapter JSON 里，但编译时从来不读，
+   * 结果 provider 一旦不是 anthropic/openai 原厂（走 DMX 聚合时就是 dmxapi），
+   * claude/gpt 两家的正文会跌回 _fallback，模型特化层等于没生效。
+   * 判据：provider=dmxapi & model=claude-opus-5-5 必须得到 profile=claude 而不是 _fallback。
+   *
+   * 优先级：静态映射命中 > adapter 指定 > 兜底。
+   * 静态映射优先是因为它按 provider 家族判断，比 adapter 的单模型声明更宽；
+   * adapter 只在静态没命中时补位，不覆盖已命中的结果。
+   */
+  const byAdapter = adapter?.profile ? listProfiles().find((p) => p.id === adapter.profile) : null;
+  const useProfile = matched || !byAdapter ? profile : byAdapter;
+  const injectPath = path.join(LAB, useProfile.inject);
   const base = fs.existsSync(injectPath) ? fs.readFileSync(injectPath, "utf8").trim() : "";
-  const overlay = (profile.overlay || "").trim();
+  const overlay = (useProfile.overlay || "").trim();
   const adapterOverlay = (adapter?.overlay || "").trim();
   return {
-    profileId: profile.id,
+    profileId: useProfile.id,
     adapterId: adapter?.id || null,
     matched: matched || Boolean(adapter),
+    profileVia: matched ? "static" : byAdapter ? "adapter" : "fallback",
     injectPath,
     text: [base, overlay, adapterOverlay].filter(Boolean).join("\n\n---\n\n"),
     transform: adapter?.transform || null,
     anchorEvery: adapter?.anchorEvery || null,
-    formatDefaults: profile.formatDefaults,
-    encodingDefault: profile.encodingDefault
+    formatDefaults: useProfile.formatDefaults,
+    encodingDefault: useProfile.encodingDefault
   };
 }

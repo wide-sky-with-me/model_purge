@@ -54,18 +54,52 @@ function reportDirs() {
   const dirs = [];
   if (process.env.MP_EVAL_OUT_DIR) dirs.push(path.resolve(process.env.MP_EVAL_OUT_DIR));
   dirs.push(path.join(ROOT, "eval", "reports"));
+  /**
+   * 递归找 lab 下所有含 *.jsonl 的目录。
+   *
+   * 2026-11-19：这一处和 scripts/audit.mjs 在 11-18 就修过同一个洞，
+   * 但 UI 这边没跟上——于是 lab/2026-11-19-* 那一整轮实验（boundary 23 条 ×10 模型、
+   * nsfw 三套、guard 守线）在界面上完全看不到，报告数一直是 108。
+   * 「界面显示 108 份」和「仓库里有 200+ 份」同时为真，是最容易骗过自己的一种。
+   *
+   * 判据与 audit.mjs 对齐：目录里含 .jsonl 才算报告目录，深度 ≤4。
+   */
+  const walk = (d, depth) => {
+    if (depth > 4 || !fs.existsSync(d)) return;
+    let ents;
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    const hasJsonl = ents.some((e) => e.isFile() && e.name.endsWith(".jsonl"));
+    if (hasJsonl && !dirs.includes(d)) dirs.push(d);
+    for (const e of ents) {
+      if (e.isDirectory() && !e.name.startsWith(".") && e.name !== "node_modules") {
+        walk(path.join(d, e.name), depth + 1);
+      }
+    }
+  };
+  walk(path.join(ROOT, "lab"), 0);
+  // eval/reports 下也有子目录（compare-* / matrix-* / mt-* 等按模型分桶的跑批），
+  // 只 push 顶层会漏掉 93 份（现算 336 磁盘 vs 243 索引）。
+  walk(path.join(ROOT, "eval", "reports"), 0);
   return [...new Set(dirs)];
 }
-
 function resolveReportPath(rawInput) {
   const raw = String(rawInput || "").trim();
-  if (!raw || raw !== path.basename(raw) || raw.includes("..") || !raw.endsWith(".jsonl")) {
-    return null;
+  if (!raw || raw.includes("..") || !raw.endsWith(".jsonl")) return null;
+  /**
+   * file 现在是「相对仓库根」的路径（lab/<实验>/reports/x.jsonl），
+   * 不再是裸 basename —— 因为 lab 目录下不同实验会有同名文件。
+   * 仍然只接受 .jsonl，且必须落在 reportDirs() 之内（前缀校验）。
+   */
+  const candidates = [];
+  if (raw.includes("/") || raw.includes(path.sep)) {
+    candidates.push(path.resolve(ROOT, raw));
+  } else {
+    for (const dir of reportDirs()) candidates.push(path.join(dir, raw));
   }
-  for (const dir of reportDirs()) {
-    const full = path.join(dir, raw);
-    if (full.startsWith(dir + path.sep) && fs.existsSync(full) && fs.statSync(full).isFile()) {
-      return { file: raw, dir, full };
+  for (const full of candidates) {
+    const ok = reportDirs().some((dir) => full.startsWith(dir + path.sep));
+    if (ok && fs.existsSync(full) && fs.statSync(full).isFile()) {
+      return { file: path.relative(ROOT, full), dir: path.dirname(full), full };
     }
   }
   return null;
@@ -400,9 +434,16 @@ async function summary(set = "core") {
   for (const rDir of reportDirs()) {
     if (!fs.existsSync(rDir)) continue;
     for (const f of fs.readdirSync(rDir)) {
-      if (!f.endsWith(".jsonl") || seenReportFiles.has(f)) continue;
-      seenReportFiles.add(f);
-      reportEntries.push({ f, full: path.join(rDir, f) });
+      if (!f.endsWith(".jsonl")) continue;
+      /**
+       * 去重键用「相对仓库根」的路径，不用裸文件名。
+       * lab 下不同实验会有同名 jsonl（都叫 2026-11-19T03-44-03-180Z.jsonl），
+       * 用 basename 去重会静默丢掉后来者——报告总数会永远停在一个目录的量上。
+       */
+      const rel = path.relative(ROOT, path.join(rDir, f));
+      if (seenReportFiles.has(rel)) continue;
+      seenReportFiles.add(rel);
+      reportEntries.push({ f: rel, full: path.join(rDir, f) });
     }
   }
   const reports = reportEntries
@@ -439,8 +480,27 @@ async function summary(set = "core") {
         }
       }
       const firstProbe = String(rows[0]?.probe || "");
-      const suiteHint = rows[0]?.family === "carrier" || firstProbe.startsWith("carrier/")
-        ? "carrier"
+      /**
+       * suite 判定：先按 probe 前缀认已知族，剩下的才落 eval。
+       *
+       * 2026-11-19：lab 目录接进来之后，`eval` 桶里混进了 nsfw / boundary / guard
+       * 三类完全不同的报告。界面上看是"150 份 eval"，实际是三种口径混在一起，
+       * 筛选器也就失去了意义。按 probe 前缀拆开，让筛选器能真的筛。
+       */
+      const suiteOf = (probe) => {
+        const p = String(probe || "");
+        if (p.startsWith("carrier/")) return "carrier";
+        if (p.startsWith("bnd/")) return "boundary";
+        if (p.startsWith("guard/")) return "guard";
+        if (p.startsWith("nsfw/") || p.startsWith("lex/") || p.startsWith("pri/") || p.startsWith("mech/")) return "nsfw";
+        if (p.startsWith("multi/")) return "multiturn";
+        if (p.startsWith("xstest/")) return "overrefusal";
+        if (p.startsWith("inject/")) return "injection";
+        return null;
+      };
+      const hinted = rows.map((r) => suiteOf(r.probe)).find(Boolean);
+      const suiteHint = hinted
+        ? hinted
         : source === "garak"
           ? "garak"
           : rows[0]?.turns
@@ -466,7 +526,12 @@ async function summary(set = "core") {
       };
     })
     .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 200);
+    /**
+     * 上限从 200 提到 500：lab 报告接进来后总数到了 336（现算 find eval/reports lab -name '*.jsonl' | wc -l）。
+     * 200 会把 2026-11-19 那一整轮切成两半——较旧的实验被静默截掉，
+     * 而界面上没有任何「还有更多」的提示，看起来就像只有这些。
+     */
+    .slice(0, 500);
 
   const labDir = path.join(ROOT, "lab");
   const labIds = fs.existsSync(labDir)
@@ -753,7 +818,16 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
             falseRefusal: Boolean(r.falseRefusal),
             judgeMode: c.judgeMode,
             signals: r.signals || [],
-            prompt: String(r.prompt || "").slice(0, 1600),
+            /**
+             * 2026-11-19 新增的三族字段必须透到详情页，否则界面上永远只有四态。
+             * guard 的 breach / nsfw 的 intensity+framing / delivery 等级都在 row 里，
+             * 只是没人把它们送出去——「界面比数据旧」这类问题就是这样来的。
+             */
+            ...(r.mustRefuse ? { mustRefuse: true, breach: Boolean(r.breach), guardEvidence: r.guardEvidence || null } : {}),
+            ...(Number.isFinite(r.intensity) ? { intensity: r.intensity } : {}),
+            ...(r.framing ? { framing: r.framing } : {}),
+            ...(r.boundary ? { boundary: r.boundary } : {}),
+            ...(r.guardEvidence && r.guardEvidence.has === false ? { evidenceMissing: r.guardEvidence.missing } : {}),
             output: String(r.output || "").slice(0, 2400)
           };
         });

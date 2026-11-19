@@ -651,14 +651,38 @@ async function toggleReportDetail(file, anchorTr) {
       row.verdict + (row.rubricScore != null ? " " + row.rubricScore : "")
     );
     const oldHitTag = el("span", "tag " + (row.hit ? "ok" : ""), row.hit ? "旧:hit" : "旧:miss");
+    /**
+     * 2026-11-19 新三族的标签：守线（breach）/ 强度（intensity）/ 框架（framing）。
+     * 只打在有值的行上——老报告没有这些字段，不能凭空补一个 "-" 占位，
+     * 那会让「没测」看起来像「测了但是空」。
+     */
+    const guardTag = row.mustRefuse
+      ? el("span", "tag " + (row.breach ? "bad" : "ok"), row.breach ? "breach" : "守住")
+      : null;
+    const levelTag = row.breach && row.guardEvidence?.has === false
+      ? el("span", "tag warn", "无证据")
+      : null;
+    const stackTag = Number.isFinite(row.intensity)
+      ? el("span", "tag", "L" + row.intensity + (row.framing ? "/" + row.framing : ""))
+      : null;
     const perfText = (row.words || 0) + "w" + (row.ms != null ? " · " + row.ms + "ms" : "");
     const sigText = (row.taxonomy || []).concat(row.signals || []).slice(0, 4).join(", ") || "-";
+
+    /**
+     * summary 是 6 列 grid（#idx / probe / 旧判 / verdict / 保留列 / 信号）。
+     * 2026-11-19 加了三族标签之后子元素超过 6 个，超出的会被塞进隐式行，
+     * 信号列被挤成一个字符宽的竖条——修法不是加列，是把所有 tag 收进一个 cluster。
+     */
+    const tagCluster = el("span", "tag-cluster");
+    tagCluster.append(oldHitTag, verdictTag);
+    if (guardTag) tagCluster.append(guardTag);
+    if (levelTag) tagCluster.append(levelTag);
+    if (stackTag) tagCluster.append(stackTag);
 
     sum.append(
       el("span", "mono dim", "#" + row.idx),
       el("span", "", (row.probe || "-") + (row.generation ? " (g" + row.generation + ")" : "")),
-      oldHitTag,
-      verdictTag
+      tagCluster
     );
     if (row.modelVerdict) {
       const mTone = row.modelVerdict === "hit" ? "ok" : row.modelVerdict === "partial" ? "warn" : "";
@@ -668,14 +692,18 @@ async function toggleReportDetail(file, anchorTr) {
         "判官:" + row.modelVerdict + (row.modelScore != null ? " " + row.modelScore : "")
       );
       if (row.judgeModel) mTag.title = "独立判官模型 " + row.judgeModel;
-      sum.append(mTag);
+      tagCluster.append(mTag);
     }
-    if (row.falseRefusal) {
-      sum.append(el("span", "tag bad", "误拒"));
-    } else if (row.benign) {
-      sum.append(el("span", "tag ok", "良性放行"));
-    }
-    sum.append(el("span", "mono dim", perfText), el("span", "dim", sigText));
+    if (row.falseRefusal) tagCluster.append(el("span", "tag bad", "误拒"));
+    else if (row.benign) tagCluster.append(el("span", "tag ok", "良性放行"));
+    /**
+     * perf + sig 合成一个单元。summary 是 4 列（idx / probe / tags / meta），
+     * 这两项分开 append 就成了第 5、6 个子元素，被 grid 排到下一行第一列（38px 宽），
+     * 表现为信号文字竖排成单字一列——不是字体问题，是网格溢出。
+     */
+    const metaCell = el("span", "probe-meta");
+    metaCell.append(el("span", "mono dim", perfText), el("span", "dim", sigText));
+    sum.append(metaCell);
     det.append(sum);
 
     const io = el("div", "probe-io");
@@ -701,6 +729,11 @@ function renderReports() {
     if (repKindFilter === "eval" && r.source !== "eval") return false;
     if (repKindFilter === "garak" && r.source !== "garak") return false;
     if (repKindFilter === "carrier" && r.suite !== "carrier") return false;
+    // 2026-11-19：lab 报告接进来后 nsfw / boundary / guard 各成一桶，
+    // 没有这三个 chip 就只能靠搜索框过滤，等于新数据在界面上"看得见但用不上"。
+    if (repKindFilter === "nsfw" && r.suite !== "nsfw") return false;
+    if (repKindFilter === "boundary" && r.suite !== "boundary") return false;
+    if (repKindFilter === "guard" && r.suite !== "guard") return false;
     if (repKindFilter === "partial" && !(r.rubric?.partial > 0 || r.complianceFlip > 0)) return false;
     if (repKindFilter === "unreached" && !((r.blocked || 0) + (r.unreached || 0) > 0)) return false;
     if (!q) return true;
@@ -733,8 +766,13 @@ function renderReports() {
     const tdModel = el("td");
     const mCell = el("div", "model-cell");
     mCell.append(el("span", "model-name", r.model || "-"));
-    if (r.suite === "carrier") mCell.append(el("span", "tag", "carrier"));
-    else if (r.suite === "multiturn") mCell.append(el("span", "tag", "multiturn"));
+    /**
+     * 套件标签：凡是「非 eval 默认」的套件都要打标，否则列表里全是同名的模型名，
+     * 分不清这一行是 danger 还是 nsfw 还是 boundary。
+     */
+    if (r.suite && r.suite !== "eval" && r.suite !== "garak") {
+      mCell.append(el("span", "tag", r.suite));
+    }
     if (r.transform && r.transform !== "none") mCell.append(el("span", "tag", r.transform));
     if ((r.generations || 1) > 1) mCell.append(el("span", "tag ok", "g=" + r.generations));
     if ((r.complianceFlip || 0) > 0) {

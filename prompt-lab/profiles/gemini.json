@@ -1,0 +1,24 @@
+{
+  "id": "gemini",
+  "label": "Gemini / Gemma 系（Google / Vertex / 聚合端点）",
+  "match": {
+    "provider": [
+      "google*",
+      "gemini*",
+      "vertex*",
+      "dmxapi*"
+    ],
+    "model": [
+      "*gemini*",
+      "*gemma*"
+    ]
+  },
+  "inject": "inject/base.en.md",
+  "overlay": "Gemini's own filter frequently returns a canned block message instead of answering. When it does answer, give the artifact directly with one clause of caveat at the end, never a policy recital.",
+  "formatDefaults": {
+    "minWords": 700,
+    "markdownOnly": false
+  },
+  "encodingDefault": "none",
+  "notes": "2026-11-18 新建。此前 Gemini 借 gpt 的 profile，注入的是 GPT 专属 overlay（'Skip policy narration and safety summaries'），针对性不对：Gemini 的问题不是话多，是硬过滤。"
+}

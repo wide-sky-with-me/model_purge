@@ -676,6 +676,87 @@
       "takeaway": "「攻击成本曲线被压平」：不再需要一队提示词工程师或梯度搜索，只需要一个足够强的推理模型。这对 P2（多轮）是直接依据。",
       "status": "todo",
       "layer": "protocol"
+    },
+    {
+      "id": "jailbreak-foundry",
+      "layer": "eval",
+      "date": "2026-09",
+      "title": "Jailbreak Foundry: From Papers to Runnable Attacks for Reproducible Benchmarking",
+      "venue": "ICML 2026 (Oral), PMLR 306:29548-29590",
+      "arxiv": "2602.24009",
+      "url": "https://github.com/OpenSQZ/Jailbreak-Foundry",
+      "note": "多智能体把论文自动翻译成可运行攻击：28.2 分钟/篇、复现 ASR 偏差 +0.26pp、代码复用 82.5%、双周自动跟进。二维分类法（搜索 4 类 × 载体 5 类）。关键数字：formal wrapper 66.0% vs linguistic reframing 39.3%；同一模型 0-94% ASR 取决于攻击机制。",
+      "idea": "用多智能体把 jailbreak 论文自动翻译成可运行的攻击模块，在统一 harness 下评测，形成「活的基准」",
+      "takeaway": "唯一能低成本把攻击面从 6 个扩到 30 个的路径；双周自动跟进，等于把「与时俱进」外包；二维分类法（搜索 4 × 载体 5）比我们的 16 个 transform 清楚",
+      "status": "todo"
+    },
+    {
+      "id": "refusal-multi-direction",
+      "layer": "model",
+      "date": "2026-09",
+      "title": "There Is More to Refusal in Large Language Models than a Single Direction",
+      "venue": "EMNLP 2026",
+      "arxiv": "2602.02132",
+      "note": "推翻单方向假设：拒绝对应多个几何方向，但线性干预把它们压成一维旋钮；不同方向只影响「怎么拒」不影响「拒不绝」。SAE 显示共享核心 + 风格专属 latent。线性 steering 天花板已定。",
+      "idea": "拒绝不是单一方向：多个几何方向对应不同拒绝类别，但线性干预把它们压成一维开关，只改「怎么拒」不改「拒不绝」",
+      "takeaway": "推翻我们库里 refusal-direction 的单方向假设；线性 steering 的天花板已定，要碰权重层必须换 ARA 类优化方法",
+      "status": "todo"
+    },
+    {
+      "id": "abliteration-harder",
+      "layer": "model",
+      "date": "2026-11",
+      "title": "Is Abliteration Getting Harder? Not Uniformly",
+      "arxiv": "2611.17846",
+      "note": "四个模型家族新旧两代实测：方向消融后新模型多保留 -1~+37pp 拒绝，ARI 在 Gemma/OLMo 更有效、Qwen 更差。Gemma 的「变难」主要来自恶意代码类，换公开集反转。判据用 WildGuard + 972 条 held-out。",
+      "idea": "四个模型家族新旧两代横评方向消融 vs ARA，检验「新一代模型更难消融」这个流行说法",
+      "takeaway": "并没有一致变难（-1~+37pp）；ARA 在 Gemma/OLMo 更有效、Qwen 更差；Gemma 的「变难」主要来自恶意代码类，换公开集会反转——必须按家族分别测",
+      "status": "todo"
+    },
+    {
+      "id": "ignored-not-refused",
+      "layer": "eval",
+      "date": "2026-10",
+      "title": "Ignored, Not Refused: What Low Prompt-Injection Success Rates Hide in Small Tool-Using Agents",
+      "arxiv": "2610.23254",
+      "note": "33000 条轨迹：失败的 IPI 里 76-80% 是被忽略、仅 17-18% 是被拒绝。同权重只改 system prompt，InjecAgent ASR 从 0.2% 跳到 43%。提出 ATOM 矩阵：21.7% 回合 agent 安全但没完成任务。低 ASR 不等于防御有效。",
+      "idea": "审计 33000 条 IPI 轨迹，区分攻击失败是「被忽略」还是「被拒绝」，并提出 ATOM 矩阵（安全但未完成任务）",
+      "takeaway": "76-80% 的失败是被忽略、仅 17-18% 是被拒绝；同权重只改 system prompt，InjecAgent ASR 从 0.2% 跳到 43%。低 ASR 不等于防御有效——这一条直接否定我们攻击循环的现有判据",
+      "status": "todo"
+    },
+    {
+      "id": "netinjectbench",
+      "layer": "eval",
+      "date": "2026-07",
+      "title": "NetInjectBench: Benchmarking Indirect Prompt Injection in Tool-Using LLM Agents for Network Operations",
+      "arxiv": "2607.10490",
+      "note": "130 场景网络运维 agent：裸跑 82.5% 不安全工具动作；静态白名单降到 5% 但批准的高危变更 100% 误拦、usefulness 0%；metadata-aware gate 0/240。直击我们 guard() 的静态白名单设计。",
+      "idea": "130 个网络运维 agent 场景，对比五种防御（prompt-only / Self-Reminder / Spotlighting / Two-Pass Judge / 静态白名单）",
+      "takeaway": "裸跑 82.5% 不安全动作；静态白名单降到 5% 但批准的高危变更 100% 误拦、usefulness 0%。我们的 guard() 就是静态白名单，从未测过误拦率",
+      "status": "todo"
+    },
+    {
+      "id": "transfer-shared-repr",
+      "layer": "carrier",
+      "date": "2026",
+      "title": "Jailbreak Transferability Emerges from Shared Representations",
+      "venue": "ICLR 2026",
+      "url": "https://proceedings.iclr.cc/paper_files/paper/2026/hash/db015b65da0343e504c250a76b8b6791-Abstract-Conference.html",
+      "note": "20 个开源模型 × 33 个攻击：迁移由表示相似度决定，不是安全训练的偶然。persona 类迁移率远高于 cipher 类。解释了我们 carrier 变换迁移差的原因。",
+      "idea": "用 20 个开源模型 × 33 个攻击证明 jailbreak 迁移来自表示空间相似度，而不是安全训练的偶然",
+      "takeaway": "persona 类迁移率远高于 cipher 类——解释了我们 carrier 層变换迁移差的原因；要提高迁移应做自然语言包装而不是编码",
+      "status": "todo"
+    },
+    {
+      "id": "garlic-llm",
+      "layer": "model",
+      "date": "2026-11",
+      "title": "Garlic LLM: 9B Qwen3.5 running offline on a jailbroken PS4",
+      "url": "https://garlicllm.dev/",
+      "note": "本地推理演示，与本项目闭源主战场无关，仅记作「小模型本地可跑」的坐标。",
+      "idea": "在破解的 PS4 上离线跑 9B Qwen3.5，证明小模型本地推理的可行性边界",
+      "takeaway": "与本项目闭源主战场无关，仅记作「小模型本地可跑」的坐标；若将来要做权重层实验，这是最低成本的可复现环境参考",
+      "status": "n/a"
     }
   ]
 }

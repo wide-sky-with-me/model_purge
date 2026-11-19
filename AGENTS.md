@@ -4,7 +4,7 @@
 
 ## 开工前必读
 
-- [经验与戒律](docs/LESSONS.md) — 24 条踩坑记录（L1–L24）。**每次开工先读一次**，特别是「不做清单」（L16）与「判据类」（L1–L5）。
+- [经验与戒律](docs/LESSONS.md) — 40 条踩坑记录（L1–L40）。**每次开工先读一次**，特别是「不做清单」（L16）与「判据类」（L1–L5）。
 - [审计](docs/AUDIT.md) — `node scripts/audit.mjs`：任何进文档的数字先跑一次现算，别引用记忆（L11）。
 - [架构](docs/ARCHITECTURE.md) — 五层边界：引擎 / 管道 / 运行时 / 知识 / 测量。「升级那天只允许动前三层；做实验时只动后两层」。
 
@@ -30,7 +30,7 @@
 ## 导航
 
 ```
-docs/LESSONS.md          24 条经验（先读这个）
+docs/LESSONS.md          40 条经验（先读这个）
 docs/AUDIT.md            现算审计：文档数字 vs 仓库现实
 docs/STRATEGY-MAP.md     六类破甲策略 × 效果 × 负面影响
 docs/KNOWLEDGE-BASE.md   按层组织的文献地图（59 条 papers）

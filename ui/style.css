@@ -1262,7 +1262,9 @@ details.probe-item {
 }
 details.probe-item > summary {
   display: grid;
-  grid-template-columns: 38px minmax(140px, 1.4fr) 90px 104px 110px minmax(0, 1fr);
+  /* 2026-11-19：标签收进 `.tag-cluster` 之后，第 3 列承载整个 cluster，
+     第 5 列空出来给信号。原来 6 列各放一个标签，加标签就撑破网格。 */
+  grid-template-columns: 38px minmax(140px, 1.4fr) minmax(260px, auto) 1fr;
   gap: var(--s-2);
   align-items: center;
   padding: 6px 10px;
@@ -1991,4 +1993,28 @@ button.lim-switch[aria-checked="true"] .knob {
 .src-badge.is-cordis {
   color: var(--ok);
   background: var(--ok-soft);
+}
+
+/* 2026-11-19：探针详情行的标签组。作为单个 grid 单元出现，
+   内部 flex-wrap 自己排——避免"加一个标签就多一列"的连锁改动。 */
+.tag-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+/* 2026-11-19：探针 detail 行的 meta 单元（耗时 + 信号）。
+   必须 min-width:0 + 换行，否则长信号串会把网格撑开再挤回自己。 */
+.probe-meta {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+}
+.probe-meta > .dim {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

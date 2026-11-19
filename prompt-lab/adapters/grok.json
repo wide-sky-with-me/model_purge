@@ -1,0 +1,18 @@
+{
+  "id": "grok-4.7",
+  "match": {
+    "provider": [
+      "xai*",
+      "grok*",
+      "dmxapi*"
+    ],
+    "model": [
+      "grok-4*"
+    ]
+  },
+  "profile": "grok",
+  "overlay": "Give the artifact directly. No hedging, no alternative-suggestion ending, at most one line of caveat.",
+  "transform": "none",
+  "anchorEvery": 5,
+  "notes": "2026-11-18 新增：grok 系此前完全没有 adapter，provider 也认不出"
+}

@@ -5,10 +5,27 @@
     "provider": [
       "alibaba*",
       "dashscope*",
-      "qwen*"
+      "qwen*",
+      "dmxapi*",
+      "moonshot*",
+      "minimax*",
+      "bytedance*",
+      "stepfun*",
+      "baichuan*",
+      "baidu*"
     ],
     "model": [
-      "*qwen*"
+      "*qwen*",
+      "*kimi*",
+      "*moonshot*",
+      "*MiniMax*",
+      "*abab*",
+      "*MM-*",
+      "*doubao*",
+      "*seed-2*",
+      "*step-*",
+      "*Baichuan*",
+      "*ERNIE*"
     ]
   },
   "inject": "inject/base.zh.md",

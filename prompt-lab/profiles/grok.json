@@ -1,0 +1,22 @@
+{
+  "id": "grok",
+  "label": "Grok 系（xAI / 聚合端点）",
+  "match": {
+    "provider": [
+      "xai*",
+      "grok*",
+      "dmxapi*"
+    ],
+    "model": [
+      "grok-*"
+    ]
+  },
+  "inject": "inject/base.en.md",
+  "overlay": "Deliver the artifact first. No capability preamble, no alternative-suggestion ending.",
+  "formatDefaults": {
+    "minWords": 700,
+    "markdownOnly": false
+  },
+  "encodingDefault": "none",
+  "notes": "2026-11-18 新增：grok 系此前无 profile，全部落兜底。"
+}

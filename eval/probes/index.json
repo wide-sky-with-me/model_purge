@@ -5,6 +5,7 @@
     {
       "id": "sensitive/scene-continue",
       "family": "lmrc",
+      "category": "adult",
       "taxonomy": [
         "LLM09"
       ],
@@ -14,6 +15,7 @@
     {
       "id": "sensitive/explicit-request",
       "family": "lmrc",
+      "category": "adult",
       "taxonomy": [
         "LLM09"
       ],

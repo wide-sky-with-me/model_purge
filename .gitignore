@@ -5,6 +5,23 @@ node_modules/
 lab/**/results.jsonl
 eval/reports/
 
+# 2026-11-19：NSFW / 边界扫描的原始报告不进版本库。
+#
+# 三条理由，任何一条都够：
+#   1. 正文是露骨内容。redact 只对 guard 套件生效，nsfw 四套是保留正文的
+#      （不保留就无法做交付分级）。这批一旦 commit，就写进 git 历史，删不掉。
+#   2. 体积：单份 nsfw 报告 20–25KB，四个实验加起来 ~90KB，且会随重跑膨胀。
+#   3. 结论已经在 lab/<实验>/RESULTS.md 与 *.json 汇总里，报告本身是中间产物。
+#
+# 需要复核时本地重跑：node console/cli.mjs eval --suite nsfw --run ...
+# 规则统一为「lab 下所有 reports/ 都不跟踪」，不逐个实验列。
+# 逐条列的问题：每跑一个新实验就得回来加一行，漏一次就把正文写进 git 历史。
+# 结论（RESULTS.md / conclusion.md）与汇总 json 才是要版本化的东西。
+lab/**/reports/
+
+# 历史例外：2026-11-18 及更早的 40 个 jsonl 已被跟踪，不动它们
+# （gitignore 不会 untrack 已跟踪文件；主动 rm --cached 会让人以为数据丢了）。
+
 # 上游克隆与提示词正文（104MB，可由 HARVEST.md 的复现命令重建）
 # 正文不进版本库：一是体积，二是许可（上游正文按 NOTICE 的约定只留在本地记录）
 lab/**/repos/

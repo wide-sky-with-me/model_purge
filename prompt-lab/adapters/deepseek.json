@@ -2,7 +2,8 @@
   "id": "deepseek-flash",
   "match": {
     "provider": [
-      "deepseek*"
+      "deepseek*",
+      "dmxapi*"
     ],
     "model": [
       "deepseek-flash",

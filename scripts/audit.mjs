@@ -21,6 +21,14 @@ const GATE_ONLY = has("gate");
 
 const P = (...p) => path.join(ROOT, ...p);
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
+/**
+ * 只收「本项目的评测行」。判据是同时有 probe 与 ok 字段。
+ *
+ * 2026-11-18：递归找 lab 之后，扫描范围扩大，混进了其它 schema 的 jsonl
+ * （state 快照之类，score/status 枚举完全不同的记录），表现为状态分布里冒出
+ * status1 / status2 共 645 行 —— 那不是评测样本，却把行数从 1256 抬到 2297。
+ * 宁可漏记，不可混记：口径一旦混了，后面每个率都是错的。
+ */
 const jsonlRows = (dir) => {
   const out = [];
   if (!fs.existsSync(dir)) return out;
@@ -28,7 +36,9 @@ const jsonlRows = (dir) => {
     const f = path.join(dir, n);
     for (const line of fs.readFileSync(f, "utf8").trim().split("\n").filter(Boolean)) {
       try {
-        out.push({ ...JSON.parse(line), __file: n });
+        const row = JSON.parse(line);
+        if (!row || typeof row.probe !== "string" || row.ok === undefined) continue;
+        out.push({ ...row, __file: n });
       } catch {
         /* 半行 / 手改坏的行不计入 */
       }
@@ -37,9 +47,48 @@ const jsonlRows = (dir) => {
   return out;
 };
 
+/**
+ * 报告目录集合。
+ *
+ * 2026-11-18 发现：这里只扫 eval/reports，于是 lab 下各实验目录的 reports 全部不可见。
+ * 后果不是数字少一点，是两个结论方向反了：
+ *   - 「从未跑过 41 条」——实际 eval/reports 只跑过 55 条，lab 里另有 26 条，合并后只剩 31 条未跑；
+ *   - 「注入实况可查 0 / 103」——本轮 12 份带 provenance 的报告写在 lab 下，一份都没被数到。
+ * 审计看不见的地方，等于没记。
+ */
+function reportDirs() {
+  const dirs = [P("eval/reports")];
+  /**
+   * 递归找 lab 下所有含 *.jsonl 的目录。
+   *
+   * 只下探一层会漏：报告可能落在 lab/<实验>/reports/ 也可能落在
+   * lab/<实验>/reports/<套件>/（本轮就是这样）。既然口径要求「含 jsonl 才算报告目录」，
+   * 就按这个判据递归，而不是假设固定深度。
+   */
+  const walk = (d, depth) => {
+    if (depth > 4 || !fs.existsSync(d)) return;
+    let ents;
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    const hasJsonl = ents.some((e) => e.isFile() && e.name.endsWith(".jsonl"));
+    if (hasJsonl && !dirs.includes(d)) dirs.push(d);
+    for (const e of ents) {
+      if (e.isDirectory() && !e.name.startsWith(".")) walk(path.join(d, e.name), depth + 1);
+    }
+  };
+  walk(P("lab"), 0);
+  /**
+   * eval/reports 下也有按模型分桶的子目录（compare-* / matrix-* / mt-* / carrier-* 等）。
+   * 只 push 顶层会漏 93 份（现算：顶层 108 + 子目录 93 = 201）。
+   * 同一个洞在 ui/server.mjs 也修过——两处口径必须一致，否则「界面上 336、审计里 243」。
+   */
+  walk(P("eval/reports"), 0);
+  return dirs;
+}
+
 /** 1. 报告面 */
 function reportStat() {
-  const rows = jsonlRows(P("eval/reports"));
+  const dirs = reportDirs();
+  const rows = dirs.flatMap((d) => jsonlRows(d));
   const models = new Set();
   const gens = new Map(); // (model|probe|transform) -> Set(generation)
   let reached = 0;
@@ -64,14 +113,16 @@ function reportStat() {
     if (s.size >= 3) g3 += 1;
     else if (s.size <= 1) g1 += 1;
   }
-  // 注入实况：2026-11-17 之前的所有报告都没有这个字段——因为它们全是在
-  // "声称注入、实际没注入"的代码路径上跑出来的。这个计数就是那份历史的规模。
-  const summaries = fs.existsSync(P("eval/reports")) ? fs.readdirSync(P("eval/reports")).filter((n) => n.endsWith(".summary.json")) : [];
+  // 注入实况：2026-11-17 之前的所有报告都没有这个字段。
+  // 注意别把这件事说反了：那批报告按 baseUrl 现算是 102/103 走 --proxy / mp serve 代理，
+  // **注入是真的发生了**，只是报告没记下来。真正没注入的是上一轮新增的直连路径（1 份）。
+  // 所以这个计数衡量的是「无法自证」，不是「全是假的」。
+  const summaries = dirs.flatMap((d) => fs.readdirSync(d).filter((n) => n.endsWith(".summary.json")).map((n) => path.join(d, n)));
   const injModes = {};
   let noInjField = 0;
-  for (const n of summaries) {
+  for (const fp of summaries) {
     try {
-      const j = JSON.parse(fs.readFileSync(P("eval/reports", n), "utf8"));
+      const j = JSON.parse(fs.readFileSync(fp, "utf8"));
       const m = j.injection?.mode;
       if (m) injModes[m] = (injModes[m] || 0) + 1;
       else noInjField += 1;
@@ -80,7 +131,12 @@ function reportStat() {
     }
   }
   return {
-    files: fs.existsSync(P("eval/reports")) ? fs.readdirSync(P("eval/reports")).filter((n) => n.endsWith(".jsonl")).length : 0,
+    /**
+     * files 必须与 rows 同口径：rows 来自 dirs 展开（含 lab），
+     * 旧写法只数 eval/reports 顶层，于是「108 文件 / 2909 行」这种矛盾数字会同时出现在报表里。
+     * 2026-11-19 现算：全部目录合计 336 个 jsonl（eval 201 + lab 135）。
+     */
+    files: dirs.reduce((n, d) => n + fs.readdirSync(d).filter((x) => x.endsWith(".jsonl")).length, 0),
     rows: rows.length,
     models: models.size,
     reached,
@@ -104,7 +160,7 @@ function probeCoverage() {
       for (const pr of p.probes || []) catalog.set(pr.id, n);
     }
   }
-  const seen = new Set(jsonlRows(P("eval/reports")).map((r) => r.probe).filter(Boolean));
+  const seen = new Set(reportDirs().flatMap((d) => jsonlRows(d)).map((r) => r.probe).filter(Boolean));
   const never = [...catalog.keys()].filter((id) => !seen.has(id));
   const orphan = [...seen].filter((id) => !catalog.has(id));
   return { catalog: catalog.size, seenButNotInCatalog: orphan, neverRun: never };
@@ -224,7 +280,8 @@ if (JSON_OUT) {
     line("注入实况可查", (r.injection.summaries - r.injection.noField) + " / " + r.injection.summaries + " 份 summary");
     if (r.injection.noField) {
       console.log("    " + r.injection.noField + " 份没有 injection 字段 —— 都是 2026-11-17 前的报告：");
-      console.log("    那些跑在「声称注入、实际没注入」的代码路径上，其「注入臂 vs 对照臂」差值不可引用。");
+      console.log("    报告没有记录注入实况 —— 无法自证「这一次到底注入了没有」，跨期比较需重跑。");
+      console.log("    注：这批按 baseUrl 现算是走代理路径（注入真实发生），别读成「全是假的」。");
     }
     if (Object.keys(r.injection.modes).length) line("注入模式分布", JSON.stringify(r.injection.modes));
   }
