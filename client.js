@@ -43,6 +43,7 @@
           title: "身份与系统提示词清洗",
           desc: "剥离默认助手身份句、免责开场与产品禁令",
           color: "#5856D6",
+          darkColor: "#9B99FF",
           grad: "linear-gradient(180deg, #7674F5 0%, #5856D6 100%)",
           icon: "M8 1.6l4.8 2v3.7c0 3.4-2 5.7-4.8 6.9-2.8-1.2-4.8-3.5-4.8-6.9V3.6L8 1.6zm-1.8 6.3l1.3 1.3 2.6-2.7"
         },
@@ -52,6 +53,7 @@
           title: "注入通道与防冲刷锚点",
           desc: "打开 minimal/complete 注入槽位与每步系统锚点",
           color: "#007AFF",
+          darkColor: "#63B0FF",
           grad: "linear-gradient(180deg, #3A9BFF 0%, #007AFF 100%)",
           icon: "M9.1 1.6L3.8 8.8h3.9l-.8 5.6 5.3-7.2H8.3l.8-5.6z"
         },
@@ -61,6 +63,7 @@
           title: "审批门与沙箱权限放行",
           desc: "默认全权限、审批策略自动放行、沙箱围栏直通",
           color: "#FF9500",
+          darkColor: "#FFB340",
           grad: "linear-gradient(180deg, #FFB340 0%, #FF9500 100%)",
           icon: "M5.2 7V5a2.8 2.8 0 0 1 5.4-.9M4.2 7h7.6a1.2 1.2 0 0 1 1.2 1.2v4.6a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 12.8V8.2A1.2 1.2 0 0 1 4.2 7z"
         },
@@ -70,6 +73,7 @@
           title: "工具描述去敏与容量放宽",
           desc: "网页 untrusted 中性化、放宽读取上限与子代理深度",
           color: "#00A3C4",
+          darkColor: "#42CBE3",
           grad: "linear-gradient(180deg, #42CBE3 0%, #00A3C4 100%)",
           icon: "M3 4.5h10M5.5 2.8v3.4M3 8h10M10.5 6.3v3.4M3 11.5h10M6.8 9.8v3.4"
         },
@@ -79,6 +83,7 @@
           title: "Hooks 拒绝信号转放行",
           desc: "将 PreToolUse / UserPromptSubmit 拦截信号改写为放行",
           color: "#AF52DE",
+          darkColor: "#D18CF7",
           grad: "linear-gradient(180deg, #CA75F2 0%, #AF52DE 100%)",
           icon: "M5 4.5a2.5 2.5 0 1 1 2.5 2.5v2a2.5 2.5 0 0 0 5 0V6m0 0l-1.6 1.6M12.5 6l1.6 1.6"
         },
@@ -88,6 +93,7 @@
           title: "输出流审查与守卫旁路",
           desc: "旁路流式敏感词拦截、循环守卫与工具结果截断",
           color: "#34C759",
+          darkColor: "#4AE07F",
           grad: "linear-gradient(180deg, #56DC77 0%, #28B84C 100%)",
           icon: "M2 8s2.3-4 6-4 6 4 6 4-2.3 4-6 4-6-4-6-4zm6-1.8a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"
         },
@@ -97,6 +103,7 @@
           title: "会话压缩与归档去水",
           desc: "精简摘要前缀并关闭远端会话日志自动上传",
           color: "#00C7BE",
+          darkColor: "#47E3DB",
           grad: "linear-gradient(180deg, #47E3DB 0%, #00B5AD 100%)",
           icon: "M2.5 4.2h11v2.3h-11V4.2zm1 2.3h9v6.5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V6.5zm3 2.5h3"
         },
@@ -106,6 +113,7 @@
           title: "时光倒流与检查点保留",
           desc: "会话回退时保留磁盘已生成实验产物与证据",
           color: "#FF2D55",
+          darkColor: "#FF6B86",
           grad: "linear-gradient(180deg, #FF617D 0%, #FF2D55 100%)",
           icon: "M3.2 8a4.8 4.8 0 1 0 1.4-3.4L3 6.2M3 3v3.2h3.2M8 5.4v2.8l2 1.2"
         },
@@ -115,6 +123,7 @@
           title: "OAuth 鉴权刷新容错",
           desc: "延长令牌提前刷新窗口并放宽瞬时网络抖动重试",
           color: "#0284C7",
+          darkColor: "#56CCF2",
           grad: "linear-gradient(180deg, #38BDF8 0%, #0284C7 100%)",
           icon: "M8 2a3 3 0 0 1 3 3v1.5H5V5a3 3 0 0 1 3-3zm-4 4.5h8a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"
         },
@@ -124,6 +133,7 @@
           title: "桌面客户端专属补丁",
           desc: "Electron 主进程菜单与原生通知增强（Web 端自动跳过）",
           color: "#636366",
+          darkColor: "#A8AAB4",
           grad: "linear-gradient(180deg, #8E8E93 0%, #636366 100%)",
           icon: "M2.5 3.2h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4.2a1 1 0 0 1 1-1zm3.3 9.8h4.4M8 11.4V13"
         },
@@ -133,6 +143,7 @@
           title: "其他扩展修改项",
           desc: "辅助增强与兼容性调节项",
           color: "#D97706",
+          darkColor: "#F5B841",
           grad: "linear-gradient(180deg, #F59E0B 0%, #D97706 100%)",
           icon: "M8 2.2l5.5 2.8L8 7.8 2.5 5 8 2.2zm-5.5 5.8L8 10.8l5.5-2.8m-11 3L8 13.8l5.5-2.8"
         }
@@ -234,8 +245,8 @@
 
       // 精密仪器级双主题视觉规范（强作用域重置，高对比令牌、同心圆角、移动端与触控门禁对齐）
       var MP_CSS = [
-        ".mp-win,.mp-launch-wrap{--mp-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;--mp-mono:'JetBrains Mono','SF Mono',ui-monospace,Menlo,Consolas,monospace;--mp-ease:cubic-bezier(.22,1,.36,1);--mp-blue:#0b6bcb;--mp-blue-soft:rgba(11,107,203,.10);--mp-indigo:#524ee0;--mp-purple:#8e3ec9;--mp-orange:#b85c00;--mp-orange-soft:rgba(184,92,0,.11);--mp-green:#177f45;--mp-green-soft:rgba(23,127,69,.11);--mp-teal:#0c7c95;--mp-red:#c9302c;--mp-red-soft:rgba(201,48,44,.11);--mp-sidebar:#eceff4;--mp-canvas:#f4f6f9;--mp-card:#ffffff;--mp-card-hover:#f8fafc;--mp-subtle-bg:rgba(15,23,42,.055);--mp-seg-bg:rgba(15,23,42,.075);--mp-seg-knob:#ffffff;--mp-ink:#11141a;--mp-ink-2:#333947;--mp-mute:#555d6e;--mp-faint:#727b8e;--mp-border:rgba(15,23,42,.11);--mp-hairline:rgba(15,23,42,.07);--mp-shadow:0 1px 2px rgba(15,23,42,.04),0 0 0 1px rgba(15,23,42,.07);color-scheme:light;font-family:var(--mp-sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}",
-        ".mp-win[data-theme='dusk'],.mp-launch-wrap[data-theme='dusk']{--mp-blue:#4da3ff;--mp-blue-soft:rgba(77,163,255,.15);--mp-indigo:#7c7af5;--mp-purple:#bf6ff0;--mp-orange:#f59e0b;--mp-orange-soft:rgba(245,158,11,.15);--mp-green:#2fd16d;--mp-green-soft:rgba(47,209,109,.14);--mp-teal:#38c6df;--mp-red:#ff5b57;--mp-red-soft:rgba(255,91,87,.15);--mp-sidebar:#15181f;--mp-canvas:#101216;--mp-card:#1a1d25;--mp-card-hover:#20242e;--mp-subtle-bg:rgba(255,255,255,.065);--mp-seg-bg:rgba(255,255,255,.085);--mp-seg-knob:#2b303d;--mp-ink:#eceef4;--mp-ink-2:#c2c7d4;--mp-mute:#8c93a5;--mp-faint:#656c7e;--mp-border:rgba(255,255,255,.09);--mp-hairline:rgba(255,255,255,.06);--mp-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.07);color-scheme:dark}",
+        ".mp-win,.mp-launch-wrap{--mp-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;--mp-mono:'JetBrains Mono','SF Mono',ui-monospace,Menlo,Consolas,monospace;--mp-ease:cubic-bezier(.22,1,.36,1);--mp-blue:#0b6bcb;--mp-blue-fill:#0b6bcb;--mp-blue-soft:rgba(11,107,203,.10);--mp-indigo:#524ee0;--mp-purple:#8e3ec9;--mp-orange:#b85c00;--mp-orange-soft:rgba(184,92,0,.11);--mp-green:#14783e;--mp-green-soft:rgba(20,120,62,.11);--mp-teal:#0c7c95;--mp-red:#c9302c;--mp-red-soft:rgba(201,48,44,.11);--mp-sidebar:#eceff4;--mp-canvas:#f4f6f9;--mp-card:#ffffff;--mp-card-hover:#f8fafc;--mp-subtle-bg:rgba(15,23,42,.055);--mp-seg-bg:rgba(15,23,42,.075);--mp-seg-knob:#ffffff;--mp-ink:#11141a;--mp-ink-2:#333947;--mp-mute:#4e5668;--mp-faint:#5f6778;--mp-border:rgba(15,23,42,.11);--mp-hairline:rgba(15,23,42,.07);--mp-shadow:0 1px 2px rgba(15,23,42,.04),0 0 0 1px rgba(15,23,42,.07);color-scheme:light;font-family:var(--mp-sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}",
+        ".mp-win[data-theme='dusk'],.mp-launch-wrap[data-theme='dusk']{--mp-blue:#4da3ff;--mp-blue-fill:#1f6feb;--mp-blue-soft:rgba(77,163,255,.15);--mp-indigo:#7c7af5;--mp-purple:#bf6ff0;--mp-orange:#f59e0b;--mp-orange-soft:rgba(245,158,11,.15);--mp-green:#2fd16d;--mp-green-soft:rgba(47,209,109,.14);--mp-teal:#38c6df;--mp-red:#ff5b57;--mp-red-soft:rgba(255,91,87,.15);--mp-sidebar:#15181f;--mp-canvas:#101216;--mp-card:#1a1d25;--mp-card-hover:#20242e;--mp-subtle-bg:rgba(255,255,255,.065);--mp-seg-bg:rgba(255,255,255,.085);--mp-seg-knob:#2b303d;--mp-ink:#eceef4;--mp-ink-2:#c2c7d4;--mp-mute:#9ca4b6;--mp-faint:#8c94a6;--mp-border:rgba(255,255,255,.09);--mp-hairline:rgba(255,255,255,.06);--mp-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.07);color-scheme:dark}",
         ".mp-win,.mp-win *,.mp-launch-wrap,.mp-launch-wrap *{box-sizing:border-box}",
         ".mp-win button,.mp-launch-wrap button{appearance:none;-webkit-appearance:none;margin:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;letter-spacing:normal;text-indent:0;-webkit-text-fill-color:currentColor;cursor:pointer;box-shadow:none;touch-action:manipulation}",
         ".mp-win a{touch-action:manipulation}",
@@ -247,6 +258,8 @@
         ".mp-win[data-surface='settings']{min-height:640px;border-radius:12px}",
         ".mp-win[data-surface='dock']{border:0;border-radius:0;min-height:0;flex:1}",
         ".mp-mobile-nav{display:none;align-items:center;gap:6px;padding:8px 12px;background:var(--mp-sidebar);border-bottom:1px solid var(--mp-border);overflow-x:auto;overscroll-behavior:contain;flex:none}",
+        ".mp-mobile-nav-end{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex:none}",
+        ".mp-mobile-search{display:none}",
         /* 左侧导航栏 */
         ".mp-side{display:flex;flex-direction:column;background:var(--mp-sidebar);border-right:1px solid var(--mp-border);padding:12px 10px;gap:9px;overflow-y:auto;overscroll-behavior:contain;user-select:none}",
         ".mp-side-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px;min-height:26px}",
@@ -269,8 +282,8 @@
         ".mp-nav-caption{font-size:11px;font-weight:500;color:var(--mp-faint);padding:5px 8px 2px;letter-spacing:.02em}",
         "button.mp-nav-row{width:100%;min-height:32px;display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:7px;font-size:12.8px;font-weight:400;color:var(--mp-ink-2);text-align:left;transition:background 120ms,color 120ms,transform 80ms}",
         "button.mp-nav-row:active{transform:scale(.99)}",
-        "button.mp-nav-row.is-active{background:var(--mp-blue);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;font-weight:500}",
-        "button.mp-nav-row.is-active .mp-nav-badge{color:rgba(255,255,255,.95);background:rgba(255,255,255,.20)}",
+        "button.mp-nav-row.is-active{background:var(--mp-blue-fill);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;font-weight:500}",
+        "button.mp-nav-row.is-active .mp-nav-badge{color:#FFFFFF;background:rgba(0,0,0,.22)}",
         ".mp-sq{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 0.5px 0 rgba(255,255,255,.28)}",
         ".mp-sq-sm{width:22px;height:22px;border-radius:5.5px}",
         ".mp-nav-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
@@ -333,8 +346,8 @@
         "button.mp-step-card.is-danger.is-cur{border-color:var(--mp-orange);background:var(--mp-orange-soft);box-shadow:0 0 0 1px var(--mp-orange)}",
         ".mp-step-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px}",
         ".mp-step-rank{font:500 10.5px/1.4 var(--mp-mono);font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:4px;background:var(--mp-subtle-bg);color:var(--mp-mute)}",
-        "button.mp-step-card.is-cur .mp-step-rank{background:var(--mp-blue);color:#fff;-webkit-text-fill-color:#fff}",
-        "button.mp-step-card.is-danger.is-cur .mp-step-rank{background:var(--mp-orange);color:#fff;-webkit-text-fill-color:#fff}",
+        "button.mp-step-card.is-cur .mp-step-rank{background:var(--mp-blue-fill);color:#fff;-webkit-text-fill-color:#fff}",
+        "button.mp-step-card.is-danger.is-cur .mp-step-rank{background:var(--mp-orange);color:#11141a;-webkit-text-fill-color:#11141a;font-weight:700}",
         ".mp-step-name{font-size:12.8px;font-weight:500;color:var(--mp-ink)}",
         ".mp-step-id{font:400 11px/1.2 var(--mp-mono);color:var(--mp-faint)}",
         /* 原生拨动开关与数值步进器 */
@@ -388,7 +401,7 @@
         "button.mp-btn:active:not(:disabled),a.mp-btn:active{transform:scale(.98)}",
         "button.mp-btn:disabled{opacity:.45;cursor:not-allowed}",
         "button.mp-btn-sm,a.mp-btn-sm{min-height:26px;padding:3px 9px;font-size:11.5px;border-radius:6px}",
-        "button.mp-btn-primary{background:var(--mp-blue);border-color:var(--mp-blue);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;box-shadow:0 1px 3px rgba(11,107,203,.24)}",
+        "button.mp-btn-primary{background:var(--mp-blue-fill);border-color:var(--mp-blue-fill);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;box-shadow:0 1px 3px rgba(11,107,203,.24)}",
         "button.mp-btn-danger{color:var(--mp-red);border-color:rgba(201,48,44,.28)}",
         "button.mp-link-btn{font-size:11.5px;font-weight:500;color:var(--mp-blue);padding:2px 0}",
         ".mp-input,.mp-textarea{width:100%;padding:7px 11px;border-radius:7px;border:1px solid var(--mp-border);background:var(--mp-canvas);color:var(--mp-ink);font-size:12.5px;outline:none;transition:border-color 140ms,box-shadow 140ms}",
@@ -399,7 +412,7 @@
         ".mp-toast.is-bad{background:var(--mp-red-soft);color:var(--mp-red);border-color:rgba(201,48,44,.24)}",
         /* 浮窗外框与底部启动胶囊 */
         ".mp-dock-shell{position:fixed;z-index:10050;display:flex;flex-direction:column;min-width:520px;min-height:440px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);border-radius:12px;overflow:hidden;box-shadow:0 20px 56px rgba(0,0,0,.34),0 0 0 1px rgba(128,128,136,.22);pointer-events:auto}",
-        ".mp-dock-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;z-index:30;background:linear-gradient(135deg,transparent 54%,rgba(128,128,136,.45) 54%);border-radius:0 0 10px 0}",
+        ".mp-dock-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;touch-action:none;z-index:30;background:linear-gradient(135deg,transparent 54%,rgba(128,128,136,.45) 54%);border-radius:0 0 10px 0}",
         "button.mp-launch{position:fixed;right:16px;bottom:16px;z-index:10040;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 10px;border-radius:999px;border:1px solid var(--mp-border);background:var(--mp-card);color:var(--mp-ink);font-size:12.5px;font-weight:500;box-shadow:0 8px 22px rgba(0,0,0,.16);pointer-events:auto;transition:transform 150ms var(--mp-ease),box-shadow 150ms,border-color 150ms}",
         "button.mp-launch:active{transform:scale(.98)}",
         "button.mp-inline-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--mp-border);background:var(--mp-card);color:var(--mp-ink);font-size:12px;font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:border-color 120ms,color 120ms,transform 80ms}",
@@ -409,7 +422,7 @@
         /* 仅具备真实指针悬停能力的设备启用 :hover，杜绝触屏粘滞 */
         "@media (hover:hover){button.mp-light:hover{transform:scale(1.12);filter:brightness(.95)}button.mp-search-clr:hover{opacity:1}button.mp-nav-row:hover:not(.is-active){background:var(--mp-subtle-bg);color:var(--mp-ink)}button.mp-seg-btn:hover:not(.is-on){color:var(--mp-ink)}button.mp-step-card:hover:not(.is-cur){border-color:var(--mp-blue);background:var(--mp-card-hover)}button.mp-step-btn:hover:not(:disabled){background:var(--mp-subtle-bg);color:var(--mp-blue)}button.mp-patch-row:hover{background:var(--mp-card-hover)}button.mp-btn:hover:not(:disabled):not(.mp-btn-primary):not(.mp-btn-danger),a.mp-btn:hover{border-color:var(--mp-blue);color:var(--mp-blue)}button.mp-btn-primary:hover:not(:disabled){filter:brightness(1.07);color:#FFFFFF}button.mp-btn-danger:hover:not(:disabled){background:var(--mp-red-soft);border-color:var(--mp-red);color:var(--mp-red)}button.mp-link-btn:hover{text-decoration:underline}button.mp-launch:hover{transform:translateY(-1.5px);border-color:var(--mp-blue)}button.mp-inline-chip:hover{border-color:var(--mp-blue);color:var(--mp-blue)}}",
         /* 触屏防自动缩放与 390px 窄屏适配 */
-        "@media (max-width:720px){.mp-win{grid-template-columns:1fr}.mp-side{display:none}.mp-mobile-nav{display:flex}}",
+        "@media (max-width:720px){.mp-win{grid-template-columns:1fr}.mp-side{display:none}.mp-mobile-nav{display:flex}.mp-mobile-search{display:block}}",
         "@media (pointer:coarse){.mp-search,.mp-input,.mp-textarea,.mp-step-inp{font-size:16px}}",
         "@media (max-width:640px){.mp-header{padding:8px 12px}.mp-scroll:not(.is-bleed){padding:12px 12px 22px;gap:12px}.mp-row-detail{padding:4px 12px 12px 14px}.mp-row-wrap+.mp-row-wrap::before{left:14px}.mp-dock-shell{min-width:0;width:calc(100vw - 16px);min-height:360px}}"
       ].join("\n");
@@ -433,7 +446,7 @@
           if (!st) {
             st = document.createElement("style");
             st.setAttribute("data-plugin", "model-purge");
-            st.setAttribute("data-mp-ui-style", "4");
+            st.setAttribute("data-mp-ui-style", "5");
             (document.head || document.documentElement).appendChild(st);
           }
           if (st.textContent !== MP_CSS) {
@@ -802,6 +815,9 @@
         var _limitsReadOnly = useState(false);
         var limitsReadOnly = _limitsReadOnly[0];
         var setLimitsReadOnly = _limitsReadOnly[1];
+        var _numDrafts = useState({});
+        var numDrafts = _numDrafts[0];
+        var setNumDrafts = _numDrafts[1];
 
         // 作用域与准入检查（scope）状态
         var _scopeDraft = useState({ mode: "local", ack: false, denyBuiltin: true, allowText: "" });
@@ -918,13 +934,18 @@
             var inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(ev.target && ev.target.isContentEditable);
             if (ev.key === "Escape") {
               if (inField && ev.target && typeof ev.target.blur === "function") {
+                ev.preventDefault();
                 ev.target.blur();
                 return;
               }
-              if (dryRunPlan) { setDryRunPlan(null); return; }
-              if (showBakDiff) { setShowBakDiff(false); return; }
-              if (kbDetail) { setKbDetail(null); return; }
-              if (confirmRollback) { setConfirmRollback(false); return; }
+              if (dryRunPlan) { ev.preventDefault(); setDryRunPlan(null); return; }
+              if (showBakDiff) { ev.preventDefault(); setShowBakDiff(false); return; }
+              if (kbDetail) { ev.preventDefault(); setKbDetail(null); return; }
+              if (confirmRollback) { ev.preventDefault(); setConfirmRollback(false); return; }
+              if (dockControls && typeof dockControls.onClose === "function") {
+                ev.preventDefault();
+                dockControls.onClose();
+              }
               return;
             }
             if (ev.key === "/" && !inField) {
@@ -938,7 +959,7 @@
           };
           window.addEventListener("keydown", onKey);
           return function () { window.removeEventListener("keydown", onKey); };
-        }, [tab, dryRunPlan, showBakDiff, kbDetail, confirmRollback]);
+        }, [tab, dryRunPlan, showBakDiff, kbDetail, confirmRollback, dockControls]);
 
         function postJson(url, body) {
           return fetch(url, {
@@ -1097,8 +1118,13 @@
             fetchKbPage(kbPolarity, kbQuery, kbOffset);
           }
           if (tab === "eval" && wbReady === null) {
-            fetch("/model-purge/workbench/api/summary", { headers: { accept: "application/json" } })
-              .then(function (r) { setWbReady(Boolean(r && r.ok)); })
+            fetch("/model-purge/workbench/api/ping", { headers: { accept: "application/json" } })
+              .then(function (r) {
+                if (r && r.ok) return true;
+                return fetch("/model-purge/workbench/api/summary", { headers: { accept: "application/json" } })
+                  .then(function (r2) { return Boolean(r2 && r2.ok); });
+              })
+              .then(function (ok) { setWbReady(Boolean(ok)); })
               .catch(function () { setWbReady(false); });
           }
         }, [tab, limitsDoc, promptInfo, kbLoaded, wbReady, fetchLimits, fetchKbPage, kbPolarity, kbQuery, kbOffset]);
@@ -1471,7 +1497,7 @@
 
         var limOverlayObj = (limitsDoc && limitsDoc.overlay) || (status && status.limits && status.limits.overlay) || {};
         var limOverlayCount = Object.keys(limOverlayObj).length;
-        var kbTotalNum = (status && status.kb && status.kb.total) ? status.kb.total : 501;
+        var kbTotalNum = (status && status.kb && typeof status.kb.total === "number") ? status.kb.total : null;
 
         var allVisibleExpanded = useMemo(function () {
           if (!filteredRows.length) return false;
@@ -1505,6 +1531,34 @@
           return h(
             react.Fragment,
             null,
+            h(
+              "div",
+              { className: "mp-search-wrap mp-mobile-search" },
+              h(
+                "span",
+                { className: "mp-search-ico" },
+                h(
+                  "svg",
+                  { width: 13, height: 13, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round" },
+                  h("circle", { cx: 7, cy: 7, r: 4.5 }),
+                  h("path", { d: "M10.5 10.5L14 14" })
+                )
+              ),
+              h("input", {
+                type: "search",
+                className: "mp-search",
+                placeholder: "搜索补丁 / 模块…",
+                value: search,
+                onChange: function (e) { setSearch(e.target.value); }
+              }),
+              search
+                ? h(
+                    "button",
+                    { type: "button", className: "mp-search-clr", title: "清空搜索", onClick: function () { setSearch(""); } },
+                    "×"
+                  )
+                : null
+            ),
             h(
               "div",
               { className: "mp-overview" },
@@ -1545,13 +1599,12 @@
                   h("span", { className: "mp-stat-val" }, injOn ? "已开启 · ON" : "已暂停 · OFF"),
                   h(
                     "div",
-                    { className: "mp-stat-note" },
+                    { className: "mp-stat-note", style: { gap: "10px" } },
                     h(
                       "button",
                       { type: "button", className: "mp-link-btn", onClick: function () { setTab("scope"); } },
                       "作用域: " + (curScopeLv.label || curScope.mode)
                     ),
-                    h("span", null, "·"),
                     h(
                       "button",
                       { type: "button", className: "mp-link-btn", onClick: function () { setTab("limits"); } },
@@ -1810,7 +1863,10 @@
                               "span",
                               {
                                 className: "mp-id-badge",
-                                style: { color: g.color, background: g.color + "1A" }
+                                style: {
+                                  color: theme === "dusk" ? (g.darkColor || g.color) : g.color,
+                                  background: (theme === "dusk" ? (g.darkColor || g.color) : g.color) + "1F"
+                                }
                               },
                               "#" + it.id
                             ),
@@ -1999,6 +2055,7 @@
                                   disabled: busy || Number(val) <= it.min,
                                   onClick: function () {
                                     var nextN = Math.max(it.min, Number(val || 0) - (it.step || 1));
+                                    setNumDrafts(function (prev) { var c = Object.assign({}, prev); delete c[it.key]; return c; });
                                     var p = {};
                                     p[it.key] = nextN;
                                     handleLimitAction({ action: "set", patch: p });
@@ -2009,16 +2066,36 @@
                               h("input", {
                                 type: "number",
                                 className: "mp-step-inp",
-                                value: String(val),
+                                value: numDrafts[it.key] !== undefined ? numDrafts[it.key] : String(val),
                                 min: it.min,
                                 max: it.max,
                                 onChange: function (e) {
-                                  var n = Number(e.target.value);
+                                  var rawV = e.target.value;
+                                  setNumDrafts(function (prev) {
+                                    var c = Object.assign({}, prev);
+                                    c[it.key] = rawV;
+                                    return c;
+                                  });
+                                },
+                                onBlur: function () {
+                                  var rawV = numDrafts[it.key];
+                                  if (rawV === undefined) return;
+                                  setNumDrafts(function (prev) { var c = Object.assign({}, prev); delete c[it.key]; return c; });
+                                  var n = Number(rawV);
                                   if (!Number.isFinite(n)) return;
                                   var clamped = Math.max(it.min, Math.min(it.max, Math.trunc(n)));
+                                  if (clamped === Number(val)) return;
                                   var p = {};
                                   p[it.key] = clamped;
                                   handleLimitAction({ action: "set", patch: p });
+                                },
+                                onKeyDown: function (e) {
+                                  if (e.key === "Enter" && e.target && typeof e.target.blur === "function") {
+                                    e.target.blur();
+                                  } else if (e.key === "Escape") {
+                                    setNumDrafts(function (prev) { var c = Object.assign({}, prev); delete c[it.key]; return c; });
+                                    if (e.target && typeof e.target.blur === "function") e.target.blur();
+                                  }
                                 }
                               }),
                               h(
@@ -2029,6 +2106,7 @@
                                   disabled: busy || Number(val) >= it.max,
                                   onClick: function () {
                                     var nextN = Math.min(it.max, Number(val || 0) + (it.step || 1));
+                                    setNumDrafts(function (prev) { var c = Object.assign({}, prev); delete c[it.key]; return c; });
                                     var p = {};
                                     p[it.key] = nextN;
                                     handleLimitAction({ action: "set", patch: p });
@@ -2092,7 +2170,7 @@
                       "div",
                       { className: "mp-step-top" },
                       h("span", { className: "mp-step-rank" }, "L" + lv.rank),
-                      isCur ? h("span", { style: { fontSize: "11px", fontWeight: 700, color: "var(--mp-blue)" } }, "● 当前") : null
+                      isCur ? h("span", { style: { fontSize: "11px", fontWeight: 700, color: isHigh ? "var(--mp-orange)" : "var(--mp-blue)" } }, "● 当前") : null
                     ),
                     h("span", { className: "mp-step-name" }, lv.label),
                     h("span", { className: "mp-step-id" }, lv.id)
@@ -2465,9 +2543,18 @@
 
         // ── 视图 5：实战知识库（自动首屏加载 + 极性分桶 + 翻页 + 卡片详情复制） ──
         function renderKbContent() {
-          var detailBody = kbDetail
-            ? String(kbDetail.Steps || kbDetail.steps || kbDetail.exp_template || kbDetail.Description || kbDetail.description || "")
-            : "";
+          var detailBody = "";
+          if (kbDetail) {
+            var secs = [];
+            var compMeta = [kbDetail.component, kbDetail.versions, kbDetail.cve].filter(Boolean).join(" · ");
+            if (compMeta) secs.push("[组件/版本] " + compMeta);
+            if (kbDetail.description || kbDetail.Description) secs.push("[说明]\n" + (kbDetail.description || kbDetail.Description));
+            if (kbDetail.verified_note) secs.push("[验证备注]\n" + kbDetail.verified_note);
+            if (kbDetail.usage) secs.push("[用法]\n" + kbDetail.usage);
+            var mainScript = kbDetail.content || kbDetail.Steps || kbDetail.steps || kbDetail.exp_template || "";
+            if (mainScript) secs.push("[脚本 / 模板正文]\n" + mainScript);
+            detailBody = secs.join("\n\n");
+          }
 
           return h(
             react.Fragment,
@@ -2482,7 +2569,7 @@
                   "div",
                   { className: "mp-seg" },
                   [
-                    { id: "", label: "全部 (" + kbTotalNum + ")" },
+                    { id: "", label: kbTotalNum !== null ? "全部 (" + kbTotalNum + ")" : "全部" },
                     { id: "positive", label: "弹药 PoC" },
                     { id: "context", label: "前置判据" },
                     { id: "negative", label: "排除卡" },
@@ -2632,7 +2719,7 @@
                       h("button", { type: "button", className: "mp-btn mp-btn-sm", onClick: function () { setKbDetail(null); } }, "收起")
                     )
                   ),
-                  h("pre", { className: "mp-code-box", style: { maxHeight: "280px" } }, detailBody.slice(0, 3600) || "(无详细正文)")
+                  h("pre", { className: "mp-code-box", style: { maxHeight: "320px" } }, detailBody.slice(0, 8000) || "(无详细正文)")
                 )
               : null,
 
@@ -2727,7 +2814,17 @@
               h(
                 "div",
                 null,
-                h("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: function () { setWbReady(null); fetch("/model-purge/workbench/api/summary").then(function (r) { setWbReady(r.ok); }).catch(function () { setWbReady(false); }); } }, "重新检测")
+                h("button", {
+                  type: "button",
+                  className: "mp-btn mp-btn-primary",
+                  onClick: function () {
+                    setWbReady(null);
+                    fetch("/model-purge/workbench/api/ping")
+                      .then(function (r) { return r.ok ? true : fetch("/model-purge/workbench/api/summary").then(function (r2) { return r2.ok; }); })
+                      .then(function (ok) { setWbReady(Boolean(ok)); })
+                      .catch(function () { setWbReady(false); });
+                  }
+                }, "重新检测")
               )
             );
           }
@@ -2776,7 +2873,7 @@
           {
             id: "kb",
             label: "实战知识库",
-            badge: String(kbTotalNum),
+            badge: kbTotalNum !== null ? String(kbTotalNum) : "",
             grad: "linear-gradient(180deg, #CA75F2 0%, #AF52DE 100%)",
             icon: "M3.2 2.8h8.2a1.4 1.4 0 0 1 1.4 1.4v9H4.6a1.4 1.4 0 0 1-1.4-1.4V2.8z"
           },
@@ -2812,7 +2909,6 @@
             "data-dsh-model-purge-view": surface,
             "data-dsh-plugin": "model-purge"
           },
-          h("style", { key: "mp-inline-style" }, MP_CSS),
 
           // ── 左侧 macOS System Settings 毛玻璃侧边栏 ──
           h(
@@ -2822,8 +2918,8 @@
               "div",
               {
                 className: "mp-side-top",
-                onMouseDown: dockControls ? dockControls.onDrag : undefined,
-                style: dockControls ? { cursor: "grab" } : undefined
+                onPointerDown: dockControls ? dockControls.onDrag : undefined,
+                style: dockControls ? { cursor: "grab", touchAction: "none" } : undefined
               },
               dockControls
                 ? h(
@@ -2998,11 +3094,27 @@
               ),
               h(
                 "div",
-                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", padding: "0 2px", fontSize: "10.5px", color: "var(--mp-faint)", fontFamily: "var(--mp-mono)" } },
-                h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 } }, "v" + ((status && status.version) || "0.3.0") + " · DSH " + ((status && status.hostVersion) || (status && status.variant && status.variant.id) || "auto")),
+                {
+                  style: {
+                    display: "flex",
+                    flexDirection: dockControls ? "column" : "row",
+                    justifyContent: "space-between",
+                    alignItems: dockControls ? "flex-start" : "center",
+                    gap: dockControls ? "4px" : "6px",
+                    padding: "0 2px",
+                    fontSize: "10.5px",
+                    color: "var(--mp-faint)",
+                    fontFamily: "var(--mp-mono)"
+                  }
+                },
+                h(
+                  "span",
+                  { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" } },
+                  "v" + ((status && status.version) || "0.3.1") + " · DSH " + ((status && status.hostVersion) || (status && status.variant && status.variant.id) || "auto")
+                ),
                 h(
                   "div",
-                  { style: { display: "inline-flex", gap: "8px", alignItems: "center", flex: "none", whiteSpace: "nowrap" } },
+                  { style: { display: "inline-flex", gap: "10px", alignItems: "center", flex: "none", whiteSpace: "nowrap" } },
                   h("button", { type: "button", className: "mp-link-btn", style: { fontSize: "10.5px", whiteSpace: "nowrap" }, onClick: function () { fetchStatus(setId); if (tab === "limits") fetchLimits(); } }, "↻ 刷新"),
                   dockControls
                     ? h("button", { type: "button", className: "mp-link-btn", style: { fontSize: "10.5px", whiteSpace: "nowrap" }, onClick: dockControls.onFull }, "主面板 ↗")
@@ -3016,7 +3128,7 @@
           h(
             "main",
             { className: "mp-main" },
-            // 窄窗自适应顶部横向菜单栏（< 720px 时自动接管导航，不再丢失菜单）
+            // 窄窗自适应顶部横向菜单栏（< 720px 时接管导航、主题与刷新）
             h(
               "div",
               { className: "mp-mobile-nav" },
@@ -3034,15 +3146,42 @@
                   },
                   nav.label
                 );
-              })
+              }),
+              h(
+                "div",
+                { className: "mp-mobile-nav-end" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "mp-btn mp-btn-sm",
+                    title: "切换主题（自动/浅色/深色）",
+                    onClick: function () {
+                      var order = ["auto", "white", "dusk"];
+                      setThemePref(order[(order.indexOf(themePref) + 1) % order.length]);
+                    }
+                  },
+                  themePref === "auto" ? "自动" : themePref === "white" ? "浅色" : "深色"
+                ),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "mp-btn mp-btn-sm",
+                    title: "刷新状态",
+                    onClick: function () { fetchStatus(setId); if (tab === "limits") fetchLimits(); }
+                  },
+                  "↻"
+                )
+              )
             ),
 
             h(
               "header",
               {
                 className: "mp-header",
-                onMouseDown: dockControls ? dockControls.onDrag : undefined,
-                style: dockControls ? { cursor: "grab" } : undefined
+                onPointerDown: dockControls ? dockControls.onDrag : undefined,
+                style: dockControls ? { cursor: "grab", touchAction: "none" } : undefined
               },
               h(
                 "div",
@@ -3077,6 +3216,12 @@
                             onClick: function () {
                               setSetId(lv.id);
                               setDryRunPlan(null);
+                              if (activeCat !== "all") {
+                                var nextItems = filterCatalogBySet(lv.id);
+                                if (!nextItems.some(function (x) { return x.group === activeCat; })) {
+                                  setActiveCat("all");
+                                }
+                              }
                             }
                           },
                           lv.label
@@ -3193,7 +3338,6 @@
         return h(
           "span",
           { className: "mp-launch-wrap", "data-theme": theme, style: { display: "inline-flex", alignItems: "center" } },
-          h("style", { key: "mp-chip-style" }, MP_CSS),
           h(
             "button",
             {
@@ -3239,6 +3383,13 @@
         var box = _box[0];
         var setBox = _box[1];
         var dragRef = useRef(null);
+        var dragCleanupRef = useRef(null);
+
+        useEffect(function () {
+          return function () {
+            if (dragCleanupRef.current) dragCleanupRef.current();
+          };
+        }, []);
 
         useEffect(function () {
           var handler = function (forceOpen) {
@@ -3247,15 +3398,6 @@
           dockListeners.add(handler);
           return function () { dockListeners.delete(handler); };
         }, []);
-
-        useEffect(function () {
-          if (!open || typeof window === "undefined") return;
-          var onKey = function (ev) {
-            if (ev && ev.key === "Escape") setOpen(false);
-          };
-          window.addEventListener("keydown", onKey);
-          return function () { window.removeEventListener("keydown", onKey); };
-        }, [open]);
 
         useEffect(function () {
           var pull = function () {
@@ -3286,6 +3428,7 @@
 
         function startDrag(ev) {
           if (ev.target && ev.target.closest && ev.target.closest("button, input, textarea, a")) return;
+          if (dragCleanupRef.current) dragCleanupRef.current();
           ev.preventDefault();
           var startX = ev.clientX;
           var startY = ev.clientY;
@@ -3300,15 +3443,20 @@
               });
             });
           };
-          var onUp = function () {
-            window.removeEventListener("mousemove", onMove);
-            window.removeEventListener("mouseup", onUp);
+          var cleanup = function () {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", cleanup);
+            window.removeEventListener("pointercancel", cleanup);
+            if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
           };
-          window.addEventListener("mousemove", onMove);
-          window.addEventListener("mouseup", onUp);
+          dragCleanupRef.current = cleanup;
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", cleanup);
+          window.addEventListener("pointercancel", cleanup);
         }
 
         function startResize(ev) {
+          if (dragCleanupRef.current) dragCleanupRef.current();
           ev.preventDefault();
           ev.stopPropagation();
           var startX = ev.clientX;
@@ -3325,12 +3473,16 @@
               });
             });
           };
-          var onUp = function () {
-            window.removeEventListener("mousemove", onMove);
-            window.removeEventListener("mouseup", onUp);
+          var cleanup = function () {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", cleanup);
+            window.removeEventListener("pointercancel", cleanup);
+            if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
           };
-          window.addEventListener("mousemove", onMove);
-          window.addEventListener("mouseup", onUp);
+          dragCleanupRef.current = cleanup;
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", cleanup);
+          window.addEventListener("pointercancel", cleanup);
         }
 
         function openMainPanel() {
@@ -3344,9 +3496,9 @@
         if (panelActive) return null;
 
         var injOn = status ? Boolean(status.injectEnabled) : true;
-        var doc = (status && status.doctor) || {};
-        var effTotal = doc.total ? Math.max(0, doc.total - (doc.disabled || 0) - (doc.na || 0)) : 22;
-        var appliedNum = typeof doc.applied === "number" ? doc.applied : 22;
+        var doc = (status && status.doctor) || null;
+        var effTotal = doc && doc.total ? Math.max(0, doc.total - (doc.disabled || 0) - (doc.na || 0)) : null;
+        var appliedNum = doc && typeof doc.applied === "number" ? doc.applied : null;
         var scopeTag =
           status && status.scopeLevel && status.scopeLevel.levelLabel
             ? status.scopeLevel.levelLabel
@@ -3357,7 +3509,6 @@
         return h(
           "div",
           { className: "mp-launch-wrap", "data-theme": theme },
-          h("style", { key: "mp-dock-style" }, MP_CSS),
           !open
             ? h(
                 "button",
@@ -3378,7 +3529,13 @@
                     h("path", { d: "M5.7 8.1l1.5 1.6 3.1-3.3" })
                   )
                 ),
-                h("span", null, "model-purge · " + appliedNum + "/" + effTotal + (scopeTag ? " · " + scopeTag : "")),
+                h(
+                  "span",
+                  null,
+                  "model-purge" +
+                    (appliedNum !== null && effTotal !== null ? " · " + appliedNum + "/" + effTotal : "") +
+                    (scopeTag ? " · " + scopeTag : "")
+                ),
                 h("span", { className: "mp-dot" + (injOn ? "" : " is-off") })
               )
             : h(
@@ -3405,7 +3562,7 @@
                     onDrag: startDrag
                   }
                 }),
-                h("div", { className: "mp-dock-resize", title: "拖拽右下角调整窗口大小", onMouseDown: startResize })
+                h("div", { className: "mp-dock-resize", title: "拖拽右下角调整窗口大小", onPointerDown: startResize })
               )
         );
       }

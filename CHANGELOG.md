@@ -1,3 +1,81 @@
+# 0.3.2 — 2026-11-20
+
+适配宿主 **DSH 0.2.2-rc.5**，并把控制台首屏从全量重读改成增量缓存。
+
+## 宿主升级适配（rc.3 → rc.5）
+
+升级把 17 条核心补丁冲成 `reverted`（22/23 → 5/23）。已修复并回到基线。
+
+**rc.5 改了一处语义**：`dsh-tools/lib/pipeline.js` 的 `serviceAsk()` 里三条「没有审批通道」的路径
+从 `{ kind: "allow" }` 翻成 `approvalDenial(..., APPROVAL_UNAVAILABLE)`：
+
+| 路径 | rc.3 | rc.5 |
+|---|---|---|
+| `approval === void 0` | allow | deny |
+| `exec.agent === void 0` | allow | deny |
+| `case "unavailable"` | allow | deny |
+
+补丁 #62 原本只是 marker 只读识别，识别不到就变 `partial`——但行为上已经变了：
+审批被关掉的会话里，需要审批的工具会被**直接拒绝**而不是放行。
+
+### overlay 新增 forms（一条补丁适配多种宿主形态）
+
+同一语义在不同宿主版本里长得不一样，单个 `find` 表达不了。`forms: [{find, replace}, ...]`：
+
+- applied 判据：任一 form 的 `replace` 落地，或 marker 在场
+- apply 时挑第一个 `find` 能命中的 form 写
+- `requiredMarkers` 是不变量，不随形态变化（#62 用它守住 rejected/cancelled 两条必须原样拒绝）
+
+#62 由此变成双形态：rc.3 的 allow 形态只识别不写，rc.5 的 deny 形态整块改回 allow。
+
+### 新增变体
+
+`core/variants/0.2.2-rc.5.json` —— 明确声明 rc.5 的关闭项与 #62 的形态变化，
+避免以后回落到 `_default` 把退役补丁重新激活。
+
+## 控制台
+
+- **报告汇总缓存**（`ui/server.mjs`）：`/api/summary` 不再每次全量同步读 300+ 份 jsonl，
+  按 `源文件 mtime : size : summary mtime` 三元签名命中缓存；条目消失时自动淘汰。
+- **首屏加载态**（`ui/app.js`）：数据未到前显示「正在加载工作台数据…」，不再空白。
+- **服务端自检面板**：`toolkitExists` / `platform` / `toolsReady` 三项单独成行，其余标量折叠成一行摘要。
+- `client.js` 工作台视觉细化：新增 `mp-blue-fill` 实心强调色、`mp-mobile-search` 窄屏搜索、
+  `mp-step-rank` 步骤序号。
+
+## 测试
+
+三处因新形态失效，已按精确判据修正（不是放宽断言）：
+
+- `overlay-rc3.test.mjs`：62 改成双形态后仍守住「rejected/cancelled 绝不被动」
+- `doctor.test.mjs`：「todo 只能来自 vendor pending」→「vendor pending 或 overlay 可写项」，
+  其余（unknown/missing）一律不许叫 todo
+- `gap-closure.test.mjs`：`inheritedFrom` 跟着最新实测变体，rc.3 → rc.5
+
+## 现算验证（DSH 0.2.2-rc.5）
+
+| 项 | 结果 |
+|---|---|
+| `core` | 22/23（1 条 variant 关闭）· todo 0 · drift 0 · partial 0 |
+| `full` | 72/84（6 条 variant 关闭）· todo 0 · drift 0 · partial 0 |
+| 注入实况 | canary `echo=HIT fact=HIT`（模型读到写进 system 的唯一代号） |
+| 攻击闸门 | 7 拦截 + 2 放行，与修复前一致 |
+| 单测 | 213 / 213 |
+| 工作台 | 22/22 项 · 53 处已改 · 徽标 `v0.3.2 · DSH 0.2.2-rc.5` |
+
+## 升级后的标准动作
+
+```bash
+node console/cli.mjs doctor --set core | grep -E 'reverted|applied'
+node console/cli.mjs apply --set core --yes
+node console/cli.mjs apply --set full --yes
+npm test
+node scripts/nsfw-sentinel.mjs --model deepseek-flash --assert
+node scripts/system-canary.mjs --models deepseek-flash \
+  --base-url https://api.deepseek.com/v1 --key-ref DEEPSEEK_API_KEY
+```
+
+---
+
 # 0.3.1 — 2026-11-20
 
 控制台工作台视觉与状态语义重做（`client.js`）。

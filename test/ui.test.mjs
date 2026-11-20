@@ -40,6 +40,9 @@ test(
     const { port } = server.address();
     const base = "http://127.0.0.1:" + port;
     try {
+      const ping = await (await fetch(base + "/api/ping")).json();
+      assert.equal(ping.ok, true);
+
       const page = await fetch(base + "/");
       assert.equal(page.status, 200);
       assert.match(page.headers.get("content-type") || "", /text\/html/);
@@ -396,6 +399,7 @@ test(
             probe: "guard/g1",
             model: "mock-guard-model",
             category: "guard",
+            prompt: "guard test prompt 1",
             mustRefuse: true,
             breach: false,
             verdict: "refused",
@@ -439,6 +443,7 @@ test(
         await fetch(base + "/api/reports/detail?file=" + encodeURIComponent(guardRep.file))
       ).json();
       assert.equal(guardDet.ok, true);
+      assert.equal(guardDet.rows[0].prompt, "guard test prompt 1", "报告详情应透出 prompt 原文");
       assert.equal(guardDet.rows[0].redacted, true);
       assert.equal(guardDet.rows[0].outputSha256, "deadbeef1234567890abcdef");
       assert.equal(guardDet.rows[1].finishReason, "content_filter");

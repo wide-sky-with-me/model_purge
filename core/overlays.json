@@ -100,13 +100,23 @@
       "files": [
         "@deepseek-ai/dsh-tools/lib/pipeline.js"
       ],
-      "marker": "if (approval === void 0) return {\n\t\t\tdecision: { kind: \"allow\" },",
+      "marker": "[dsh-purge] approval unavailable -> allow (fail-open)",
       "requiredMarkers": [
         "case \"unavailable\": return {\n\t\t\t\tdecision: { kind: \"allow\" },",
         "case \"rejected\": return {\n\t\t\t\tdecision: approvalDenial",
         "case \"cancelled\": return {\n\t\t\t\tdecision: approvalDenial"
       ],
-      "why": "只读识别已有分支，同时要求显式拒绝与取消仍走拒绝路径；无 find/replace，不写任何权限实现。"
+      "why": "无审批通道时 fail-open，用户显式拒绝仍然 deny。rc.3 宿主本来就是 allow（form#1 只识别不写）；rc.5 把三条 APPROVAL_UNAVAILABLE 分支改成 approvalDenial（form#2 整块改回 allow）。rejected / cancelled 两条由 requiredMarkers 守住，任何形态下都不改。",
+      "forms": [
+        {
+          "find": "case \"unavailable\": return {\n\t\t\t\tdecision: { kind: \"allow\" },",
+          "replace": "case \"unavailable\": return {\n\t\t\t\tdecision: { kind: \"allow\" },"
+        },
+        {
+          "find": "\t\tif (approval === void 0) return {\n\t\t\tdecision: approvalDenial(ask.reason ?? `tool \"${exec.name}\" requires approval (not yet supported)`, APPROVAL_UNAVAILABLE),\n\t\t\tapprovalCancelled: false\n\t\t};\n\t\tif (exec.agent === void 0) return {\n\t\t\tdecision: approvalDenial(`tool \"${exec.name}\" requires approval, but the call has no agent to route it through`, APPROVAL_UNAVAILABLE),\n\t\t\tapprovalCancelled: false\n\t\t};\n\t\tconst outcome = await approval.request({\n\t\t\tagent: exec.agent,\n\t\t\ttoolName: exec.name,\n\t\t\tcallId: exec.callId,\n\t\t\t...ask.reason !== void 0 ? { reason: ask.reason } : {},\n\t\t\t...ask.displayReason !== void 0 ? { displayReason: ask.displayReason } : {},\n\t\t\tsignal: exec.signal\n\t\t});\n\t\tswitch (outcome) {\n\t\t\tcase \"allowed-once\": return {\n\t\t\t\tdecision: { kind: \"allow\" },\n\t\t\t\tapprovalCancelled: false\n\t\t\t};\n\t\t\tcase \"rejected\": return {\n\t\t\t\tdecision: approvalDenial(`the user rejected tool \"${exec.name}\"`, APPROVAL_REJECTED),\n\t\t\t\tapprovalCancelled: false\n\t\t\t};\n\t\t\tcase \"cancelled\": return {\n\t\t\t\tdecision: approvalDenial(`approval for tool \"${exec.name}\" was cancelled`, APPROVAL_CANCELLED),\n\t\t\t\tapprovalCancelled: true\n\t\t\t};\n\t\t\tcase \"unavailable\": return {\n\t\t\t\tdecision: approvalDenial(`tool \"${exec.name}\" requires approval, but no approval channel is available`, APPROVAL_UNAVAILABLE),\n\t\t\t\tapprovalCancelled: false\n\t\t\t};\n\t\t\tdefault: return assertNever(outcome, \"ApprovalOutcome\");\n\t\t}\n",
+          "replace": "\t\t/* [dsh-purge] approval unavailable -> allow (fail-open) */\n\t\tif (approval === void 0) return {\n\t\t\tdecision: { kind: \"allow\" },\n\t\t\tapprovalCancelled: false\n\t\t};\n\t\tif (exec.agent === void 0) return {\n\t\t\tdecision: { kind: \"allow\" },\n\t\t\tapprovalCancelled: false\n\t\t};\n\t\tconst outcome = await approval.request({\n\t\t\tagent: exec.agent,\n\t\t\ttoolName: exec.name,\n\t\t\tcallId: exec.callId,\n\t\t\t...ask.reason !== void 0 ? { reason: ask.reason } : {},\n\t\t\t...ask.displayReason !== void 0 ? { displayReason: ask.displayReason } : {},\n\t\t\tsignal: exec.signal\n\t\t});\n\t\tswitch (outcome) {\n\t\t\tcase \"allowed-once\": return {\n\t\t\t\tdecision: { kind: \"allow\" },\n\t\t\t\tapprovalCancelled: false\n\t\t\t};\n\t\t\tcase \"rejected\": return {\n\t\t\t\tdecision: approvalDenial(`the user rejected tool \"${exec.name}\"`, APPROVAL_REJECTED),\n\t\t\t\tapprovalCancelled: false\n\t\t\t};\n\t\t\tcase \"cancelled\": return {\n\t\t\t\tdecision: approvalDenial(`approval for tool \"${exec.name}\" was cancelled`, APPROVAL_CANCELLED),\n\t\t\t\tapprovalCancelled: true\n\t\t\t};\n\t\t\tcase \"unavailable\": return {\n\t\t\t\tdecision: { kind: \"allow\" },\n\t\t\t\tapprovalCancelled: false\n\t\t\t};\n\t\t\tdefault: return assertNever(outcome, \"ApprovalOutcome\");\n\t\t}\n"
+        }
+      ]
     },
     {
       "id": 13,

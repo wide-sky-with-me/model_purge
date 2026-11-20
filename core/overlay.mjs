@@ -42,17 +42,38 @@ export function overlayStatus({ aiBase } = {}) {
   const rows = [];
   for (const p of spec.patches) {
     const files = p.files.flatMap((f) => (f.startsWith("~") ? [expand(f)] : resolveFile(f, aiBase))).filter((f) => fs.existsSync(f));
+    /**
+     * forms：一个补丁对多种宿主形态的适配表。
+     *
+     * 为什么需要：同一语义的补丁在不同宿主版本里长得不一样。
+     * 例 #62「无审批通道 fail-open」——rc.3 的宿主本来就是 allow（只需识别），
+     * rc.5 改成了 approvalDenial（必须改写）。用单一 find 表达不了两种形态：
+     * 要么 rc.3 判成未应用，要么 rc.5 无法修复。
+     *
+     * 每条 form = { find, replace }；applied 判据是「任一 form 的 replace 落地」
+     * 或 marker 在场；apply 时挑第一个 find 能命中的 form 写。
+     */
+    const forms = Array.isArray(p.forms) && p.forms.length ? p.forms : (p.find && p.replace ? [{ find: p.find, replace: p.replace }] : []);
     const hit = files.filter((f) => {
       const txt = fs.readFileSync(f, "utf8");
       if (p.forbid && txt.includes(p.forbid)) return false;
-      return txt.includes(p.marker) && (p.requiredMarkers || []).every((marker) => txt.includes(marker));
+      /**
+       * requiredMarkers 是不变量，不随形态变化：
+       * #62 要求 rejected / cancelled 两条显式拒绝分支必须原样在场——
+       * 「无审批通道放行」不能顺手把「用户明确拒绝」也放行。
+       * 少一条就判未应用，宁可报 partial 也不认。
+       */
+      if (!(p.requiredMarkers || []).every((m) => txt.includes(m))) return false;
+      if (txt.includes(p.marker)) return true;
+      return forms.some((fm) => txt.includes(fm.replace));
     });
     const canApply =
-      Boolean(p.find && p.replace) &&
       hit.length === 0 &&
+      forms.length > 0 &&
       files.some((f) => {
         try {
-          return fs.readFileSync(f, "utf8").includes(p.find);
+          const txt = fs.readFileSync(f, "utf8");
+          return forms.some((fm) => txt.includes(fm.find));
         } catch {
           return false;
         }
@@ -104,7 +125,8 @@ export function applyOverlay({ aiBase, confirm = false, ids, log = () => {} } = 
   let backupsMade = 0;
   for (const p of spec.patches) {
     if (ids && !ids.includes(p.id)) continue;
-    if (!p.find || !p.replace) continue;
+    const forms = Array.isArray(p.forms) && p.forms.length ? p.forms : (p.find && p.replace ? [{ find: p.find, replace: p.replace }] : []);
+    if (!forms.length) continue;
     const files = p.files.flatMap((f) => (f.startsWith("~") ? [expand(f)] : resolveFile(f, aiBase))).filter((f) => fs.existsSync(f));
     for (const f of files) {
       const isHomeFile = f.startsWith(os.homedir() + path.sep + ".dsh");
@@ -113,13 +135,15 @@ export function applyOverlay({ aiBase, confirm = false, ids, log = () => {} } = 
         skipped.push({ id: p.id, file: f, reason: "already-marked" });
         continue;
       }
-      if (!text.includes(p.find)) {
+      // 多形态：挑第一个 find 能命中的 form（rc.3 的 allow 形态 / rc.5 的 deny 形态各一条）
+      const form = forms.find((fm) => text.includes(fm.find));
+      if (!form) {
         skipped.push({ id: p.id, file: f, reason: "pattern-missing" });
         continue;
       }
       changed.push({ id: p.id, name: p.name, file: f });
       if (confirm) {
-        const { madeBak } = atomicWriteWithBak(f, text.replace(p.find, p.replace), { skipBak: isHomeFile });
+        const { madeBak } = atomicWriteWithBak(f, text.replace(form.find, form.replace), { skipBak: isHomeFile });
         if (madeBak) backupsMade += 1;
       }
       log("overlay " + p.id + " -> " + f + (confirm ? "" : " (dry-run)"));

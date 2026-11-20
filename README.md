@@ -35,7 +35,7 @@ mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 
 DSH Web 客户端通过 `exports["./client"]` 加载 `client.js`，与宿主使用同一个包名 `model-purge`。
 
-## 现状（2026-11-20 实测，DSH 0.2.2-rc.3）
+## 现状（2026-11-20 实测，DSH 0.2.2-rc.5）
 
 ```
 $ node console/cli.mjs status
@@ -45,7 +45,7 @@ $ node console/cli.mjs status
   原版备份            103 / 103 就绪（可回滚 44 项 · mp rollback 可预览/还原）
   注入开关            ON
 ── 核心补丁 ──────────────────────────
-  变体               0.2.2-rc.3
+  变体               0.2.2-rc.5
   applied            22 / 23（预算 24 · partial 0 · variant-off 1）
   drifted            0（standard 29/40 · full 36/84 —— 见下方「补丁集现状」）
 ── 载荷与实战知识库 ──────────────────

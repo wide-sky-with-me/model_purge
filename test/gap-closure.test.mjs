@@ -38,7 +38,8 @@ test("变体优先级、跨版本继承与全集补丁自检：rc.1/rc.2/rc.3/0.
   const future = chooseVariant({ dshVersion: "0.2.3-rc.1", packages: { "dsh-tools": true } });
   assert.equal(future.variant.id, "_default");
   assert.equal(future.fallback, true);
-  assert.equal(future.inheritedFrom, "0.2.2-rc.3");
+  // 继承源跟着「最近一次实测过的变体」走：rc.5 加进来之后它就是最新的那一个
+  assert.equal(future.inheritedFrom, "0.2.2-rc.5");
   assert.ok(future.variant.disabledIds.includes(88));
 
   const rc2 = chooseVariant({ dshVersion: "0.2.2-rc.2", packages: { "dsh-tools": true } });

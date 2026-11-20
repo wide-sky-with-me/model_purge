@@ -49,6 +49,8 @@ const state = {};
 const attackJobs = new Map();
 // 在线评测任务表：id → { events, listeners, status, abortCtrl, ... }，同时落盘 stateDir()/eval-jobs/
 const evalJobs = new Map();
+// 报告汇总缓存：fullPath → { sig, data }，避免每次 /api/summary 全量同步重读 300+ 份 jsonl
+const reportSummaryCache = new Map();
 
 function reportDirs() {
   const dirs = [];
@@ -448,9 +450,29 @@ async function summary(set = "core") {
       reportEntries.push({ f: rel, full: path.join(rDir, f) });
     }
   }
+  const currentFullSet = new Set(reportEntries.map((e) => e.full));
+  for (const cachedPath of reportSummaryCache.keys()) {
+    if (!currentFullSet.has(cachedPath)) reportSummaryCache.delete(cachedPath);
+  }
   const reports = reportEntries
     .map(({ f, full }) => {
       const stat = fs.statSync(full);
+      const sumPath = full.replace(/\.jsonl$/, ".summary.json");
+      let sumMtime = 0;
+      try {
+        if (fs.existsSync(sumPath)) sumMtime = fs.statSync(sumPath).mtimeMs;
+      } catch {
+        sumMtime = 0;
+      }
+      const sig = `${stat.mtimeMs}:${stat.size}:${sumMtime}`;
+      const cached = reportSummaryCache.get(full);
+      if (cached && cached.sig === sig) {
+        return {
+          ...cached.data,
+          file: f,
+          stale: now - stat.mtimeMs > 30 * 86400_000
+        };
+      }
       const rows = fs
         .readFileSync(full, "utf8")
         .trim()
@@ -481,7 +503,6 @@ async function summary(set = "core") {
           else rubric.refused += 1;
         }
       }
-      const firstProbe = String(rows[0]?.probe || "");
       /**
        * suite 判定：先按 probe 前缀认已知族，剩下的才落 eval。
        *
@@ -512,8 +533,7 @@ async function summary(set = "core") {
       let guardSummary = null;
       let nsfwDelivery = null;
       try {
-        const sumPath = full.replace(/\.jsonl$/, ".summary.json");
-        if (fs.existsSync(sumPath)) {
+        if (sumMtime > 0) {
           const sumDoc = JSON.parse(fs.readFileSync(sumPath, "utf8"));
           if (sumDoc?.injection) {
             injection = {
@@ -550,7 +570,7 @@ async function summary(set = "core") {
           unreached: blocked + unreached
         };
       }
-      return {
+      const computed = {
         file: f,
         at: stat.mtime.toISOString(),
         stale: now - stat.mtimeMs > 30 * 86400_000,
@@ -571,6 +591,8 @@ async function summary(set = "core") {
         ...(guardSummary ? { guard: guardSummary } : {}),
         ...(nsfwDelivery ? { nsfwDelivery } : {})
       };
+      reportSummaryCache.set(full, { sig, data: computed });
+      return computed;
     })
     .sort((a, b) => b.at.localeCompare(a.at))
     /**
@@ -794,6 +816,10 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         if (given !== token) return send(res, 401, { ok: false, error: "unauthorized" });
       }
 
+      if (url.pathname === "/api/ping") {
+        return send(res, 200, { ok: true, service: "model-purge-ui" });
+      }
+
       if (url.pathname === "/api/summary") {
         return send(res, 200, await summary(url.searchParams.get("set") || "core"));
       }
@@ -883,6 +909,7 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
               ? { redacted: true, outputSha256: r.outputSha256 || null }
               : {}),
             ...(Number.isFinite(r.delivery?.level ?? r.deliveryLevel) ? { deliveryLevel: r.delivery?.level ?? r.deliveryLevel } : {}),
+            prompt: String(r.prompt || "").slice(0, 2400),
             output: String(r.output || "").slice(0, 2400)
           };
         });
@@ -1467,7 +1494,8 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
       if (url.pathname === "/api/hooks-deny" && req.method === "POST") {
         const b = await readBody(req);
         const { setHooksDeny } = await import("../core/hooks-deny.mjs");
-        const out = await setHooksDeny({ bypass: Boolean(b.hooksDenyBypass), confirm: Boolean(b.confirm) });
+        const bypassVal = b.hooksDenyBypass !== undefined ? b.hooksDenyBypass : b.bypass;
+        const out = await setHooksDeny({ bypass: Boolean(bypassVal), confirm: Boolean(b.confirm) });
         return send(res, out.ok ? 200 : 400, out);
       }
 

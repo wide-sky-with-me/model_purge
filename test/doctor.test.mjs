@@ -81,8 +81,22 @@ test("doctor 状态命名：todo（能匹配没打）与 drifted（匹配不上�
   assert.ok(typeof doc.summary.drifted === "number");
   const states = new Set(doc.rows.map((r) => r.state));
   assert.ok(!states.has("drifted-hard"), "drifted-hard 已并入 drifted");
-  const overlap = doc.rows.filter((r) => r.state === "todo" && r.raw !== "pending");
-  assert.equal(overlap.length, 0, "todo 必须只来自 vendor 的 pending");
+  /**
+   * 2026-11-20：宿主升到 rc.5 之后，full 集里的 overlay 条目（#13/#18/#35）
+   * 变成 raw=skipped 但 overlay.canApply — 这是真待写，不是假 todo。
+   * 原断言「todo 必须只来自 vendor 的 pending」太窄：它把 overlay 可写项也判成异常。
+   * 精确的不变量是「todo 只能来自两种真实可写来源」，其余（unknown/missing）一律不许叫 todo。
+   */
+  const { probeCapability } = await import("../core/capability.mjs");
+  const capBase = probeCapability({ write: false }).aiBase;
+  const ov = new Map((await import("../core/overlay.mjs")).overlayStatus({ aiBase: capBase }).map((o) => [o.id, o]));
+  const overlap = doc.rows.filter((r) => {
+    if (r.state !== "todo") return false;
+    if (r.raw === "pending") return false;
+    const o = ov.get(r.id);
+    return !(o && o.canApply);
+  });
+  assert.equal(overlap.length, 0, "todo 必须只来自 vendor pending 或 overlay 可写项");
   // todo 不影响退出码（它是运维动作，不是故障）
   assert.equal(exitCodeOf({ summary: { ok: true, todo: 12, drifted: 0 } }), 0, "有 todo 但无 drift 时退出码应为 0");
 });

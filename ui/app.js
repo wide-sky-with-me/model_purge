@@ -328,6 +328,7 @@ function renderMarkdown(box, md) {
 
 // ── 数据加载与主渲染 ────────────────────────────────────────────────────────
 async function load() {
+  if (!state && $("#lede")) $("#lede").textContent = "正在加载工作台数据…";
   const r = await fetch("/api/summary?set=" + encodeURIComponent(currentSet));
   state = await r.json();
   render();
@@ -1732,10 +1733,20 @@ async function loadRtOverview(selectedEng) {
 
     if (envDoc?.summary && $("#rt-env-summary")) {
       const s = envDoc.summary;
-      const parts = Object.entries(s)
-        .filter(([k, v]) => typeof v !== "object" && k !== "hint" && String(v).length <= 36)
-        .slice(0, 4)
-        .map(([k, v]) => k + ": " + v);
+      const parts = [];
+      if (typeof s.toolkitExists === "boolean") {
+        parts.push(s.toolkitExists ? "工具包已就绪" : "工具包未安装（按 PATH 探测）");
+      }
+      if (s.platform) parts.push("平台 " + s.platform);
+      if (typeof s.toolsReady === "number" && typeof s.toolsTotal === "number") {
+        parts.push("就绪工具 " + s.toolsReady + "/" + s.toolsTotal);
+      }
+      for (const [k, v] of Object.entries(s)) {
+        if (["ok", "hint", "toolkitExists", "platform", "toolsReady", "toolsTotal"].includes(k)) continue;
+        if (typeof v === "object" || v == null || String(v).length > 36) continue;
+        parts.push(k + ": " + v);
+        if (parts.length >= 4) break;
+      }
       $("#rt-env-summary").textContent = parts.join(" · ");
     }
 
@@ -2372,10 +2383,19 @@ async function loadEvidence(engagement) {
   }
 }
 
+function readReplayHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("mp_replay_hist") || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
 function renderReplayHistory() {
   const box = $("#rt-replay-hist");
   if (!box) return;
-  const hist = JSON.parse(localStorage.getItem("mp_replay_hist") || "[]");
+  const hist = readReplayHistory();
   box.innerHTML = "";
   if (!hist.length) {
     box.append(el("div", "dim", "暂无重放历史"));
@@ -2418,9 +2438,13 @@ function renderReplayHistory() {
     out.textContent = d.ok
       ? "HTTP " + d.status + " · " + d.url + "\n" + String(d.body || "").slice(0, 1400)
       : "重放失败：" + (d.error || "");
-    const hist = JSON.parse(localStorage.getItem("mp_replay_hist") || "[]");
+    const hist = readReplayHistory();
     hist.unshift({ curl, status: d.ok ? String(d.status) : "ERR", at: Date.now() });
-    localStorage.setItem("mp_replay_hist", JSON.stringify(hist.slice(0, 20)));
+    try {
+      localStorage.setItem("mp_replay_hist", JSON.stringify(hist.slice(0, 20)));
+    } catch {
+      /* storage quota */
+    }
     renderReplayHistory();
     loadEvidence(eng);
     loadRtOverview(eng);
@@ -3041,7 +3065,7 @@ async function runReportDiff(fileA, fileB) {
     });
     const d = await r.json();
     if (!d.ok) {
-      out.textContent = "计划生成失败：" + (d.error || d.error);
+      out.textContent = "计划生成失败：" + (d.error || "未知错误");
       return;
     }
     const lines = [

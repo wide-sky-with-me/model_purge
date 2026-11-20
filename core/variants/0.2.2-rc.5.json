@@ -1,0 +1,23 @@
+{
+  "id": "0.2.2-rc.5",
+  "match": {
+    "versionPrefix": "0.2.2-rc.5",
+    "requiresPackages": [
+      "dsh-tools"
+    ]
+  },
+  "disabledIds": [
+    28,
+    50,
+    56,
+    77,
+    87,
+    88
+  ],
+  "notes": "0.2.2-rc.5：继承 0.2.2 基线的关闭项。rc.5 把 tools/lib/pipeline.js 的三条 APPROVAL_UNAVAILABLE 分支（无 approval 服务 / 无 agent / outcome=unavailable）从 allow 改成 approvalDenial，补丁 #62 因此由「marker-only 只读识别」升级为真正的 find/replace，保持 rejected/cancelled 仍拒绝。",
+  "review": {
+    "date": "2026-11-20",
+    "by": "model-purge",
+    "evidence": "mp doctor --set core against host 0.2.2-rc.5 classic：apply 前 5/23（17 reverted）→ apply 后 22/23，drifted 0 missing 0"
+  }
+}
