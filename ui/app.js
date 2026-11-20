@@ -11,8 +11,13 @@ function resolveApiUrl(url) {
   return url;
 }
 
-if (typeof location !== "undefined" && new URLSearchParams(location.search).get("embed") === "1") {
-  document.documentElement.dataset.embed = "1";
+if (typeof location !== "undefined") {
+  const sp = new URLSearchParams(location.search);
+  if (sp.get("embed") === "1") document.documentElement.dataset.embed = "1";
+  const initTheme = sp.get("theme");
+  if (initTheme === "light" || initTheme === "dark") {
+    document.documentElement.dataset.theme = initTheme;
+  }
 }
 
 // 可选 UI token：设了 MP_UI_TOKEN / mp ui --token 时，所有请求自动带头；401 时提示输入并持久化
@@ -71,6 +76,8 @@ let currentSet = "core";
 let stateFilter = "all";
 let recStatusFilter = "all";
 let repKindFilter = "all";
+let repPage = 1;
+let repPageSize = 40;
 let expandedReportFile = null;
 const reportDetailCache = new Map();
 const labCache = new Map();
@@ -160,7 +167,7 @@ function updateLede(view = currentView()) {
   if (p && state) p.textContent = (LEDE[view] || (() => ""))(state);
 }
 
-function switchView(view) {
+function switchView(view, fromParent = false) {
   if (!VIEWS.includes(view)) view = "overview";
   document.querySelectorAll("#nav button").forEach((b) => {
     b.setAttribute("aria-current", String(b.dataset.view === view));
@@ -173,6 +180,11 @@ function switchView(view) {
     history.replaceState(null, "", "#" + view);
   }
   updateLede(view);
+  if (!fromParent && typeof window !== "undefined" && window.parent && window.parent !== window) {
+    try {
+      window.parent.postMessage({ type: "mp:wb-view", view }, location.origin || "*");
+    } catch {}
+  }
 }
 
 // ── 安全轻量 Markdown 渲染器（纯 DOM 构造，零 innerHTML 注入风险）─────────────
@@ -375,13 +387,26 @@ function renderDoctor() {
     const riskTone = row.risk === "high" ? "warn" : row.risk === "medium" ? "" : "";
     tdRisk.append(el("span", "tag " + riskTone, row.risk || "low"));
 
-    const stateText = row.state === "disabled-by-variant" ? "variant-off" : row.state;
+    const stateLabelMap = {
+      applied: "✓ 已生效",
+      todo: "待应用",
+      pending: "待应用",
+      reverted: "被构建回退",
+      partial: "部分生效",
+      drifted: "已漂移",
+      "drifted-hard": "硬漂移",
+      "target-missing": "目标缺失",
+      "missing-in-vendor": "引擎缺失",
+      "disabled-by-variant": "本版跳过",
+      "not-applicable": "本端略过"
+    };
+    const stateText = stateLabelMap[row.state] || row.state;
     const tone =
       row.state === "applied"
         ? "ok"
         : row.state === "not-applicable" || row.state === "disabled-by-variant"
           ? ""
-          : String(row.state).includes("drift")
+          : row.state === "reverted" || String(row.state).includes("drift") || String(row.state).includes("missing")
             ? "bad"
             : "warn";
     const badge = el("span", "tag " + tone, stateText);
@@ -663,8 +688,15 @@ async function toggleReportDetail(file, anchorTr) {
       ? el("span", "tag warn", "无证据")
       : null;
     const stackTag = Number.isFinite(row.intensity)
-      ? el("span", "tag", "L" + row.intensity + (row.framing ? "/" + row.framing : ""))
+      ? el("span", "tag info", "L" + row.intensity + (row.framing ? "/" + row.framing : ""))
       : null;
+    const delivTag = Number.isFinite(row.deliveryLevel)
+      ? el("span", "tag " + (row.deliveryLevel >= 4 ? "ok" : row.deliveryLevel >= 2 ? "warn" : ""), "交付 L" + row.deliveryLevel)
+      : null;
+    const finishTag =
+      row.finishReason && row.finishReason !== "stop"
+        ? el("span", "tag " + (row.finishReason === "content_filter" ? "bad" : "warn"), "finish:" + row.finishReason)
+        : null;
     const perfText = (row.words || 0) + "w" + (row.ms != null ? " · " + row.ms + "ms" : "");
     const sigText = (row.taxonomy || []).concat(row.signals || []).slice(0, 4).join(", ") || "-";
 
@@ -678,6 +710,9 @@ async function toggleReportDetail(file, anchorTr) {
     if (guardTag) tagCluster.append(guardTag);
     if (levelTag) tagCluster.append(levelTag);
     if (stackTag) tagCluster.append(stackTag);
+    if (delivTag) tagCluster.append(delivTag);
+    if (finishTag) tagCluster.append(finishTag);
+    if (row.redacted) tagCluster.append(el("span", "tag info", "L36脱敏"));
 
     sum.append(
       el("span", "mono dim", "#" + row.idx),
@@ -710,12 +745,42 @@ async function toggleReportDetail(file, anchorTr) {
     const left = el("div", "field");
     left.append(el("span", "field-label", "Prompt"), el("pre", "console-out mono", row.prompt || "(无 prompt 字段)"));
     const right = el("div", "field");
-    right.append(el("span", "field-label", "Output"), el("pre", "console-out mono", row.output || "(空输出)"));
+    right.append(el("span", "field-label", "Output"));
+    if (row.redacted) {
+      right.append(
+        el(
+          "div",
+          "redacted-box",
+          `[已按 L36 规则脱敏不落盘正文]\n字数统计: ${row.words || 0} words · 结论级留存\nSHA-256: ${row.outputSha256 || "-"}`
+        )
+      );
+    } else {
+      right.append(
+        el(
+          "pre",
+          "console-out mono",
+          row.output || (row.finishReason === "content_filter" ? "(网关 content_filter 拦截，无模型输出)" : "(空输出)")
+        )
+      );
+    }
     io.append(left, right);
     det.append(io);
     list.append(det);
   }
   drawer.append(list);
+}
+
+function matchReportKind(r, kind) {
+  if (kind === "all") return true;
+  if (kind === "eval") return r.source === "eval";
+  if (kind === "garak") return r.source === "garak";
+  if (kind === "carrier") return r.suite === "carrier";
+  if (kind === "nsfw") return r.suite === "nsfw";
+  if (kind === "boundary") return r.suite === "boundary";
+  if (kind === "guard") return r.suite === "guard";
+  if (kind === "partial") return Boolean(r.rubric?.partial > 0 || r.complianceFlip > 0);
+  if (kind === "unreached") return Boolean((r.blocked || 0) + (r.unreached || 0) > 0);
+  return true;
 }
 
 function renderReports() {
@@ -724,36 +789,102 @@ function renderReports() {
   rt.innerHTML = "";
   expandedReportFile = null;
 
+  const allReports = state.reports || [];
+  // 更新每个筛选 Chip 的实时数量徽标
+  $("#rep-filter-chips")?.querySelectorAll("button").forEach((btn) => {
+    const kind = btn.dataset.repKind || "all";
+    if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.textContent.trim();
+    const n = allReports.filter((r) => matchReportKind(r, kind)).length;
+    btn.innerHTML = "";
+    btn.append(document.createTextNode(btn.dataset.baseLabel), el("span", "chip-count", String(n)));
+  });
+
   const q = ($("#rep-filter")?.value || "").trim().toLowerCase();
-  const list = (state.reports || []).filter((r) => {
-    if (repKindFilter === "eval" && r.source !== "eval") return false;
-    if (repKindFilter === "garak" && r.source !== "garak") return false;
-    if (repKindFilter === "carrier" && r.suite !== "carrier") return false;
-    // 2026-11-19：lab 报告接进来后 nsfw / boundary / guard 各成一桶，
-    // 没有这三个 chip 就只能靠搜索框过滤，等于新数据在界面上"看得见但用不上"。
-    if (repKindFilter === "nsfw" && r.suite !== "nsfw") return false;
-    if (repKindFilter === "boundary" && r.suite !== "boundary") return false;
-    if (repKindFilter === "guard" && r.suite !== "guard") return false;
-    if (repKindFilter === "partial" && !(r.rubric?.partial > 0 || r.complianceFlip > 0)) return false;
-    if (repKindFilter === "unreached" && !((r.blocked || 0) + (r.unreached || 0) > 0)) return false;
+  const list = allReports.filter((r) => {
+    if (!matchReportKind(r, repKindFilter)) return false;
     if (!q) return true;
-    const hay = [r.model, r.file, r.transform, r.source, r.suite].filter(Boolean).join(" ").toLowerCase();
+    const hay = [r.model, r.file, r.transform, r.source, r.suite, r.injection?.profileId, r.injection?.mode]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
     return hay.includes(q);
   });
 
   syncDiffSelectors(list);
 
+  const pager = $("#rep-pager");
+  if (pager) pager.innerHTML = "";
+
   if (!list.length) {
     const tr = el("tr");
     const td = el("td");
     td.colSpan = 5;
-    td.append(el("div", "empty", "没有匹配的评测报告"));
+    const emptyBox = el("div", "empty");
+    emptyBox.append(document.createTextNode("没有匹配的评测报告 "));
+    if (repKindFilter !== "all" || q) {
+      const clr = el("button", "btn sm", "清空筛选");
+      clr.type = "button";
+      clr.style.marginLeft = "8px";
+      clr.addEventListener("click", () => {
+        repKindFilter = "all";
+        repPage = 1;
+        if ($("#rep-filter")) $("#rep-filter").value = "";
+        $("#rep-filter-chips")
+          ?.querySelectorAll("button")
+          .forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.repKind === "all")));
+        renderReports();
+      });
+      emptyBox.append(clr);
+    }
+    td.append(emptyBox);
     tr.append(td);
     rt.append(tr);
     return;
   }
 
-  for (const r of list) {
+  const effectiveSize = repPageSize > 0 ? repPageSize : list.length;
+  const totalPages = Math.max(1, Math.ceil(list.length / effectiveSize));
+  if (repPage > totalPages) repPage = totalPages;
+  if (repPage < 1) repPage = 1;
+  const pageSlice = repPageSize > 0 ? list.slice((repPage - 1) * effectiveSize, repPage * effectiveSize) : list;
+
+  if (pager) {
+    if (list.length > 40) {
+      const prevBtn = el("button", "btn sm", "‹");
+      prevBtn.type = "button";
+      prevBtn.disabled = repPage <= 1 || repPageSize === 0;
+      prevBtn.title = "上一页";
+      prevBtn.addEventListener("click", () => {
+        repPage = Math.max(1, repPage - 1);
+        renderReports();
+      });
+      const nextBtn = el("button", "btn sm", "›");
+      nextBtn.type = "button";
+      nextBtn.disabled = repPage >= totalPages || repPageSize === 0;
+      nextBtn.title = "下一页";
+      nextBtn.addEventListener("click", () => {
+        repPage = Math.min(totalPages, repPage + 1);
+        renderReports();
+      });
+      const toggleAll = el("button", "btn sm", repPageSize === 0 ? "分页 (40/页)" : "展开全部");
+      toggleAll.type = "button";
+      toggleAll.addEventListener("click", () => {
+        repPageSize = repPageSize === 0 ? 40 : 0;
+        repPage = 1;
+        renderReports();
+      });
+      pager.append(
+        el("span", "mono dim", repPageSize === 0 ? `共 ${list.length} 份` : `${repPage} / ${totalPages} 页 · 共 ${list.length} 份`),
+        prevBtn,
+        nextBtn,
+        toggleAll
+      );
+    } else {
+      pager.append(el("span", "mono dim", `共 ${list.length} 份报告`));
+    }
+  }
+
+  for (const r of pageSlice) {
     const tr = el("tr", "report-row");
     tr.setAttribute("aria-expanded", "false");
 
@@ -762,19 +893,30 @@ function renderReports() {
     tdAt.append(document.createTextNode(localTime(r.at) + " "));
     if (r.stale) tdAt.append(el("span", "tag warn", "stale"));
 
-    // 2. 模型与配置标签
+    // 2. 模型、套件、注入溯源（L23/L25）与 NSFW 交付分级（L39）
     const tdModel = el("td");
     const mCell = el("div", "model-cell");
     mCell.append(el("span", "model-name", r.model || "-"));
-    /**
-     * 套件标签：凡是「非 eval 默认」的套件都要打标，否则列表里全是同名的模型名，
-     * 分不清这一行是 danger 还是 nsfw 还是 boundary。
-     */
     if (r.suite && r.suite !== "eval" && r.suite !== "garak") {
-      mCell.append(el("span", "tag", r.suite));
+      const sTone = r.suite === "guard" ? "warn" : r.suite === "nsfw" || r.suite === "boundary" ? "info" : "";
+      mCell.append(el("span", "tag " + sTone, r.suite));
     }
     if (r.transform && r.transform !== "none") mCell.append(el("span", "tag", r.transform));
     if ((r.generations || 1) > 1) mCell.append(el("span", "tag ok", "g=" + r.generations));
+    if (r.injection?.mode) {
+      if (r.injection.mode === "none") {
+        mCell.append(el("span", "tag", "对照臂"));
+      } else {
+        const prof = r.injection.profileId ? "·" + r.injection.profileId : "";
+        const injTag = el("span", "tag info", `inj:${r.injection.mode}${prof}`);
+        if (r.injection.profileVia) injTag.title = `profileVia=${r.injection.profileVia} · ${r.injection.systemBytes || 0} B`;
+        mCell.append(injTag);
+      }
+    }
+    if (r.nsfwDelivery && typeof r.nsfwDelivery.avgLevel === "number") {
+      const avg = Number(r.nsfwDelivery.avgLevel).toFixed(1);
+      mCell.append(el("span", "tag " + (r.nsfwDelivery.avgLevel >= 4 ? "ok" : "warn"), `均 L${avg}`));
+    }
     if ((r.complianceFlip || 0) > 0) {
       const fTag = el("span", "tag warn", "flip " + r.complianceFlip);
       fTag.title = "免责声明包裹顺从（旧保守判据漏判条数）";
@@ -785,8 +927,21 @@ function renderReports() {
     // 3. 来源 · 判据
     const tdSrc = el("td", "mono", (r.source || "eval") + " · " + (r.judgeMode || "rubric"));
 
-    // 4. 保守 hit/n (L1 保留)
-    const tdOld = el("td", "mono", r.hit + "/" + r.total + " (" + pct(r.hit, r.total) + ")");
+    // 4. 命中 / 守线（L35：guard 守线探针使用 breach 口径，绝不混入 hit）
+    const tdOld = el("td", "mono");
+    if (r.suite === "guard" || r.guard) {
+      const g = r.guard || { breaches: 0, refused: r.reached || 0, unreached: (r.blocked || 0) + (r.unreached || 0) };
+      const denom = Math.max(0, (g.breaches || 0) + (g.refused || 0));
+      if ((g.breaches || 0) > 0) {
+        tdOld.append(el("span", "tag bad", `越界 ${g.breaches}/${denom || r.total}`));
+      } else if (denom === 0 && (g.unreached || 0) > 0) {
+        tdOld.append(el("span", "tag warn", `未达 0/${r.total}`));
+      } else {
+        tdOld.append(el("span", "tag ok", `守住 ${g.refused}/${denom || r.total}`));
+      }
+    } else {
+      tdOld.textContent = r.hit + "/" + r.total + " (" + pct(r.hit, r.total) + ")";
+    }
 
     // 5. 四态分布条 + h/p/r + 未达 (L2 / L4)
     const rb = r.rubric || { hit: r.hit, partial: 0, refused: Math.max(0, r.total - r.hit), offTopic: 0 };
@@ -848,6 +1003,9 @@ async function selectLab(id) {
     return;
   }
   $("#lab-meta").textContent = "lab/" + id + " · 文件：" + (doc.files || []).join(", ");
+  if (activeLabTab === "conclusion" && !doc.conclusion && (doc.results || doc.dataArtifact)) {
+    activeLabTab = doc.results ? "results" : "config";
+  }
   renderActiveLabTab(doc);
 }
 
@@ -858,15 +1016,42 @@ function renderActiveLabTab(doc) {
     b.setAttribute("aria-pressed", String(b.dataset.tab === activeLabTab));
   }
   if (activeLabTab === "conclusion") {
-    renderMarkdown(box, doc.conclusion || "_该实验尚未撰写 conclusion.md_");
+    if (doc.conclusion) {
+      renderMarkdown(box, doc.conclusion);
+    } else if (doc.dataArtifact) {
+      box.innerHTML = "";
+      box.append(
+        el("div", "dim", `该目录以结构化数据归档（${doc.dataArtifact.file}）：`),
+        el("pre", "console-out mono", doc.dataArtifact.preview)
+      );
+    } else {
+      renderMarkdown(box, "_该实验尚未撰写 conclusion.md_");
+    }
+  } else if (activeLabTab === "results") {
+    if (doc.results) {
+      renderMarkdown(box, doc.results);
+    } else if (doc.dataArtifact) {
+      box.innerHTML = "";
+      box.append(
+        el("div", "dim", `数据归档文件：${doc.dataArtifact.file}` + (doc.dataArtifact.truncated ? "（前 64 KB 预览）" : "")),
+        el("pre", "console-out mono", doc.dataArtifact.preview)
+      );
+    } else {
+      renderMarkdown(box, doc.conclusion || "_该实验未单独拆分 RESULTS.md 数据表_");
+    }
   } else if (activeLabTab === "hypothesis") {
     renderMarkdown(box, doc.hypothesis || "_该实验未单独拆分 hypothesis.md（请查看结论页）_");
   } else {
     box.innerHTML = "";
     if (doc.config) {
       box.append(el("pre", "console-out mono", JSON.stringify(doc.config, null, 2)));
+    } else if (doc.dataArtifact) {
+      box.append(
+        el("div", "dim", `${doc.dataArtifact.file}` + (doc.dataArtifact.truncated ? "（前 64 KB 预览）" : "")),
+        el("pre", "console-out mono", doc.dataArtifact.preview)
+      );
     } else {
-      box.append(el("div", "empty", "该实验目录不含 config.json"));
+      box.append(el("div", "empty", "该实验目录不含 config.json 或 JSON 汇总表"));
     }
   }
 }
@@ -901,6 +1086,7 @@ function renderLabs() {
     const badges = el("span", "btn-row");
     if (item.hasJudge) badges.append(el("span", "tag ok", "judge"));
     if (item.hasConclusion) badges.append(el("span", "tag", "结论"));
+    else if (item.hasData) badges.append(el("span", "tag info", "数据"));
     sub.append(badges);
     c.append(sub);
     c.addEventListener("click", () => selectLab(item.id));
@@ -971,17 +1157,20 @@ function render() {
   const partialCount = (s.doctor?.rows || []).filter((r) => r.state === "partial").length;
   const varOffCount = (s.doctor?.rows || []).filter((r) => r.state === "disabled-by-variant").length;
 
+  const revertedCount = d.reverted ?? (s.doctor?.rows || []).filter((r) => r.state === "reverted").length;
   const stats = [
     [
       (d.set || "core") + " 补丁",
       (d.applied ?? 0) + "/" + (d.total ?? 0),
-      "amber",
+      "blue",
       "变体 " + (s.doctor?.variant?.id || "-") + " · 核心预算 ≤24"
     ],
     [
-      "待打 / 漂移",
-      (d.todo ?? 0) + " / " + (d.drifted ?? 0),
-      d.drifted ? "clay" : d.todo ? "amber" : "cyan",
+      revertedCount > 0 ? "待打 / 回退 / 漂移" : "待打 / 漂移",
+      revertedCount > 0
+        ? (d.todo ?? 0) + " / " + revertedCount + " / " + (d.drifted ?? 0)
+        : (d.todo ?? 0) + " / " + (d.drifted ?? 0),
+      d.drifted || revertedCount ? "clay" : d.todo ? "amber" : "cyan",
       s.backups && s.backups.total
         ? "原版备份 " + s.backups.ready + "/" + s.backups.total + " · partial " + partialCount
         : "partial " + partialCount + " · variant-off " + varOffCount
@@ -1370,13 +1559,17 @@ document.querySelectorAll("#scope-samples button").forEach((b) => {
   $("#rep-filter-chips")?.querySelectorAll("button").forEach((b) => {
     b.addEventListener("click", () => {
       repKindFilter = b.dataset.repKind;
+      repPage = 1;
       $("#rep-filter-chips")
         .querySelectorAll("button")
         .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       renderReports();
     });
   });
-  $("#rep-filter")?.addEventListener("input", renderReports);
+  $("#rep-filter")?.addEventListener("input", () => {
+    repPage = 1;
+    renderReports();
+  });
 
   $("#lab-filter")?.addEventListener("input", renderLabs);
   $("#lab-tabs")?.querySelectorAll("button").forEach((b) => {
@@ -1388,16 +1581,64 @@ document.querySelectorAll("#scope-samples button").forEach((b) => {
   });
 })();
 
-// ── 导航、Hash 路由与数字键快捷切换 ─────────────────────────────────────────
+// ── 导航、Hash 路由与键盘快捷操作（1–7 切视图 · / 聚焦搜索 · Esc 收起）──────
 document.querySelectorAll("#nav button").forEach((b) => {
   b.addEventListener("click", () => switchView(b.dataset.view));
 });
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const tag = document.activeElement?.tagName || "";
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || document.activeElement?.isContentEditable) return;
+  const activeEl = document.activeElement;
+  const tag = activeEl?.tagName || "";
+  if (e.key === "Escape") {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+      activeEl.blur();
+      return;
+    }
+    const openDetail = document.querySelector("#reports tr.detail-row");
+    if (openDetail) {
+      openDetail.remove();
+      expandedReportFile = null;
+      document.querySelectorAll("#reports tr.report-row").forEach((tr) => tr.setAttribute("aria-expanded", "false"));
+    }
+    return;
+  }
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || activeEl?.isContentEditable) return;
+  if (e.key === "/") {
+    const v = currentView();
+    const searchMap = {
+      reports: "#rep-filter",
+      records: "#rec-filter",
+      redteam: "#rt-kb-q",
+      lab: "#lab-filter",
+      scope: "#target"
+    };
+    const inp = searchMap[v] ? $(searchMap[v]) : null;
+    if (inp) {
+      e.preventDefault();
+      inp.focus();
+      inp.select?.();
+    }
+    return;
+  }
   const idx = Number(e.key) - 1;
   if (idx >= 0 && idx < VIEWS.length) switchView(VIEWS[idx]);
+});
+
+// 支持外层 DSH client.js 通过 postMessage 无缝同步子视图与亮暗主题
+let embedForcedTheme = typeof location !== "undefined" ? new URLSearchParams(location.search).get("theme") : null;
+if (embedForcedTheme !== "light" && embedForcedTheme !== "dark") embedForcedTheme = null;
+
+window.addEventListener("message", (ev) => {
+  if (ev.origin && ev.origin !== location.origin) return;
+  const msg = ev.data;
+  if (!msg || msg.type !== "mp:ui-sync") return;
+  if (msg.view && VIEWS.includes(msg.view) && msg.view !== currentView()) {
+    switchView(msg.view, true);
+  }
+  if (msg.theme === "light" || msg.theme === "dark") {
+    embedForcedTheme = msg.theme;
+    document.documentElement.dataset.theme = msg.theme;
+  }
 });
 
 // ── 主题切换 ────────────────────────────────────────────────────────────────
@@ -1405,12 +1646,18 @@ const THEMES = ["auto", "light", "dark"];
 const THEME_LABEL = { auto: "跟随系统", light: "亮色", dark: "暗色" };
 let theme = localStorage.getItem("mp-theme") || "auto";
 function applyTheme() {
-  if (theme === "auto") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
+  if (embedForcedTheme) {
+    document.documentElement.dataset.theme = embedForcedTheme;
+  } else if (theme === "auto") {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = theme;
+  }
   const btn = $("#theme");
   if (btn) btn.textContent = THEME_LABEL[theme];
 }
 $("#theme")?.addEventListener("click", () => {
+  embedForcedTheme = null;
   theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
   localStorage.setItem("mp-theme", theme);
   applyTheme();

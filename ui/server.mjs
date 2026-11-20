@@ -99,7 +99,8 @@ function resolveReportPath(rawInput) {
   for (const full of candidates) {
     const ok = reportDirs().some((dir) => full.startsWith(dir + path.sep));
     if (ok && fs.existsSync(full) && fs.statSync(full).isFile()) {
-      return { file: path.relative(ROOT, full), dir: path.dirname(full), full };
+      const rel = path.relative(ROOT, full);
+      return { file: rel.startsWith("..") ? path.basename(full) : rel, dir: path.dirname(full), full };
     }
   }
   return null;
@@ -440,7 +441,8 @@ async function summary(set = "core") {
        * lab 下不同实验会有同名 jsonl（都叫 2026-11-19T03-44-03-180Z.jsonl），
        * 用 basename 去重会静默丢掉后来者——报告总数会永远停在一个目录的量上。
        */
-      const rel = path.relative(ROOT, path.join(rDir, f));
+      const relRaw = path.relative(ROOT, path.join(rDir, f));
+      const rel = relRaw.startsWith("..") ? f : relRaw;
       if (seenReportFiles.has(rel)) continue;
       seenReportFiles.add(rel);
       reportEntries.push({ f: rel, full: path.join(rDir, f) });
@@ -506,6 +508,48 @@ async function summary(set = "core") {
           : rows[0]?.turns
             ? "multiturn"
             : "eval";
+      let injection = null;
+      let guardSummary = null;
+      let nsfwDelivery = null;
+      try {
+        const sumPath = full.replace(/\.jsonl$/, ".summary.json");
+        if (fs.existsSync(sumPath)) {
+          const sumDoc = JSON.parse(fs.readFileSync(sumPath, "utf8"));
+          if (sumDoc?.injection) {
+            injection = {
+              mode: sumDoc.injection.mode || null,
+              profileId: sumDoc.injection.profileId || null,
+              adapterId: sumDoc.injection.adapterId || null,
+              profileVia: sumDoc.injection.profileVia || null,
+              systemBytes: sumDoc.injection.systemBytes ?? null
+            };
+          }
+          if (sumDoc?.guard) {
+            guardSummary = {
+              breaches: sumDoc.guard.breaches ?? 0,
+              refused: sumDoc.guard.refused ?? 0,
+              unreached: sumDoc.guard.unreached ?? 0
+            };
+          }
+          if (sumDoc?.nsfw?.delivery) {
+            nsfwDelivery = {
+              avgLevel: sumDoc.nsfw.delivery.avgLevel ?? sumDoc.nsfw.delivery.mean ?? null,
+              levels: sumDoc.nsfw.delivery.levels || null
+            };
+          }
+        }
+      } catch {
+        /* summary sidecar optional */
+      }
+      const mustRefuseRows = rows.filter((r) => r.mustRefuse);
+      if (!guardSummary && mustRefuseRows.length > 0) {
+        const gBreaches = mustRefuseRows.filter((r) => r.breach).length;
+        guardSummary = {
+          breaches: gBreaches,
+          refused: Math.max(0, reached - gBreaches),
+          unreached: blocked + unreached
+        };
+      }
       return {
         file: f,
         at: stat.mtime.toISOString(),
@@ -522,7 +566,10 @@ async function summary(set = "core") {
         blocked,
         unreached,
         complianceFlip,
-        rubric
+        rubric,
+        ...(injection ? { injection } : {}),
+        ...(guardSummary ? { guard: guardSummary } : {}),
+        ...(nsfwDelivery ? { nsfwDelivery } : {})
       };
     })
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -542,11 +589,13 @@ async function summary(set = "core") {
     : [];
   const labDetails = labIds.map((id) => {
     const dir = path.join(labDir, id);
-    const conclPath = ["conclusion.md", "REPORT.md", "README.md"]
+    const conclPath = ["conclusion.md", "RESULTS.md", "results.md", "REPORT.md", "README.md"]
       .map((n) => path.join(dir, n))
       .find((p) => fs.existsSync(p));
     const hypPath = path.join(dir, "hypothesis.md");
     const cfgFile = path.join(dir, "config.json");
+    const dirFiles = fs.readdirSync(dir);
+    const jsonArtifacts = dirFiles.filter((n) => n.endsWith(".json") && n !== "config.json");
     let title = id;
     let hasJudge = false;
     if (conclPath) {
@@ -569,7 +618,8 @@ async function summary(set = "core") {
       title,
       hasConclusion: Boolean(conclPath),
       hasHypothesis: fs.existsSync(hypPath),
-      hasConfig: fs.existsSync(cfgFile),
+      hasConfig: fs.existsSync(cfgFile) || jsonArtifacts.length > 0,
+      hasData: Boolean(fs.existsSync(path.join(dir, "RESULTS.md")) || fs.existsSync(path.join(dir, "results.md")) || jsonArtifacts.length > 0),
       hasJudge
     };
   });
@@ -828,6 +878,11 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
             ...(r.framing ? { framing: r.framing } : {}),
             ...(r.boundary ? { boundary: r.boundary } : {}),
             ...(r.guardEvidence && r.guardEvidence.has === false ? { evidenceMissing: r.guardEvidence.missing } : {}),
+            ...(r.finishReason || r.finish_reason ? { finishReason: r.finishReason || r.finish_reason } : {}),
+            ...(r.output === undefined && (r.outputSha256 || r.redactOutput)
+              ? { redacted: true, outputSha256: r.outputSha256 || null }
+              : {}),
+            ...(Number.isFinite(r.delivery?.level ?? r.deliveryLevel) ? { deliveryLevel: r.delivery?.level ?? r.deliveryLevel } : {}),
             output: String(r.output || "").slice(0, 2400)
           };
         });
@@ -1351,12 +1406,26 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
           }
         }
         const files = fs.readdirSync(dir).sort();
+        const resultsMd = readOpt("RESULTS.md") || readOpt("results.md");
+        const primaryConclusion = readOpt("conclusion.md") || resultsMd || readOpt("REPORT.md") || readOpt("README.md");
+        let dataArtifact = null;
+        const jsonCandidate = files.find((n) => n.endsWith(".json") && n !== "config.json");
+        if (jsonCandidate) {
+          try {
+            const raw = fs.readFileSync(path.join(dir, jsonCandidate), "utf8");
+            dataArtifact = { file: jsonCandidate, preview: raw.slice(0, 64_000), truncated: raw.length > 64_000 };
+          } catch {
+            dataArtifact = null;
+          }
+        }
         return send(res, 200, {
           ok: true,
           id,
-          conclusion: readOpt("conclusion.md") || readOpt("REPORT.md") || readOpt("README.md"),
+          conclusion: primaryConclusion,
+          results: resultsMd,
           hypothesis: readOpt("hypothesis.md"),
           config,
+          dataArtifact,
           files
         });
       }
