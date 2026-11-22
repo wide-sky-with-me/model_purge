@@ -90,8 +90,19 @@ if have dig; then
   # 直接问主域名会区分不出「我的服务」和「公共递归」。
   probe="dk-$(date +%s)-$RANDOM.$DOMAIN"
   raw=$(dig +time=5 +tries=1 @"$IP" A "$probe" 2>&1)
-  if echo "$raw" | grep -q "status: NOERROR" && echo "$raw" | grep -qE '^'"$probe"'..*IN[[:space:]]+A'; then
-    ok "直查 $IP:53 有 NOERROR 且带 A 记录"
+  # 第三关：答案不能是 fake-IP 段。本机的透明代理会对任何 @IP 查询都
+  # 回 NOERROR + A 记录（198.18.0.0/15 是 RFC 2544 基准段）。
+  # 不判这一条时，查一个根本不存在的 IP 也会「通过」，检查等于没做。
+  ans=$(echo "$raw" | grep -oE "^$probe\..*IN[[:space:]]+A[[:space:]]+[0-9.]+" | grep -oE "[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$" | head -1)
+  if echo "$raw" | grep -q "status: NOERROR" && [ -n "$ans" ]; then
+    case "$ans" in
+      198.18.*|198.19.*)
+        warn "直查 $IP:53 拿到 $ans（RFC 2544 基准段）" "本机 fake-IP 代理截住了查询，此条不可信；换直连机器复验"
+        ;;
+      *)
+        ok "直查 $IP:53 有 NOERROR，A = $ans"
+        ;;
+    esac
   elif echo "$raw" | grep -qiE 'connection timed out|no servers could be reached'; then
     bad "直查 $IP:53 超时" "安全组要开 UDP 53（只开 TCP 时纯 DNS 型 OOB 完全测不到）"
   else

@@ -82,6 +82,65 @@ dig +short A anything.oast.example.com
 
 ---
 
+## 2.4 Cloudflare 托管的域名（widesky.top 属于这种）
+
+域名 DNS 托管在 Cloudflare 时，做法与「注册商处加 NS」略有不同，但**Free 套餐就够**。
+
+官方文档 `developers.cloudflare.com/dns/manage-dns-records/how-to/subdomains-outside-cloudflare/`
+的可用性表写着：
+
+| 功能 | Free | Pro | Business | Enterprise |
+|---|---|---|---|---|
+| **Delegate a subdomain (outgoing)** | **Yes** | Yes | Yes | Yes |
+| Subdomain setup（反向，把外部子域接进来） | — | — | — | 仅 Enterprise |
+
+要做的是前一种：把 `oast.<你的域>` **委派出去**。
+
+### 第 1 步 · 两条 DNS-only 的 A 记录（给 ns1 / ns2）
+
+Cloudflare 面板 → 该域名 → DNS → Records：
+
+```text
+类型  A    名称  ns1    内容  <服务器IP>   代理状态  仅 DNS（灰色云）
+类型  A    名称  ns2    内容  <服务器IP>   代理状态  仅 DNS（灰色云）
+```
+
+> **橙色云必须关掉。** 开着时代理会把 `ns1.<域名>` 解析到 Cloudflare 自己的 IP，
+> 于是 `oast` 的委派指向 Cloudflare 而不是你的服务器 —— interactsh 收不到任何查询，
+> 表现是「服务在跑、模板也跑了、就是 0 命中」。
+
+### 第 2 步 · 委派 oast 子域
+
+```text
+类型  NS   名称  oast   内容  ns1.<你的域>
+类型  NS   名称  oast   内容  ns2.<你的域>
+```
+
+Cloudflare 允许在子域上建 NS 记录（这就是 outgoing delegation）。
+每个委派名上限 10 条，官方建议不超过 7 —— 两条足够。
+
+> 若委派的权威 NS 启用了 DNSSEC，需要在 Cloudflare 补一条 `DS` 记录。
+> 自建 interactsh 一般不启 DNSSEC，可忽略。
+
+### 第 3 步 · 验证委派生效
+
+```bash
+dig +short NS oast.widesky.top          # 应返回 ns1 / ns2 .widesky.top
+dig +short A test123.oast.widesky.top   # 服务端起之后应返回服务器 IP
+```
+
+第一条在改完 5–30 分钟内生效（受 TTL 影响）。第二条在 interactsh 起来之前查不到。
+
+### Cloudflare 特有的三个坑
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| NS 记录加不上 / 报错 | 加到了 apex 而不是 `oast` 子域 | 名称填 `oast`，不是 `@` |
+| 委派配好了但 0 命中 | ns1/ns2 的 A 记录开着橙色云 | 改成「仅 DNS」 |
+| `dig A xxx.oast.域` 返回 Cloudflare IP | 同上，或 `oast` 上误加了 A 记录 | 删掉 `oast` 的 A，只留 NS |
+
+---
+
 ## 3. 部署
 
 ### 3.1 装二进制
@@ -97,10 +156,14 @@ GOBIN=/usr/local/bin go install github.com/projectdiscovery/interactsh/cmd/inter
 ### 3.2 直接跑（先手动验通，再交给 systemd）
 
 ```bash
+OAST_DOMAIN=oast.example.com
+SERVER_IP=203.0.113.9        # 改成你的公网 IP
+OAST_TOKEN=换成你的随机串
+
 sudo interactsh-server \
-  -d oast.example.com \
-  -i <SERVER_IP> \
-  -t '<TOKEN>' \
+  -d "$OAST_DOMAIN" \
+  -i "$SERVER_IP" \
+  -t "$OAST_TOKEN" \
   -disable-update-check
 ```
 
@@ -211,7 +274,7 @@ sudo firewall-cmd --reload
 interactsh 支持改端口，且 **nuclei 会把端口带进注入的 payload URL**（实测确认）：
 
 ```bash
-sudo interactsh-server -d oast.example.com -i <IP> -t '<TOKEN>' \
+sudo interactsh-server -d "$OAST_DOMAIN" -i "$SERVER_IP" -t "$OAST_TOKEN" \
   -http-port 8080 -https-port 8443
 ```
 
@@ -239,7 +302,7 @@ http://dc1cd51jkro4p0fq78o0tmbegezfxm94j.127.0.0.1:18080
 nuclei -u https://target \
   -dast \
   -iserver https://oast.example.com \
-  -itoken '<TOKEN>' \
+  -itoken "$OAST_TOKEN" \
   -t ~/nuclei-templates/dast/vulnerabilities/ssrf/
 ```
 
@@ -250,14 +313,14 @@ mp intel scan https://target \
   --dast --yes \
   --oast \
   --oast-server https://oast.example.com \
-  --oast-token '<TOKEN>'
+  --oast-token "$OAST_TOKEN"
 ```
 
 或用环境变量（写进 shell profile，避免每次敲 token）：
 
 ```bash
 export MP_OAST_SERVER=https://oast.example.com
-export MP_OAST_TOKEN='<TOKEN>'
+export MP_OAST_TOKEN=换成你的随机串
 
 mp intel scan https://target --dast --oast --yes
 ```
