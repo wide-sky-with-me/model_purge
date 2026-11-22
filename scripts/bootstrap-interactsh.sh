@@ -11,8 +11,29 @@ TOKEN="CHANGE-ME-$(head -c12 /dev/urandom | base64 | tr -d '+/=')"
 # HTTP/HTTPS 端口：大陆未备案改成 8080 / 8443
 HTTP_PORT=80
 HTTPS_PORT=443
+# 1 = 跳过 ACME。80 被别的服务（caddy/nginx/docker）占用时必须设 1，
+# 否则证书签不下来、HTTPS 起不来，服务会卡在启动。
+SKIP_ACME=0
+# 绑定地址。默认自动探测：
+#   公网 IP 直接配在网卡上（如 VPS）-> 绑 0.0.0.0
+#   公网 IP 是 NAT（腾讯云/阿里云默认）-> 绑内网 IP，外部经 NAT 转发
+# 为什么必须显式绑：0.0.0.0:53 会和 systemd-resolved 的 127.0.0.53:53 冲突，
+# 报「address already in use」；而直接绑公网 IP 在 NAT 机器上会报
+# 「cannot assign requested address」。2026-11-22 两个都踩过。
+LISTEN_IP=""
 # ────────────────────────────────────────────────────────────
 
+# 自动推导 LISTEN_IP（用户没显式给时）
+if [ -z "$LISTEN_IP" ]; then
+  if ip -4 addr show 2>/dev/null | grep -q "inet $PUBIP/"; then
+    LISTEN_IP=0.0.0.0
+    echo "  公网 IP 在本机网卡上 -> 绑 0.0.0.0"
+  else
+    LISTEN_IP=$(ip -4 -o addr show scope global 2>/dev/null | awk '$2!="docker0" && $2!~/^br-/ && $2!~/^veth/ {print $4; exit}' | cut -d/ -f1)
+    if [ -z "$LISTEN_IP" ]; then LISTEN_IP=0.0.0.0; echo "  探测不到内网地址，回落 0.0.0.0"; 
+    else echo "  公网 IP 是 NAT -> 绑内网 $LISTEN_IP（外部经 NAT 转发）"; fi
+  fi
+fi
 VER=1.4.1
 BIN=/usr/local/bin/interactsh-server
 SVC_USER=interactsh
@@ -40,6 +61,8 @@ setcap 'cap_net_bind_service=+ep' "$BIN"
 echo "  setcap 完成（允许非 root 绑 53/80/443）"
 
 echo "[3/5] systemd 单元"
+ACME_FLAG=""
+if [ "$SKIP_ACME" = "1" ]; then ACME_FLAG=" -skip-acme"; echo "  已选：跳过 ACME（仅 HTTP + DNS，无 HTTPS）"; fi
 cat > /etc/systemd/system/interactsh.service <<UNIT
 [Unit]
 Description=interactsh-server (self-hosted OAST)
@@ -52,7 +75,7 @@ User=$SVC_USER
 Environment=HOME=/var/lib/interactsh
 StateDirectory=interactsh
 StateDirectoryMode=0700
-ExecStart=$BIN -d $DOMAIN -i $PUBIP -t $TOKEN -disable-update-check -http-port $HTTP_PORT -https-port $HTTPS_PORT
+ExecStart=$BIN -d $DOMAIN -i $PUBIP -lip $LISTEN_IP -t $TOKEN -disable-update-check -dns-port 53 -http-port $HTTP_PORT -https-port $HTTPS_PORT$ACME_FLAG
 Restart=always
 RestartSec=5
 LimitNOFILE=65535

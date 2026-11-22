@@ -171,8 +171,27 @@ test("端到端：公共 OAST 能收到真实回调（blind-ssrf）", {
   // 这条要真实出网（靶标去取 oast.xxx 域名，interactsh 记录交互）。
   // 缺网络/模板/fixture 时跳过，不让 CI 变红。
   skip: skip ? skip : (process.env.MP_SKIP_NETWORK_TESTS === "1" ? "MP_SKIP_NETWORK_TESTS=1" : false),
-}, async () => {
+}, async (t) => {
   const fx = await startFixture({ ssrf: true });
+  // 这条测的是**公共** OAST 的连通性，必须屏蔽本机的 intel/oast.json：
+  // 否则 runScan 会解析到自建实例，而靶标（本机 fake-IP 代理）回连不到自建实例，
+  // 用例就会以「没收到回调」失败，原因与真实缺陷无关。
+  const savedOast = {
+    cfg: process.env.MP_OAST_CONFIG,
+    srv: process.env.MP_OAST_SERVER,
+    tok: process.env.MP_OAST_TOKEN,
+  };
+  const isolatedCfg = fs.mkdtempSync(path.join(os.tmpdir(), "mp-oast-none-")) + "/absent.json";
+  process.env.MP_OAST_CONFIG = isolatedCfg;
+  delete process.env.MP_OAST_SERVER;
+  delete process.env.MP_OAST_TOKEN;
+  t.after(() => {
+    for (const [k, v] of [["MP_OAST_CONFIG", savedOast.cfg], ["MP_OAST_SERVER", savedOast.srv], ["MP_OAST_TOKEN", savedOast.tok]]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    fs.rmSync(path.dirname(isolatedCfg), { recursive: true, force: true });
+  });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mp-oast-"));
   const prev = process.env.MP_STATE_DIR;
   process.env.MP_STATE_DIR = tmp;

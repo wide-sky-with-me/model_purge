@@ -20,12 +20,60 @@
  *     在离线/受限环境里会卡住
  */
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkTarget } from "./scope.mjs";
 import { upsertFindings, refreshHitIndex } from "./assets.mjs";
 import { templatesOfProduct, templatesOfCve, cvesOfProduct, searchTemplates, cveDbStatus } from "./intel.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * OAST 配置的第三级来源：本地文件 intel/oast.json。
+ *
+ * 解析顺序 flag > 环境变量 > 文件。为什么需要文件：自建实例的 server/token 是长期资产，
+ * 只放 shell 环境变量意味着换个终端就丢，丢了就回落到 nuclei 默认的公共 interactsh
+ * （oast.pro/fun/live/site 共享池），等于把目标地址发给第三方。写进文件后
+ * mp intel scan --oast 才是真正「不出网」的用法。
+ */
+export function oastConfigPath() {
+  return process.env.MP_OAST_CONFIG || path.join(ROOT, "intel", "oast.json");
+}
+
+export function readOastConfig() {
+  const fp = oastConfigPath();
+  let text;
+  try {
+    text = fs.readFileSync(fp, "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return { server: "", token: "", path: fp, found: false };
+    throw e;
+  }
+  // 文件存在但坏了就抛：静默当作「没配」会让调用方悄悄回落到公共池。
+  const j = JSON.parse(text);
+  return { server: String(j.server || ""), token: String(j.token || ""), path: fp, found: true };
+}
+
+export function writeOastConfig({ server = "", token = "" } = {}) {
+  const fp = oastConfigPath();
+  fs.mkdirSync(path.dirname(fp), { recursive: true });
+  fs.writeFileSync(fp, JSON.stringify({ server: String(server), token: String(token) }, null, 2) + "\n", { mode: 0o600 });
+  return { ok: true, path: fp };
+}
+
+export function resolveOast({ server = "", token = "" } = {}) {
+  const file = readOastConfig();
+  const envServer = process.env.MP_OAST_SERVER || "";
+  const envToken = process.env.MP_OAST_TOKEN || "";
+  return {
+    server: server || envServer || file.server || "",
+    token: token || envToken || file.token || "",
+    source: server ? "flag" : envServer ? "env" : file.server ? "file" : "none",
+    path: file.path,
+  };
+}
 
 /** 默认模板目录；与 scripts/fetch-templates.sh 的默认值一致。 */
 export function templatesDir() {
@@ -219,6 +267,26 @@ export function buildNucleiArgs({ target, templatePaths, timeoutSec = 10, rateLi
   return args;
 }
 
+/**
+ * 展示用命令：把 -itoken 的值遮掉。
+ *
+ * 为什么必须遮：dry-run 的 command 会经 ui/app.js 渲染进浏览器面板，也会进日志。
+ * OAST token 是「谁能轮询交互记录」的凭证，泄漏等于别人能看到你的 OOB 命中。
+ * 真实执行走 args，不依赖这个字符串。
+ */
+function maskSecretArgs(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    out.push(args[i]);
+    if (args[i] === "-itoken" && i + 1 < args.length) {
+      const t = String(args[i + 1]);
+      out.push(t.length > 4 ? t.slice(0, 4) + "…" : "…");
+      i++;
+    }
+  }
+  return out;
+}
+
 /** 解析 nuclei 的 JSONL 输出为结构化发现。 */
 export function parseNucleiJsonl(text) {
   const out = [];
@@ -263,6 +331,8 @@ export function parseNucleiJsonl(text) {
  *   SSE 端点靠它把增量推给前端。回调抛错不影响扫描本身。
  */
 export async function runScan(o = {}) {
+  // OAST 端点只在这里解析一次：flag > env > intel/oast.json
+  const oastCfg = resolveOast({ server: o.oastServer, token: o.oastToken });
   const emit = (evt) => {
     if (typeof o.onEvent !== "function") return;
     try { o.onEvent(evt); } catch { /* 回调抛错不影响扫描 */ }
@@ -303,8 +373,8 @@ export async function runScan(o = {}) {
     // 漏了 --oast 时明明开了 OAST 却被 -no-interactsh 关掉，带 oast 标签的模板全部失效。
     dast: o.dast === true,
     oast: o.oast === true,
-    oastServer: o.oastServer || process.env.MP_OAST_SERVER || "",
-    oastToken: o.oastToken || process.env.MP_OAST_TOKEN || "",
+    oastServer: oastCfg.server,
+    oastToken: oastCfg.token,
   });
 
   if (o.confirm !== true) {
@@ -312,7 +382,7 @@ export async function runScan(o = {}) {
       ok: true,
       dryRun: true,
       plan,
-      command: [nucleiBin(), ...args].join(" "),
+      command: [nucleiBin(), ...maskSecretArgs(args)].join(" "),
       templateCount: paths.length,
       missing,
     };

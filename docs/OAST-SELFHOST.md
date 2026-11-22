@@ -336,6 +336,64 @@ mp intel scan https://target --dast --oast --yes
 
 ---
 
+### 6.3 固化到项目（推荐）
+
+自建实例的 server/token 是长期资产，别只放 shell 环境变量——换个终端就丢，
+丢了 `--oast` 就回落到 nuclei 默认的公共 interactsh（`oast.pro/fun/live/site` 共享池），
+等于把目标地址交给第三方，而且**不会有任何提示**。
+
+写进本地配置：
+
+```bash
+mp intel oast set --server http://oast.example.com:8080 --token '<TOKEN>'
+mp intel oast            # 看当前生效值与来源（命令行 / 环境变量 / 配置文件）
+mp intel oast test       # 跑 5 项自检，全绿才算可用
+```
+
+落点 `intel/oast.json`（0600 权限，`intel/` 整个在 `.gitignore` 里）。
+解析优先级：**命令行 `--oast-server` &gt; 环境变量 &gt; 配置文件**。
+文件存在但 JSON 坏了会直接抛错——静默当作「没配」比报错更危险。
+
+`mp intel oast test` 的本机实测输出：
+
+```
+== OAST 自检 ==
+  [OK]   [1] register
+         correlationID: qie66dnbpln7odgm2imc
+         payload 域: qie66dnbpln7odgm2imcyy1cz1oeteqtc.oast.widesky.top  (33 字符标签)
+  [OK]   [2] DNS 经公网 DoH 触发
+         解析到 110.40.227.224
+  [OK]   [3] HTTP 交互通道
+         HTTP 200 (Host: htpbrkdam4q.qie66dnbpln7odgm2imcyy1cz1oeteqtc.oast.widesky.top)
+  [OK]   [4a] DNS 交互被记录并解出
+  [OK]   [4b] HTTP 交互被记录并解出
+
+== 结果: OK 5 / FAIL 0 ==
+```
+
+它不依赖 `interactsh-client`：`scripts/oast-selftest.mjs` 用 `node:crypto` + 裸 TCP
+把 `register → 触发 → poll → 解密` 走完。DNS 那一项故意走 **Cloudflare DoH**，
+因为那等价于「互联网上任意一台机器来查」，能真正验证 UDP 53 的入向连通性。
+
+---
+
+### 6.4 协议细节（猜错会静默失败）
+
+三处都可能让你看到「HTTP 200 但没有数据」，都已在 `scripts/oast-selftest.mjs` 里按源码实现：
+
+| 项目 | 正确做法 | 猜错的后果 |
+|---|---|---|
+| payload 域 | 单个 33 字符标签 = correlationID(20) + nonce(13) | 用两级标签 → 服务端取不到 request id |
+| correlationID 字母表 | 前 20 字符属于 `0123456789abcdefghijklmnopqrstuv` | 含 `w x y z` → 静默丢弃 |
+| nonce 字母表 | 后 13 字符属于 `ybndrfg8ejkmcpqxot1uwisza345h769` | 含 `l o v 0 2` 等 → 静默丢弃 |
+| `aes_key` | RSA-**OAEP-SHA256** 解 | 用 PKCS#1 v1.5 → `Invalid key length` |
+| 交互体 | **AES-256-CTR**，前 16 字节是 IV | 当成 GCM → `unable to authenticate data` |
+
+服务端的判定函数（v1.4.1 `pkg/server/util.go`）只做字母表与长度校验，
+**不匹配就完全不报错**，这是最难查的地方。详见 `docs/LESSONS.md` L80。
+
+---
+
 ## 6.5 一个容易误判的前提：验证注册要用带参数的 URL
 
 验收「nuclei 能不能注册到我的实例」时，**目标 URL 必须带参数**。
@@ -392,6 +450,40 @@ interactsh 也就不会初始化 —— 输出里看不到 `Using Interactsh Ser
 [DBG] Polled 0 interactions for dc1cd51jkro4p0fq78o0 correlationID
 [DBG] Deregistered correlationID dc1cd51jkro4p0fq78o0 for key
 ```
+
+---
+
+## 7.1 实测记录（2026-11-22，腾讯云 ap-shanghai）
+
+环境：Ubuntu 24.04，4 核 / 3.6 GiB，公网 `110.40.227.224`（NAT），网卡 `eth0: 10.0.0.13/22`。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| NS 委派 | 通 | DoH `oast.widesky.top NS` → `ns1/ns2.oast.widesky.top` |
+| 泛解析 | 通 | 3 个**全新随机**子域均解析到 `110.40.227.224` |
+| UDP 53 入向 | 通 | 停服务后 Cloudflare 立刻报 `EDE(22) No Reachable Authority at delegation`；起服务即恢复 |
+| HTTP 8080 | 通 | `Server: oast.widesky.top` + `X-Interactsh-Version: 1.4.1` |
+| 端到端 | 通 | `mp intel oast test` 5/5；nuclei loopback `matcher-status: true` |
+
+**判定手法值得复用**：想知道「公网到底能不能到我这台机器的 53 端口」，
+不要在本机 `dig`——本机 DNS 可能被代理污染。用 DoH 查一个随机子域：
+- 有答案 → 递归器真的访问了你的权威 NS，UDP 53 通。
+- 报 `EDE(22) No Reachable Authority` → 委派存在但 53 不可达（安全组没开）。
+- 报 `NXDOMAIN` → 委派本身没生效。
+
+**这台机器上三个具体坑**：
+
+```text
+1) -lip 0.0.0.0  -> "address already in use"    # systemd-resolved 占着 127.0.0.53:53
+2) -lip 110.40.227.224 -> "cannot assign requested address"  # 公网 IP 是 NAT，不在网卡上
+3) -lip 10.0.0.13 -> OK                          # 绑内网 IP，-i 仍填公网 IP（那是 DNS 应答值）
+```
+
+`scripts/bootstrap-interactsh.sh` 现在会自动判断这两种情况。
+另外这台机器 80/443 被别的 caddy 容器占着，所以走 `-skip-acme`：
+没有 HTTPS OOB，但 HTTP(8080) + DNS(53) 已覆盖绝大多数模板。
+
+安全组只需开三个入向：**UDP 53、TCP 53、TCP 8080**。不需要 80/443。
 
 ---
 

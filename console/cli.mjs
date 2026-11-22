@@ -793,6 +793,77 @@ async function cmdIntel() {
   const intel = await import("../ops/intel.mjs");
   const sub = (rest[0] || "status").toLowerCase();
 
+  if (sub === "oast") {
+    // mp intel oast [show] | set --server <url> [--token t] | clear | test
+    const oastMod = await import("../ops/intel-scan.mjs");
+    const action = (rest[1] || "show").toLowerCase();
+
+    if (action === "set") {
+      const server = flag("server", "");
+      const token = flag("token", "");
+      if (!server) {
+        out("用法: mp intel oast set --server http://oast.example.com:8080 [--token <t>]");
+        process.exitCode = 2;
+        return;
+      }
+      const w = oastMod.writeOastConfig({ server, token });
+      head("OAST 配置已写入");
+      kv("文件", w.path);
+      kv("server", server);
+      kv("token", token ? token.slice(0, 4) + "…（" + token.length + " 字符）" : "（无）");
+      out("");
+      out("  该文件已在 .gitignore 里，不进版本库；权限 0600。");
+      out("  验证: mp intel oast test");
+      return;
+    }
+
+    if (action === "clear") {
+      const w = oastMod.writeOastConfig({ server: "", token: "" });
+      head("OAST 配置已清空");
+      kv("文件", w.path);
+      out("");
+      out("  注意: 清空后 --oast 会回落到 nuclei 默认的公共 interactsh（等于把目标地址发给第三方）。");
+      return;
+    }
+
+    if (action === "test") {
+      const cfg = oastMod.resolveOast({});
+      if (!cfg.server) {
+        out("还没配 OAST server。先跑: mp intel oast set --server http://<你的域名>:8080 --token <t>");
+        process.exitCode = 2;
+        return;
+      }
+      head("OAST 自检 · " + cfg.server);
+      const { spawnSync } = await import("node:child_process");
+      const r = spawnSync(
+        process.execPath,
+        ["scripts/oast-selftest.mjs", "--server", cfg.server, "--token", cfg.token],
+        { stdio: "inherit" },
+      );
+      process.exitCode = r.status === 0 ? 0 : 1;
+      return;
+    }
+
+    // show（默认）
+    const cfg = oastMod.resolveOast({});
+    const srcTxt = { flag: "命令行参数", env: "环境变量", file: "配置文件", none: "未配置" }[cfg.source] || cfg.source;
+    head("OAST 配置");
+    kv("server", cfg.server || "（未配置）");
+    kv("token", cfg.token ? cfg.token.slice(0, 4) + "…（" + cfg.token.length + " 字符）" : "（无）");
+    kv("来源", srcTxt);
+    kv("配置文件", cfg.path);
+    out("");
+    if (!cfg.server) {
+      out("  未配自建 OAST 时，--oast 会用 nuclei 默认的公共 interactsh（oast.pro/fun/live/site 共享池），");
+      out("  等于把目标地址交给第三方。自建实例见 docs/OAST-SELFHOST.md。");
+      out("  配置: mp intel oast set --server http://<域名>:8080 --token <t>");
+    } else {
+      out("  验证连通性: mp intel oast test");
+      out("  带它扫描:  mp intel scan <target> --dast --oast --yes");
+    }
+    return;
+  }
+
   if (sub === "refresh") {
     head("刷新 KEV 情报缓存");
     const r = await intel.refreshKev({ force: has("force") });
