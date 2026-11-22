@@ -6,6 +6,7 @@
  */
 import http from "node:http";
 import fs from "node:fs";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +48,8 @@ function saveConfigDoc(cfg) {
 const state = {};
 // 攻击任务表：id → { steps, listeners, status }，进程内，同时落盘 stateDir()/attack/
 const attackJobs = new Map();
+/** 情报扫描的 SSE 作业表（与 attackJobs 同构，互不干扰）。 */
+const intelScanJobs = new Map();
 // 在线评测任务表：id → { events, listeners, status, abortCtrl, ... }，同时落盘 stateDir()/eval-jobs/
 const evalJobs = new Map();
 // 报告汇总缓存：fullPath → { sig, data }，避免每次 /api/summary 全量同步重读 300+ 份 jsonl
@@ -2095,6 +2098,119 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         } catch (e) {
           return send(res, 200, { ok: false, reason: "error", note: String(e.message || e) });
         }
+      }
+      /* ── 情报：构建 / 同步 / 扫描（后两个长耗时，走 SSE）─────────────── */
+
+      if (url.pathname === "/api/intel/build" && req.method === "POST") {
+        try {
+          const b = await readBody(req);
+          const args = [path.join(ROOT, "scripts", "build-intel.mjs")];
+          if (b.offline === true) args.push("--offline");
+          if (b.templates) args.push("--templates", String(b.templates));
+          const r = await new Promise((resolve) => {
+            const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+            let out = "", err = "";
+            child.stdout.on("data", (x) => { out += x.toString(); });
+            child.stderr.on("data", (x) => { err += x.toString().slice(0, 8000); });
+            child.on("error", (e) => resolve({ code: -1, out, err: String(e.message || e) }));
+            child.on("close", (code) => resolve({ code, out, err }));
+          });
+          return send(res, 200, { ok: r.code === 0, exitCode: r.code, output: r.out.slice(-8000), stderr: r.err.slice(-4000) });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/sync" && req.method === "POST") {
+        try {
+          const b = await readBody(req);
+          const sync = await import("../ops/intel-sync.mjs");
+          const r = await sync.syncIntel({
+            base: b.base || undefined,
+            force: b.force === true,
+            dryRun: b.dryRun === true,
+          });
+          return send(res, 200, r);
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/scan/start" && req.method === "POST") {
+        try {
+          const body = await readBody(req);
+          if (!body.target) return send(res, 400, { ok: false, reason: "no-target" });
+          if (body.confirm === true && String(body.ack || "") !== "I am authorized") {
+            return send(res, 400, { ok: false, reason: "need-ack" });
+          }
+          const csv = (v) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
+          const opts = {
+            target: String(body.target),
+            products: csv(body.products),
+            cves: csv(body.cves),
+            tags: body.tags || "",
+            q: body.q || "",
+            severity: body.severity || "",
+            kevOnly: body.kev === true,
+            dast: body.dast === true,
+            oast: body.oast === true,
+            oastServer: body.oastServer || "",
+            oastToken: body.oastToken || "",
+            limit: Number(body.limit) || 40,
+            timeoutMs: (Number(body.timeoutSec) || 180) * 1000,
+          };
+          const id = "isc_" + Date.now().toString(36);
+          const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
+          intelScanJobs.set(id, job);
+          const push = (evt) => {
+            job.events.push(evt);
+            for (const fn of job.listeners) { try { fn(evt); } catch { /* 单个订阅者失败不影响其它 */ } }
+          };
+          const scan = await import("../ops/intel-scan.mjs");
+          void (async () => {
+            try {
+              const r = await scan.runScan({
+                ...opts,
+                confirm: body.confirm === true,
+                record: body.record === true,
+                onEvent: (evt) => push(evt),
+              });
+              job.status = r.ok ? "done" : "failed";
+              job.result = r;
+              push({ phase: "done", result: r });
+            } catch (e) {
+              job.status = "failed";
+              job.error = String(e.message || e);
+              push({ phase: "error", error: job.error });
+            }
+          })();
+          return send(res, 200, { ok: true, id });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/scan/stream" && req.method === "GET") {
+        const job = intelScanJobs.get(url.searchParams.get("id") || "");
+        if (!job) return send(res, 404, { ok: false, error: "unknown job" });
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+        for (const evt of job.events) res.write("data: " + JSON.stringify(evt) + "\n\n");
+        if (job.status !== "running") {
+          res.write("data: " + JSON.stringify({ phase: "closed", status: job.status }) + "\n\n");
+          return res.end();
+        }
+        const push = (evt) => {
+          try {
+            res.write("data: " + JSON.stringify(evt) + "\n\n");
+            if (evt.phase === "done" || evt.phase === "error") {
+              res.write("data: " + JSON.stringify({ phase: "closed", status: job.status }) + "\n\n");
+              res.end();
+            }
+          } catch { /* 连接已断 */ }
+        };
+        job.listeners.add(push);
+        req.on("close", () => job.listeners.delete(push));
+        return;
       }
       if (url.pathname === "/api/toolkit") {
         try {

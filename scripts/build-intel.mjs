@@ -43,7 +43,16 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const OUT_DIR = path.join(ROOT, "intel");
+/**
+ * 产物目录。可用 MP_INTEL_OUT 覆盖。
+ *
+ * 为什么需要：测试要验证构建流程，会真的跑一遍脚本。若写死 ROOT/intel，
+ * 一次测试就会把生产库替换成「不带模板」的版本 —— 2026-11-22 踩过：
+ * 测试传了个不存在的 --templates，结果把 38,481 CVE / 14,160 模板的库
+ * 覆盖成 35,822 CVE / 0 模板，随后 14 条 e2e 全红。
+ * 覆盖点让测试写临时目录，生产库不受影响。
+ */
+const OUT_DIR = process.env.MP_INTEL_OUT || path.join(ROOT, "intel");
 const WORK = path.join(OUT_DIR, ".work");
 
 const SOURCES = {

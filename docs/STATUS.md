@@ -1322,3 +1322,90 @@ nuclei 模板（1 个）：
 - `ui/server.mjs` +156 行；`ui/app.js` +330 行；`ui/index.html` +74 行；`ui/style.css` +9 行
 - 导航 7 → 8 项；API 端点 36 → 41
 - 浏览器实测：查询 / 详情 / 规划 / 授权闸门 / 真实扫描 / 命中刷新 六项全过
+
+---
+
+## 十七、2026-11-22 追加：情报页三项增强（v0.4.2）
+
+§十六 结尾列的三项全部做完，并修掉一个由此暴露的真实缺陷。
+
+### 17.1 流式扫描（SSE）
+
+40 个 DAST 模板跑 3 分钟，一次性返回等于白屏。先给 `runScan` 加 `onEvent`，
+再接 SSE：
+
+```
+planning → planned → running → finding（逐条）→ done → closed
+```
+
+关键是 `finding`：nuclei 每命中一条就写一行 JSONL，所以在 `stdout.on("data")` 里
+**按行切分即时解析**（处理跨 chunk 半行），而不是等进程结束整体 parse。
+否则 SSE 只会在最后一次性吐出所有发现。
+
+新端点：`POST /api/intel/scan/start`（建作业）+ `GET /api/intel/scan/stream?id=`（SSE）。
+
+前端实测输出：
+
+```text
+规划中…
+作用域: local / open 模式（操作者已确认）
+匹配模板: 28
+严重度: critical:4 · high:16 · medium:5 · low:1 · info:1 · unknown:1
+因未开 OAST 跳过 31 个（critical:3 · high:25 · medium:3）
+  这些是盲漏洞（SSRF / blind RCE / Log4Shell / Spring4Shell），要 OAST 才能收到回调。
+执行 28 个模板…
+
+[critical] sqli-error-based
+  http://127.0.0.1:19004/product?id=1'
+[medium] reflected-xss
+  http://127.0.0.1:19004/product?id=1'%22%3E%3C93004%3E
+
+完成：28 个模板 · 3477 ms · 发现 2
+回填：新增 2 / 更新 0
+— 流已关闭（done）—
+```
+
+未勾「流式输出」时退回一次性请求（适合一两个模板的快扫）。
+
+### 17.2 构建 / 同步按钮
+
+```
+POST /api/intel/build   跑 scripts/build-intel.mjs（可 --offline）
+POST /api/intel/sync    跑 syncIntel（可 dryRun）
+```
+
+实测点「构建情报库」→ 状态栏出现 `构建完成（38481 CVE）`，KPI 与命中数自动刷新。
+
+### 17.3 CVE 表列排序
+
+8 列全部可点，箭头显示方向，**在前端本地排**——不改后端口径
+（默认顺序仍是 `kev > hitCount > edb > poc > tpl > epss`）。
+
+实测点 EPSS → 顺序从「KEV 优先」变成纯 EPSS 降序（1.000 / 0.999 / 0.999 / 0.997…），
+说明本地排序生效且不干扰默认排序。
+
+### 17.4 由此暴露的真实缺陷：测试覆盖了生产库
+
+给 `/api/intel/build` 写测试时，为了「只测路由」传了个不存在的 `--templates`
+让脚本快速失败。脚本确实失败了，但**失败前已把新库写盘**：
+
+```
+生产库:  38,481 CVE / 14,160 模板
+测试后:  35,822 CVE / 0 模板        ← 模板整层丢失
+```
+
+随后 14 条 e2e 全红，报错是「模板未命中」——**根因在半小时前的一次测试**。
+
+修法：给 `build-intel.mjs` 加 `MP_INTEL_OUT` 覆盖，测试写临时目录；
+重建生产库回到 38,481 / 14,160。
+
+这是连续第二轮在「测试碰生产产物」上踩坑（上一轮是 `intel-sync` 在
+`.state` 里留下 40 字节假库）。教训已单列 L76。
+
+### 17.5 本轮现算数字（L11）
+
+- 单测 **282 项全绿**（278 → 282，+4：SSE 事件顺序、作业拒绝、sync 未配、build 契约）
+- `ops/intel-scan.mjs` +48 行（onEvent）；`ui/server.mjs` +120 行（4 端点）
+- `ui/app.js` +230 行（流式 / 构建同步 / 排序）；`ui/index.html` +9 行
+- API 端点 41 → 45
+- 浏览器实测：流式扫描全阶段、构建完成、云同步跳过、EPSS 列排序 —— 四项全过

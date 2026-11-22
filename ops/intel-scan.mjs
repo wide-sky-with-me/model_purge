@@ -255,12 +255,22 @@ export function parseNucleiJsonl(text) {
  *
  * @param {object} o
  * @param {boolean} [o.confirm]  true 才真的执行
- * @param {boolean} [o.record]   true 时把发现写回资产库（.state/assets.json）
- * @param {number} [o.timeoutMs] 整体超时（默认 180 秒）
- * @returns `{ ok, plan?, findings?, stdout?, stderr?, exitCode?, dryRun? }`
+ * @param {Function} [o.onEvent] 进度回调。形如 (evt) => void，evt =
+ *   { phase: "planning" } | { phase: "planned", plan } |
+ *   { phase: "running", templates } | { phase: "finding", finding } |
+ *   { phase: "done", result }。
+ *   为什么要它：40 个 DAST 模板要跑几分钟，一次性返回等于长时间无反馈；
+ *   SSE 端点靠它把增量推给前端。回调抛错不影响扫描本身。
  */
 export async function runScan(o = {}) {
+  const emit = (evt) => {
+    if (typeof o.onEvent !== "function") return;
+    try { o.onEvent(evt); } catch { /* 回调抛错不影响扫描 */ }
+  };
+
+  emit({ phase: "planning" });
   const plan = await planScan(o);
+  emit({ phase: "planned", plan });
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
 
   const tdir = plan.templatesDir;
@@ -308,6 +318,7 @@ export async function runScan(o = {}) {
     };
   }
 
+  emit({ phase: "running", templates: paths.length });
   const timeoutMs = Math.min(Math.max(10000, Number(o.timeoutMs) || 180000), 1800000);
   const started = Date.now();
   const result = await new Promise((resolve) => {
@@ -319,7 +330,21 @@ export async function runScan(o = {}) {
       killed = true;
       try { child.kill("SIGKILL"); } catch { /* 已退出 */ }
     }, timeoutMs);
-    child.stdout.on("data", (b) => { stdout += b.toString(); });
+    // 流式解析：nuclei 每命中一条就写一行 JSON，攒够一行就 emit 一次。
+    // 前端因此能在扫描过程中逐条看到发现，而不是等进程结束。
+    let buf = "";
+    child.stdout.on("data", (b) => {
+      const text = b.toString();
+      stdout += text;
+      buf += text;
+      let idx;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx);
+        buf = buf.slice(idx + 1);
+        const one = parseNucleiJsonl(line);
+        if (one.length > 0) emit({ phase: "finding", finding: one[0] });
+      }
+    });
     child.stderr.on("data", (b) => { stderr += b.toString().slice(0, 8000); });
     child.on("error", (e) => {
       clearTimeout(timer);

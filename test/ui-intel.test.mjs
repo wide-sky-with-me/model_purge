@@ -152,3 +152,92 @@ test("情报页：hits 返回两段（带 CVE 与非 CVE）", withServer(async (
   assert.equal(typeof d.assets, "number");
   assert.equal(typeof d.findings, "number");
 }));
+test("情报页：scan/start 缺 ack 时 400，且不创建作业", withServer(async (base) => {
+  const r = await (await fetch(base + "/api/intel/scan/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ target: "http://127.0.0.1:1", confirm: true }),
+  })).json();
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "need-ack");
+  assert.equal(r.id, undefined, "被拒绝时不应产出作业 id");
+}));
+
+test("情报页：scan/start + scan/stream 走 SSE，事件顺序固定", withServer(async (base) => {
+  const st = await (await fetch(base + "/api/intel/scan/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ target: "http://127.0.0.1:1", q: "tech-detect", limit: 1, confirm: true, ack: "I am authorized" }),
+  })).json();
+  if (!st.ok) return; // 没装模板库时返回 ok:false，跳过
+  assert.ok(st.id, "应返回作业 id");
+
+  // 未知 id 必须 404，不能挂住连接
+  const bad = await fetch(base + "/api/intel/scan/stream?id=nope");
+  assert.equal(bad.status, 404);
+
+  const resp = await fetch(base + "/api/intel/scan/stream?id=" + st.id);
+  assert.ok(String(resp.headers.get("content-type") || "").includes("text/event-stream"), "必须是 SSE");
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  const phases = [];
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf(String.fromCharCode(10, 10))) >= 0) {
+      const line = buf.slice(0, i).replace(/^data: /, "");
+      buf = buf.slice(i + 2);
+      if (!line.trim()) continue;
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      phases.push(e.phase);
+    }
+    if (phases.includes("closed")) break;
+  }
+  assert.ok(phases.includes("planning"), "应有 planning；实际 " + phases.join(","));
+  assert.ok(phases.includes("planned"), "应有 planned");
+  assert.ok(phases.includes("closed"), "结束时应发 closed");
+  // 顺序：planning 必须在 planned 之前
+  assert.ok(phases.indexOf("planning") < phases.indexOf("planned"), "planning 应先于 planned");
+}));
+
+test("情报页：sync 未配 base 时 skipped 而不是报错", withServer(async (base) => {
+  const prev = process.env.MP_INTEL_BASE;
+  delete process.env.MP_INTEL_BASE;
+  try {
+    const r = await (await fetch(base + "/api/intel/sync", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    })).json();
+    assert.equal(r.skipped, true);
+    assert.equal(r.reason, "no-base");
+  } finally {
+    if (prev !== undefined) process.env.MP_INTEL_BASE = prev;
+  }
+}));
+
+test("情报页：build 端点存在且返回退出码", withServer(async (base, tmp) => {
+  // 只验路由存在与响应形状，不真跑完整构建。
+  // 关键：让构建写到临时目录（MP_INTEL_OUT），否则一次测试就会把生产库
+  // 替换成「不带模板」的版本 —— 2026-11-22 踩过，14 条 e2e 因此全红。
+  const prevOut = process.env.MP_INTEL_OUT;
+  process.env.MP_INTEL_OUT = path.join(tmp, "intel-build-test");
+  let r;
+  try {
+    r = await (await fetch(base + "/api/intel/build", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ offline: true, templates: "/nonexistent-templates-dir" }),
+    })).json();
+  } finally {
+    if (prevOut === undefined) delete process.env.MP_INTEL_OUT;
+    else process.env.MP_INTEL_OUT = prevOut;
+  }
+  assert.equal(typeof r.ok, "boolean", "必须返回 ok");
+  assert.ok("exitCode" in r || "error" in r, "必须带 exitCode 或 error");
+}));

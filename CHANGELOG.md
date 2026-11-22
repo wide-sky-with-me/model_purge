@@ -1,3 +1,49 @@
+# 0.4.2 — 2026-11-22
+
+情报页三项增强，并修掉一个由此暴露的真实缺陷。
+
+## 流式扫描（SSE）
+
+40 个 DAST 模板跑 3 分钟，一次性返回等于白屏。给 `runScan` 加 `onEvent` 后接 SSE：
+
+```
+planning → planned → running → finding（逐条）→ done → closed
+```
+
+关键在 `finding`：nuclei 每命中一条写一行 JSONL，在 `stdout.on("data")` 里按行切分
+即时解析（处理跨 chunk 半行），而不是等进程结束整体 parse。
+
+新端点：`POST /api/intel/scan/start` + `GET /api/intel/scan/stream?id=`。
+未勾「流式输出」时退回一次性请求。
+
+## 构建 / 同步按钮
+
+`POST /api/intel/build`、`POST /api/intel/sync`。点「构建情报库」后状态栏出现
+`构建完成（38481 CVE）`，KPI 与命中数自动刷新。
+
+## CVE 表列排序
+
+8 列全可点，前端本地排，不改后端口径。点 EPSS 后从「KEV 优先」变成纯 EPSS 降序。
+
+## 修掉：测试覆盖了生产库
+
+给 `/api/intel/build` 写测试时传了不存在的 `--templates` 想让脚本快速失败。
+脚本确实失败了，但失败前已把新库写盘：
+
+```
+生产库:  38,481 CVE / 14,160 模板
+测试后:  35,822 CVE / 0 模板
+```
+
+随后 14 条 e2e 全红，报「模板未命中」——根因在半小时前那次测试。
+
+修法：`build-intel.mjs` 加 `MP_INTEL_OUT` 覆盖，测试写临时目录；重建生产库。
+
+单测 278 → **282 全绿**（+4）。端点 41 → 45。
+经验 75 → 77 条；知识卡片 534 → 536 条。
+
+---
+
 # 0.4.1 — 2026-11-22
 
 情报层接入控制台。此前 36 个 API 端点没有一个涉及 intel / cve / scan / oast / template，

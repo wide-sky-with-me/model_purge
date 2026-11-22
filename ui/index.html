@@ -613,6 +613,14 @@
 
       <div class="rt-kpi-grid" id="intel-kpis"><div class="card mono dim">正在读取情报库…</div></div>
 
+      <div class="inline-form" style="margin-top:10px">
+        <button id="intel-build" class="btn sm" type="button">构建情报库</button>
+        <label class="chk"><input id="intel-build-offline" type="checkbox" checked> 用缓存源文件（离线）</label>
+        <button id="intel-sync-btn" class="btn sm" type="button">云同步</button>
+        <label class="chk"><input id="intel-sync-dry" type="checkbox"> 只比对</label>
+        <span id="intel-maint-out" class="mono dim"></span>
+      </div>
+
       <div class="toolbar-split" style="margin-top:14px">
         <div class="inline-form">
           <input id="intel-q" type="search" placeholder="关键词：组件 / CVE / 描述（如 log4j、tomcat）" style="width:280px">
@@ -628,7 +636,7 @@
 
       <div class="table-wrap card-table-wrap" style="margin-top:10px">
         <table class="grid" id="intel-table">
-          <thead><tr><th>CVE</th><th>产品</th><th>在野</th><th>EXP</th><th>PoC</th><th>模板</th><th>EPSS</th><th>命中</th></tr></thead>
+          <thead><tr><th data-sort="cve">CVE</th><th data-sort="product">产品</th><th data-sort="kev">在野</th><th data-sort="edb">EXP</th><th data-sort="poc">PoC</th><th data-sort="tpl">模板</th><th data-sort="epss">EPSS</th><th data-sort="hit">命中</th></tr></thead>
           <tbody id="intel-rows"><tr><td colspan="8" class="dim">输入条件后点查询</td></tr></tbody>
         </table>
       </div>
@@ -659,6 +667,7 @@
         <div class="inline-form" style="margin-top:8px">
           <label class="chk"><input id="intel-scan-record" type="checkbox" checked> 回填命中库</label>
           <label class="chk"><input id="intel-scan-ack" type="checkbox"> 我确认目标已授权，允许真实扫描</label>
+          <label class="chk"><input id="intel-scan-stream" type="checkbox" checked> 流式输出（逐条显示发现）</label>
         </div>
         <div class="btn-row" style="margin-top:10px">
           <button id="intel-scan-plan" class="btn" type="button">规划（不执行）</button>
