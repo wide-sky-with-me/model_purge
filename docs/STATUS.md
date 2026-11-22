@@ -1506,3 +1506,50 @@ SQLite 六表（asset / port / service / fingerprint / vuln / edge）——发�
 - `ops/redteam.mjs` +105 行（落库桥接）；`ops/intel.mjs` +48 行（反查）
 - `ui/server.mjs` +95 行（3 端点）；`ui/app.js` +120 行；`ui/style.css` +3 行
 - 浏览器实测：反查 7 条渲染、构建 SSE 16 条日志、落库幂等 —— 四项全过
+
+---
+
+## 十九、2026-11-22 追加：自建 OAST 打通 + 下载镜像回退（v0.5.0）
+
+### 19.1 结论
+
+自建 interactsh 从「部署成功」推进到「端到端可用」：注册 → 触发 → 回连 → 入账 → 解密，
+五段全通。同时确认 **443 在大陆地域未备案时不可用**，原因记进 docs/OPEN-ISSUES.md I-1。
+
+### 19.2 本轮现算（L11，命令都跑过）
+
+| 项 | 值 | 怎么来的 |
+|---|---|---|
+| OAST 协议自检 | 5/5 | `mp intel oast test` |
+| nuclei 侧闭环 | matcher-status: true | `scripts/oast-nuclei-smoke.sh` |
+| 全量测试 | 293 通过 / 0 失败 | `npm test` |
+| 经验条数 | 83（L1–L83） | `grep -c '^### L' docs/LESSONS.md` |
+| 镜像交叉核对 | 两个 zip sha256 一致 | ghfast.top / gh-proxy.com |
+
+### 19.3 三处协议坑（都在脚本里钉死）
+
+payload 域是**单个 33 字符标签** = correlationID(20) + nonce(13)，且两段各有字母表约束
+（xid / zbase32）；`aes_key` 用 RSA-OAEP-SHA256；交互体是 AES-256-CTR。
+猜错任何一种，表现都是「HTTP 200 但 poll 永远空」。见 L80。
+
+### 19.4 443 不可用的判据
+
+不靠猜，靠三条可观测事实：
+
+1. certbot 报 `reader size limit exceeded`，但 `addressUsed` 是 43.174.x（不是我们的 IP）
+2. certbot 日志里有 `dnspod.qcloud.com/static/webblock.html` —— 机房未备案拦截页
+3. tls-alpn-01 先 `served key authentication certificate` 再 RST，两个 VA 节点复现
+
+同机另一域名的 443 外部正常 → 端口没封，按 SNI 拦。见 L82。
+
+### 19.5 Caddy 反代与一个 inode 陷阱
+
+`http://*.oast.<域>` → `10.0.0.13:8080`。两个坑：
+
+- **必须通配主机**：精确主机匹配不到 `<correlation>.<域>`（实测 apex 658 字节、子域 0 字节）
+- **bind mount 的文件不能用 sed -i 改**：inode 变了，容器还在看旧文件。表现为
+  validate 通过、reload 成功、宿主机 cat 是新内容，但运行态是旧的。见 L83。
+
+### 19.6 遗留
+
+见 `docs/OPEN-ISSUES.md`（阻塞 1 条、限制 4 条、待办 6 条）。

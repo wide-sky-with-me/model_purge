@@ -1,3 +1,98 @@
+# 0.5.0 — 2026-11-22
+
+自建 OAST 端到端可用。这一版把「能不能收到带外回调」从待验变成已验证，
+并把其中三处会静默失败的地方钉成了脚本和测试。
+
+## 自建 interactsh 真的通了
+
+腾讯云一台机器（ap-shanghai）+ 域名委派，端到端 5 项全绿：
+
+```
+== OAST 自检 ==
+  [OK] [1] register        payload 域: <33 字符标签>.oast.widesky.top
+  [OK] [2] DNS 经公网 DoH   解析到 <公网IP>
+  [OK] [3] HTTP 交互通道    HTTP 200
+  [OK] [4a] DNS 交互被记录并解出
+  [OK] [4b] HTTP 交互被记录并解出
+== 结果: OK 5 / FAIL 0 ==
+```
+
+scripts/oast-selftest.mjs（新增，零依赖）：用 node:crypto + 裸 TCP 实现
+register → 触发 → poll → 解密，不需要装 interactsh-client。DNS 那项故意走
+Cloudflare DoH —— 等价于「互联网上任意一台机器来查」，才能真正验证 UDP 53 的入向连通性；
+本机 dig 会被透明代理污染，不可信。
+
+nuclei 侧另有一层冒烟（scripts/oast-nuclei-smoke.sh）：拿服务器自己当目标走最短闭环，
+实测 matcher-status: true。
+
+## 三处猜错就静默失败的地方
+
+读 interactsh v1.4.1 源码才确认，全部写进脚本：
+
+| 项目 | 正确做法 | 猜错的症状 |
+|---|---|---|
+| payload 域 | 单个 33 字符标签 = cid(20)+nonce(13) | 两级标签取不到 request id |
+| cid 字母表 | 前 20 字符属于 0123456789abcdefghijklmnopqrstuv | 含 w x y z → 静默丢弃 |
+| nonce 字母表 | 后 13 字符属于 ybndrfg8ejkmcpqxot1uwisza345h769 | 含 l o v 0 2 → 静默丢弃 |
+| aes_key | RSA-OAEP-SHA256 | Invalid key length |
+| 交互体 | AES-256-CTR（前 16 字节 IV） | unable to authenticate data |
+
+三种错误的表现完全一样：HTTP 200、poll 永远空。见 L80。
+
+## 配置固化 + token 遮蔽
+
+mp intel oast [show|set|clear|test]，落点 intel/oast.json（0600，gitignore）。
+解析优先级 flag > 环境变量 > 文件；文件坏了直接抛，不静默回落公共 interactsh
+（那等于把目标地址发给第三方，而且没有任何提示）。
+
+dry-run 展示的命令里 -itoken 遮成「前 4 位…」：该字符串会经 ui/app.js 渲染进浏览器面板，
+泄漏等于别人能轮询你的回连记录。
+
+## 下载镜像回退
+
+大陆机器直连 GitHub release 会断。实测（取前 1 MB）：
+
+```
+github.com      code 000，73 KB 后断开
+ghfast.top      206，完整 OK
+gh-proxy.com    206，完整 OK
+ghproxy.net     206 但 261 KB 后中断
+```
+
+bootstrap-interactsh.sh 现在按这个顺序回退，并固定 release 附件 sha256
+（由两个独立镜像交叉核对得到，两个 zip 字节一致），不匹配即换源。
+另加 --from 支持完全离线安装。
+
+## Caddy 反代 80 口
+
+http://*.oast.<域> → interactsh:8080。必须用通配主机：载荷域名是
+<correlation>.<域>，精确主机匹配不到子域（实测 apex 658 字节、子域 0 字节）。
+
+## 443 没做成，原因记清楚了
+
+不是配置问题，是未备案域名的机房拦截：
+
+- HTTP-01：80 口被 302 到 dnspod.qcloud.com/static/webblock.html，
+  LE 跟随后报 reader size limit exceeded，addressUsed 是 43.174.x（不是我们的机器）
+- tls-alpn-01：证书已正确下发（served key authentication certificate），
+  随后 LE 收到 Connection reset by peer，两个 VA 节点均复现
+- 对照组：同机另一个域名的 443 外部正常 → 端口没封，是按 SNI 拦
+
+结论：大陆地域 OAST 走 8080 + 53，HTTPS 需备案或换境外地域。
+详见 docs/OAST-SELFHOST.md §5.1，以及 L82。
+
+## 新增经验
+
+- L82 · 机房拦截的报错会指向你自己的服务
+- L83 · bind mount 的文件用 sed -i 改，容器看不到
+
+## 测试
+
+test/intel-oast.test.mjs 6 条（优先级、坏文件要抛、0600、argv 拼装、token 遮蔽）。
+全量 293 通过 / 0 失败。
+
+---
+
 # 0.4.3 — 2026-11-22
 
 落库桥接 / 按目标反查 / 运维走 SSE。
