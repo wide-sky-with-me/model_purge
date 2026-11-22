@@ -110,3 +110,123 @@ export function bundleFromDrill(row) {
     ]
   };
 }
+
+/**
+ * 把 nuclei 发现落进 vendor 的 vuln 六表库。
+ *
+ * 为什么需要这一层：`ops/assets.mjs` 的 findings 是仓库内 JSON（按目标累积、
+ * 不依赖 vendor schema），而报告与图谱读的是 vendor 的 SQLite 六表库
+ * （asset / port / service / fingerprint / vuln / edge）。两套并存时
+ * 「扫描发现」只活在前者里，报告里看不到。
+ *
+ * 三步：
+ *   1. importBundle 确保 asset（与它的端口）在 vendor 库里有行
+ *   2. 按 ip 反查 asset_id（vendor 的 #upsertAsset 是私有的，只能这样拿）
+ *   3. addVuln 逐条写 —— 幂等键是 (asset_id, cve|title, target)，重复写入只更新
+ *
+ * 失败不抛：桥接是增强，扫描结果已经在 assets.json 里，这一层写不进去
+ * 不该让整次扫描失败。
+ */
+
+/** 从 target 抽出 vendor 库要的 ip 与 port。 */
+function splitTarget(target) {
+  const raw = String(target || "").trim();
+  if (!raw) return null;
+  const withProto = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : "http://" + raw;
+  try {
+    const u = new URL(withProto);
+    const ip = u.hostname.replace(/^\[|\]$/g, "");
+    const port = u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80;
+    return { ip, port, url: u.toString() };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {object} o
+ * @param {string} o.target  扫描目标
+ * @param {Array} o.findings nuclei 解析出来的发现
+ * @param {string} [o.engagement] 靶标 id；省略则用当前活动靶标
+ * @returns `{ ok, engagement?, assetId?, added, updated, skipped, error? }`
+ */
+export async function ingestFindingsToVuln({ target, findings = [], engagement } = {}) {
+  const t = splitTarget(target);
+  if (!t) return { ok: false, error: "bad-target", added: 0, updated: 0, skipped: 0 };
+  if (!Array.isArray(findings) || findings.length === 0) {
+    return { ok: true, added: 0, updated: 0, skipped: 0, note: "无发现" };
+  }
+
+  let s;
+  let eid;
+  try {
+    s = await store();
+    eid = engagement || (await activeEngagement());
+  } catch (e) {
+    return { ok: false, error: String(e.message || e), added: 0, updated: 0, skipped: 0 };
+  }
+
+  // 1) 确保 asset 存在。不给 name/ports 之外的东西，让 vendor 自己合并。
+  let assetId = null;
+  try {
+    s.importBundle(eid, {
+      scan: { tool: "mp-nuclei", argv: ["nuclei", "-u", t.url] },
+      assets: [
+        {
+          ip: t.ip,
+          primary_name: null,
+          provenance: "active",
+          tool: "mp-nuclei",
+          ports: [{ port: t.port, proto: "tcp", service: null, banner: null }],
+        },
+      ],
+    });
+    // 2) 反查 asset_id
+    const list = s.listAssets(eid, { ip: t.ip });
+    const rows = list.assets || list.items || [];
+    const hit = rows.find((a) => a.ip === t.ip);
+    assetId = hit ? hit.id : null;
+  } catch (e) {
+    return { ok: false, error: "asset:" + String(e.message || e), added: 0, updated: 0, skipped: 0 };
+  }
+
+  // 3) 逐条写 vuln
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+  for (const f of findings) {
+    if (!f || !f.templateId) { skipped += 1; continue; }
+    // 有 cve 数组就取第一条当主键，否则用模板名当 title
+    const cve = Array.isArray(f.cve) && f.cve.length > 0 ? String(f.cve[0]).toUpperCase() : null;
+    const title = f.name || f.templateId;
+    try {
+      const r = s.addVuln(eid, {
+        asset_id: assetId,
+        cve,
+        title,
+        // 严重度映射到 vendor 的枚举；nuclei 的 unknown 归 info
+        severity: ["critical", "high", "medium", "low", "info"].includes(String(f.severity || "").toLowerCase())
+          ? String(f.severity).toLowerCase()
+          : "info",
+        source: "nuclei:" + String(f.templateId),
+        // 模板命中是自动化证据，置信度低于人工确认
+        confidence: 0.7,
+        status: "candidate",
+        evidence: [f.matchedAt ? "matched-at: " + f.matchedAt : "", f.matcher ? "matcher: " + f.matcher : ""]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 2000),
+        target: t.url,
+        found_by_agent: "mp-intel-scan",
+        agent: "nuclei",
+      });
+      if (r && r.updated) updated += 1;
+      else added += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+
+  return { ok: true, engagement: eid, assetId, added, updated, skipped };
+}
+

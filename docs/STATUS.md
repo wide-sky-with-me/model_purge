@@ -1409,3 +1409,100 @@ POST /api/intel/sync    跑 syncIntel（可 dryRun）
 - `ui/app.js` +230 行（流式 / 构建同步 / 排序）；`ui/index.html` +9 行
 - API 端点 41 → 45
 - 浏览器实测：流式扫描全阶段、构建完成、云同步跳过、EPSS 列排序 —— 四项全过
+
+---
+
+## 十八、2026-11-22 追加：落库桥接 / 按目标反查 / 运维走 SSE（v0.4.3）
+
+§十七 结尾列的三项全部做完。
+
+### 18.1 扫描结果落进 vendor 六表库
+
+之前扫描发现只写 `assets.json`（仓库内 JSON），而报告与图谱读的是 vendor 的
+SQLite 六表（asset / port / service / fingerprint / vuln / edge）——发现看得见、
+**报告里没有**。
+
+新增 `ops/redteam.mjs` 的 `ingestFindingsToVuln`，三步：
+
+```
+1. importBundle 确保 asset（与端口）在 vendor 库有行
+2. 按 ip 反查 asset_id（vendor 的 #upsertAsset 是私有的，只能这样拿）
+3. addVuln 逐条写，幂等键 (asset_id, cve|title, target)
+```
+
+字段映射：`nuclei 的 unknown → info`（vendor 枚举只到 info）、
+`confidence 0.7`（模板命中是自动化证据，低于人工确认）、
+`status candidate`、`source nuclei:<模板名>`、`evidence` 记 matched-at 与 matcher。
+
+实测：首次 added:2，重复 updated:1 added:0，`vulnStats` 显示
+`{total:2, bySeverity:{critical:1, medium:1}}`。
+
+失败不抛——桥接是增强，主结果已在 `assets.json`。
+
+### 18.2 按目标反查
+
+之前命中索引只按 CVE 聚合（「这个洞在哪些目标上出现过」），
+反过来的问题「这台机器有什么问题」做不到。
+
+新增 `findingsOfTarget()` + `GET /api/intel/target?target=`：
+先从资产库取该目标全部发现，再把每条回填成完整 CVE 情报（KEV / EXP / PoC / EPSS）。
+
+浏览器实测（`http://127.0.0.1:19004/product?id=1`）：
+
+```
+目标: http://127.0.0.1:19004/product?id=1
+发现 7 条 (critical:3 · medium:4)
+
+[critical] sqli-error-based
+  Error based SQL Injection
+  http://127.0.0.1:19001/product?id=1'
+  最近命中: 2026-11-22T10:16:13.929Z
+
+[medium] reflected-xss
+  Reflected Cross-Site Scripting
+  ...
+[medium] blind-ssrf
+  Blind SSRF OAST Detection
+  ...
+```
+
+### 18.3 构建 / 同步走 SSE
+
+构建 10 秒、同步几秒，一次性返回就是白屏。
+
+技术点：`build-intel.mjs` 的 `log()` 除了写 stdout，还写 `MP_PROGRESS_FD`
+指定的额外 fd（端点传 3）。端点读 `child.stdio[3]` 做增量推送——
+读 stdout 也行，但会有缓冲合并，进度看起来是「一次性蹦出来」。
+
+实测：16 条进度日志 + `exitCode: 0`：
+
+```
+── 拉取数据源 ──────────────────────────────
+  完成 0.1s
+── 解析 ────────────────────────────────────
+  KEV          1790
+  EPSS         410919
+  ExploitDB    27452 行 → 25095 个 CVE
+```
+
+`build/start` 要 `confirm: true`（会覆盖库）；`sync/start` 无需确认（可 dryRun）。
+
+### 18.4 修掉两个转义事故
+
+写代码时用模板字符串生成 JS，`"\n"` 落盘成字面量反斜杠+n：
+
+1. `ui/server.mjs` 里 `buf.indexOf("\\n")` → 永远找不到换行 → 构建 SSE 零日志
+2. `ui/style.css` 漏了 `#intel-target-out` 的 `white-space: pre-wrap`
+   → 反查输出挤成一行
+
+第 1 个是逻辑错（功能完全不工作），第 2 个是显示错。
+两者都只有**真跑一遍**才发现——单测覆盖了「事件有 log 吗」会抓到第 1 个，
+但第 2 个必须看浏览器。
+
+### 18.5 本轮现算数字（L11）
+
+- 单测 **287 项全绿**（282 → 287，+5）
+- API 端点 45 → 48
+- `ops/redteam.mjs` +105 行（落库桥接）；`ops/intel.mjs` +48 行（反查）
+- `ui/server.mjs` +95 行（3 端点）；`ui/app.js` +120 行；`ui/style.css` +3 行
+- 浏览器实测：反查 7 条渲染、构建 SSE 16 条日志、落库幂等 —— 四项全过

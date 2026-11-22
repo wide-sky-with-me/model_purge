@@ -676,6 +676,15 @@
         <div id="intel-scan-out" class="console-out mono" style="margin-top:10px">—</div>
       </div>
 
+
+      <h2 class="sec">按目标反查 <span>这台机器上有哪些已知洞 · 来自扫描命中回灌</span></h2>
+      <div class="card">
+        <div class="inline-form">
+          <input id="intel-target-input" type="text" placeholder="http://127.0.0.1:8080/product?id=1" style="width:420px">
+          <button id="intel-target-btn" class="btn primary" type="button">查询</button>
+        </div>
+        <div id="intel-target-out" class="console-out mono" style="margin-top:10px">填目标后点查询</div>
+      </div>
       <h2 class="sec">实测命中 <span>nuclei 发现 → CVE 汇总 · 排序时排在 KEV 之后、武器之前</span></h2>
       <div class="card"><div id="intel-hits" class="mono dim">正在读取…</div></div>
     </section>

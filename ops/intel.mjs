@@ -967,6 +967,47 @@ export async function searchTemplates(o = {}) {
   }
 }
 
+/**
+ * 反查：这台目标上有哪些已知洞。
+ *
+ * 现在的命中索引是按 CVE 聚合的（「这个洞在哪些目标上出现过」），
+ * 反过来问「这台机器有什么问题」做不到。这里补上另一个方向：
+ * 先从资产库取该目标的全部发现，再把每条发现回填成完整的 CVE 情报。
+ */
+export async function findingsOfTarget(target) {
+  const t = await import("./assets.mjs").catch(() => null);
+  if (!t) return { ok: false, items: [], error: "assets-unavailable" };
+  const raw = t.findingsOf(target) || [];
+  const db = await openDb();
+  const items = [];
+  for (const f of raw) {
+    const cves = Array.isArray(f.cve) && f.cve.length > 0
+      ? f.cve.map((x) => String(x).toUpperCase())
+      : (/^CVE-\d{4}-\d+$/i.test(String(f.templateId || "")) ? [String(f.templateId).toUpperCase()] : []);
+    let intel = null;
+    if (db && cves.length > 0) {
+      try {
+        const rows = db.prepare("SELECT " + CVE_COLS + " FROM cve WHERE cve = ? LIMIT 1").all(cves[0]);
+        if (rows.length > 0) intel = normalizeRow(rows[0]);
+      } catch { /* 查不到就算了 */ }
+    }
+    items.push({
+      templateId: f.templateId || "",
+      name: f.name || "",
+      severity: f.severity || "info",
+      matcher: f.matcher || "",
+      matchedAt: f.matchedAt || "",
+      firstSeen: f.firstSeen || "",
+      lastSeen: f.lastSeen || "",
+      cves,
+      intel,
+    });
+  }
+  const bySev = {};
+  for (const it of items) bySev[it.severity] = (bySev[it.severity] || 0) + 1;
+  return { ok: true, target: String(target || ""), items, count: items.length, bySev };
+}
+
 /** 诊断：控制台 `mp intel` 用。 */
 export function intelStatus() {
   const kev = readKevCache();

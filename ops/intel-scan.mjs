@@ -368,6 +368,17 @@ export async function runScan(o = {}) {
       // 写失败不影响本次结果 —— 索引只是缓存，读的时候会从 assets.json 现算。
       const idx = refreshHitIndex();
       if (recorded && typeof recorded === "object") recorded.index = idx;
+      // 同时落 vendor 六表库：报告与图谱读的是那套 SQLite，只写 assets.json 时
+      // 扫描发现在报告里看不到。失败不抛——桥接是增强，主结果已落盘。
+      try {
+        const rt = await import("./redteam.mjs");
+        const v = await rt.ingestFindingsToVuln({ target: o.target, findings });
+        if (recorded && typeof recorded === "object") recorded.vuln = v;
+      } catch (e) {
+        if (recorded && typeof recorded === "object") {
+          recorded.vuln = { ok: false, error: String((e && e.message) || e) };
+        }
+      }
     } catch (e) {
       recorded = { ok: false, error: String((e && e.message) || e) };
     }

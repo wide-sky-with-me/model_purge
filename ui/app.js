@@ -639,6 +639,108 @@ function intelWireSort() {
   });
 }
 
+// ── 构建 / 同步的 SSE 版本：进度逐行出，不再等 10 秒白屏 ─────────────────
+
+/** 通用：POST 起作业，订阅 SSE，逐行渲染到 outSel。 */
+function intelRunStream(startPath, body, outSel, onDone) {
+  const out = $(outSel);
+  out.textContent = "启动中…";
+  const lines = [];
+  const render = () => { out.textContent = lines.join("\n"); out.scrollTop = out.scrollHeight; };
+
+  fetch(startPath, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  })
+    .then((r) => r.json())
+    .then((j) => {
+      if (!j.ok) { lines.push("未启动：" + (j.reason || j.error || "")); render(); intelState.busy = false; return; }
+      const es = new EventSource("/api/intel/scan/stream?id=" + encodeURIComponent(j.id));
+      es.onmessage = (ev) => {
+        let e;
+        try { e = JSON.parse(ev.data); } catch { return; }
+        if (e.phase === "log") { lines.push(e.line); }
+        else if (e.phase === "error") { lines.push("出错：" + e.error); }
+        else if (e.phase === "done") {
+          if (e.exitCode !== undefined) lines.push("— 退出码 " + e.exitCode + " —");
+          if (e.result) {
+            const r = e.result;
+            if (r.skipped) lines.push("跳过：" + (r.reason || ""));
+            else if (r.dryRun) lines.push("比对完成：" + (r.wouldUpdate ? "需要更新" : "已是最新"));
+            else if (r.ok) lines.push("已更新 " + ((r.size || 0) / 1048576).toFixed(1) + " MB");
+            else lines.push("失败：" + (r.error || ""));
+          }
+        } else if (e.phase === "closed") {
+          try { es.close(); } catch { /* 已关 */ }
+          intelState.busy = false;
+          render();
+          if (typeof onDone === "function") onDone();
+          return;
+        }
+        render();
+      };
+      es.onerror = () => {
+        lines.push("流断开");
+        render();
+        try { es.close(); } catch { /* 已关 */ }
+        intelState.busy = false;
+      };
+    })
+    .catch((e) => { lines.push("请求失败：" + String(e.message || e)); render(); intelState.busy = false; });
+}
+
+async function intelBuildStream() {
+  if (intelState.busy) return;
+  intelState.busy = true;
+  intelRunStream("/api/intel/build/start", { confirm: true, offline: $("#intel-build-offline").checked }, "#intel-maint-out", () => intelLoadStatus());
+}
+
+function intelSyncStream() {
+  if (intelState.busy) return;
+  intelState.busy = true;
+  intelRunStream("/api/intel/sync/start", { dryRun: $("#intel-sync-dry").checked }, "#intel-maint-out", () => intelLoadStatus());
+}
+
+// ── 按目标反查：这台机器上有哪些已知洞 ────────────────────────────────────
+async function intelTargetLookup() {
+  const box = $("#intel-target-out");
+  if (!box) return;
+  const target = $("#intel-target-input").value.trim();
+  if (!target) { box.textContent = "请先填目标。"; return; }
+  box.textContent = "查询中…";
+  let d;
+  try {
+    d = await (await fetch("/api/intel/target?target=" + encodeURIComponent(target))).json();
+  } catch (e) { box.textContent = "查询失败：" + String(e.message || e); return; }
+  if (!d.ok) { box.textContent = "查询失败：" + (d.error || ""); return; }
+  const lines = [];
+  lines.push("目标：" + d.target);
+  lines.push("发现 " + d.count + " 条" + (d.bySev && Object.keys(d.bySev).length ? "（" + Object.entries(d.bySev).map(([k, v]) => k + ":" + v).join(" · ") + "）" : ""));
+  if (d.count === 0) {
+    lines.push("");
+    lines.push("这台目标还没有任何扫描记录。跑一次扫描并勾选「回填命中库」。");
+    box.textContent = lines.join("\n");
+    return;
+  }
+  for (const it of d.items) {
+    lines.push("");
+    lines.push("[" + it.severity + "] " + it.templateId + (it.matcher ? " (" + it.matcher + ")" : ""));
+    if (it.name) lines.push("  " + it.name);
+    if (it.matchedAt) lines.push("  " + it.matchedAt);
+    if (it.cves && it.cves.length) lines.push("  CVE: " + it.cves.join(", "));
+    if (it.intel) {
+      const bits = [];
+      if (it.intel.kev) bits.push("在野利用");
+      if (it.intel.edbCount) bits.push("EXP " + it.intel.edbCount);
+      if (it.intel.pocCount) bits.push("PoC " + it.intel.pocCount);
+      if (it.intel.epss !== null && it.intel.epss !== undefined) bits.push("EPSS " + Number(it.intel.epss).toFixed(3));
+      if (bits.length) lines.push("  情报: " + bits.join(" · "));
+    }
+    if (it.lastSeen) lines.push("  最近命中: " + it.lastSeen);
+  }
+  box.textContent = lines.join("\n");
+}
 function intelInit() {
   if (!$("#view-intel")) return;
   $("#intel-search")?.addEventListener("click", intelSearch);
@@ -653,8 +755,10 @@ function intelInit() {
     }
     intelDoScan(true);
   });
-  $("#intel-build")?.addEventListener("click", intelBuild);
-  $("#intel-sync-btn")?.addEventListener("click", intelSync);
+  $("#intel-build")?.addEventListener("click", intelBuildStream);
+  $("#intel-sync-btn")?.addEventListener("click", intelSyncStream);
+  $("#intel-target-btn")?.addEventListener("click", intelTargetLookup);
+  $("#intel-target-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") intelTargetLookup(); });
   intelWireSort();
   intelLoadStatus();
   intelLoadHits();

@@ -2029,6 +2029,99 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         }
       }
 
+      if (url.pathname === "/api/intel/build/start" && req.method === "POST") {
+        try {
+          const b = await readBody(req);
+          if (b.confirm !== true) return send(res, 400, { ok: false, reason: "need-confirm" });
+          const id = "ibd_" + Date.now().toString(36);
+          const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
+          intelScanJobs.set(id, job);
+          const push = (evt) => {
+            job.events.push(evt);
+            for (const fn of job.listeners) { try { fn(evt); } catch { /* 订阅者失败不影响其它 */ } }
+          };
+          const args = [path.join(ROOT, "scripts", "build-intel.mjs")];
+          if (b.offline === true) args.push("--offline");
+          if (b.templates) args.push("--templates", String(b.templates));
+          // 子进程把日志同时写 stdout 与 fd 3；我们读 fd 3 做增量推送。
+          // 读 stdout 也行，但会有缓冲合并，进度看起来是「一次性蹦出来」。
+          const child = spawn(process.execPath, args, {
+            cwd: ROOT,
+            stdio: ["ignore", "pipe", "pipe", "pipe"],
+            env: { ...process.env, MP_PROGRESS_FD: "3" },
+          });
+          const prog = child.stdio[3];
+          let buf = "";
+          let tail = "";
+          prog?.on("data", (x) => {
+            buf += x.toString();
+            let i;
+            while ((i = buf.indexOf("\n")) >= 0) {
+              const line = buf.slice(0, i);
+              buf = buf.slice(i + 1);
+              if (!line.trim()) continue;
+              tail = (tail + line + "\n").slice(-8000);
+              push({ phase: "log", line });
+            }
+          });
+          let errTail = "";
+          child.stderr?.on("data", (x) => { errTail = (errTail + x.toString()).slice(-4000); });
+          child.on("error", (e) => {
+            job.status = "failed";
+            push({ phase: "error", error: String(e.message || e) });
+          });
+          child.on("close", (code) => {
+            job.status = code === 0 ? "done" : "failed";
+            push({ phase: "done", exitCode: code, output: tail, stderr: errTail });
+          });
+          return send(res, 200, { ok: true, id });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/sync/start" && req.method === "POST") {
+        try {
+          const b = await readBody(req);
+          const id = "isn_" + Date.now().toString(36);
+          const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
+          intelScanJobs.set(id, job);
+          const push = (evt) => {
+            job.events.push(evt);
+            for (const fn of job.listeners) { try { fn(evt); } catch { /* 忽略 */ } }
+          };
+          void (async () => {
+            try {
+              const sync = await import("../ops/intel-sync.mjs");
+              push({ phase: "log", line: "读取 manifest…" });
+              const r = await sync.syncIntel({ base: b.base || undefined, force: b.force === true, dryRun: b.dryRun === true });
+              if (r.skipped) push({ phase: "log", line: "跳过：" + (r.reason || "") });
+              else if (!r.ok) push({ phase: "log", line: "失败：" + (r.error || "") });
+              else if (r.dryRun) push({ phase: "log", line: "比对完成：" + (r.wouldUpdate ? "需要更新" : "已是最新") });
+              else push({ phase: "log", line: "已更新 " + ((r.size || 0) / 1048576).toFixed(1) + " MB" });
+              job.status = r.ok || r.skipped ? "done" : "failed";
+              push({ phase: "done", result: r });
+            } catch (e) {
+              job.status = "failed";
+              push({ phase: "error", error: String(e.message || e) });
+            }
+          })();
+          return send(res, 200, { ok: true, id });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
+      if (url.pathname === "/api/intel/target" && req.method === "GET") {
+        try {
+          const intel = await import("../ops/intel.mjs");
+          const target = url.searchParams.get("target") || "";
+          if (!target) return send(res, 400, { ok: false, error: "缺 target" });
+          const r = await intel.findingsOfTarget(target);
+          return send(res, 200, r);
+        } catch (e) {
+          return send(res, 200, { ok: false, items: [], error: String(e.message || e) });
+        }
+      }
       if (url.pathname === "/api/intel/templates" && req.method === "GET") {
         try {
           const intel = await import("../ops/intel.mjs");

@@ -89,8 +89,14 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
   process.once(sig, () => { cleanupTmp(); process.exit(130); });
 }
 
+/** SSE 端点会传 --progress 让我们把每行同时写到 fd 3（额外管道）。 */
+const PROGRESS_FD = Number(process.env.MP_PROGRESS_FD || 0);
+
 function log(s) {
-  process.stdout.write(s + "\n");
+  process.stdout.write(s + String.fromCharCode(10));
+  if (PROGRESS_FD > 0) {
+    try { fs.writeSync(PROGRESS_FD, s + String.fromCharCode(10)); } catch { /* 端点已断 */ }
+  }
 }
 
 async function fetchText(url, { timeoutMs = 240000, gzip = false } = {}) {

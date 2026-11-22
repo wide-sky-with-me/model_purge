@@ -241,3 +241,90 @@ test("情报页：build 端点存在且返回退出码", withServer(async (base,
   assert.equal(typeof r.ok, "boolean", "必须返回 ok");
   assert.ok("exitCode" in r || "error" in r, "必须带 exitCode 或 error");
 }));
+test("情报页：按目标反查返回该目标的全部发现", withServer(async (base, tmp) => {
+  const prevState = process.env.MP_STATE_DIR;
+  const prevRt = process.env.MP_REDTEAM_ROOT;
+  process.env.MP_STATE_DIR = path.join(tmp, "state-target");
+  process.env.MP_REDTEAM_ROOT = path.join(tmp, "rt-target");
+  try {
+    const a = await import("../ops/assets.mjs");
+    a.upsertFindings({
+      target: "http://10.0.0.9:8080/x?id=1",
+      findings: [
+        { templateId: "sqli-error-based", name: "SQLi", severity: "critical", matchedAt: "http://10.0.0.9:8080/x?id=1%27" },
+        { templateId: "reflected-xss", name: "XSS", severity: "medium", matchedAt: "http://10.0.0.9:8080/x?id=1" },
+      ],
+    });
+    const d = await (await fetch(base + "/api/intel/target?target=" + encodeURIComponent("http://10.0.0.9:8080/x?id=1"))).json();
+    assert.equal(d.ok, true);
+    assert.equal(d.count, 2, "应返回两条发现");
+    assert.equal(d.bySev.critical, 1);
+    assert.equal(d.bySev.medium, 1);
+  } finally {
+    if (prevState === undefined) delete process.env.MP_STATE_DIR;
+    else process.env.MP_STATE_DIR = prevState;
+    if (prevRt === undefined) delete process.env.MP_REDTEAM_ROOT;
+    else process.env.MP_REDTEAM_ROOT = prevRt;
+  }
+}));
+
+test("情报页：按目标反查缺 target 时 400", withServer(async (base) => {
+  const r = await fetch(base + "/api/intel/target");
+  assert.equal(r.status, 400);
+  const d = await r.json();
+  assert.equal(d.ok, false);
+}));
+
+test("情报页：build/start 缺 confirm 时拒绝", withServer(async (base) => {
+  const r = await (await fetch(base + "/api/intel/build/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ offline: true }),
+  })).json();
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "need-confirm");
+}));
+
+test("情报页：sync/start 起作业并走 SSE", withServer(async (base) => {
+  const prev = process.env.MP_INTEL_BASE;
+  delete process.env.MP_INTEL_BASE;
+  try {
+    const st = await (await fetch(base + "/api/intel/sync/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    })).json();
+    assert.equal(st.ok, true);
+    assert.ok(st.id);
+    const txt = await (await fetch(base + "/api/intel/scan/stream?id=" + st.id)).text();
+    assert.ok(txt.includes("no-base") || txt.includes("跳过"), "应报告未配 base 并跳过");
+    assert.ok(txt.includes("closed"), "应发 closed");
+  } finally {
+    if (prev !== undefined) process.env.MP_INTEL_BASE = prev;
+  }
+}));
+
+test("落库桥接：nuclei 发现写进 vendor vuln 表且幂等", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mp-vuln-"));
+  const prev = process.env.MP_REDTEAM_ROOT;
+  process.env.MP_REDTEAM_ROOT = tmp;
+  try {
+    const rt = await import("../ops/redteam.mjs");
+    const f = [{ templateId: "sqli-error-based", name: "SQLi", severity: "critical", matchedAt: "http://h/x?id=1%27" }];
+    const r1 = await rt.ingestFindingsToVuln({ target: "http://h/x?id=1", findings: f });
+    assert.equal(r1.ok, true);
+    assert.equal(r1.added, 1, "首次应新增");
+    assert.ok(r1.assetId, "应回带 assetId");
+    const r2 = await rt.ingestFindingsToVuln({ target: "http://h/x?id=1", findings: f });
+    assert.equal(r2.added, 0, "重复写不应新增");
+    assert.equal(r2.updated, 1, "重复写应更新");
+    const s = await rt.store();
+    const st = s.vulnStats(r1.engagement);
+    assert.equal(st.total, 1, "库里应只有一条 vuln");
+    assert.equal(st.bySeverity.critical, 1);
+  } finally {
+    if (prev === undefined) delete process.env.MP_REDTEAM_ROOT;
+    else process.env.MP_REDTEAM_ROOT = prev;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

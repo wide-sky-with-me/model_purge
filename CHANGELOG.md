@@ -1,3 +1,53 @@
+# 0.4.3 — 2026-11-22
+
+落库桥接 / 按目标反查 / 运维走 SSE。
+
+## 扫描结果落进 vendor 六表库
+
+之前发现只写 `assets.json`，而报告与图谱读 vendor 的 SQLite 六表——
+**发现看得见、报告里没有**。
+
+新增 `ops/redteam.mjs` 的 `ingestFindingsToVuln`：
+`importBundle` 确保 asset 有行 → 按 ip 反查 `asset_id` → `addVuln` 逐条写。
+
+字段映射而非照搬：`unknown → info`（vendor 枚举只到 info）、
+`confidence 0.7`（自动化证据低于人工确认）、`status candidate`。
+幂等键 `(asset_id, cve|title, target)`：实测 added:2 → updated:1。
+
+## 按目标反查
+
+新增 `findingsOfTarget()` + `GET /api/intel/target?target=`：
+从资产库取该目标全部发现，再把每条回填成完整 CVE 情报（KEV/EXP/PoC/EPSS）。
+
+```
+目标: http://127.0.0.1:19004/product?id=1
+发现 7 条 (critical:3 · medium:4)
+
+[critical] sqli-error-based
+  Error based SQL Injection
+  http://127.0.0.1:19001/product?id=1'
+```
+
+## 构建 / 同步走 SSE
+
+`build-intel.mjs` 的 `log()` 除写 stdout 外，还写 `MP_PROGRESS_FD` 指定的额外 fd；
+端点读 `child.stdio[3]` 做增量推送（读 stdout 会有缓冲合并，进度看起来是一次性蹦出来的）。
+
+实测 16 条进度日志 + `exitCode: 0`。`build/start` 要 `confirm: true`（会覆盖库）。
+
+## 修掉两个转义事故
+
+1. 模板字符串生成代码时 `"\\n"` 落成字面量，`buf.indexOf` 永远 -1 → 构建 SSE 零日志
+2. `#intel-target-out` 漏了 `white-space: pre-wrap` → 反查输出挤成一行
+
+前者 `node --check` 抓不到（是合法字符串），必须跑一次看行为；
+后者必须看浏览器才看得出。
+
+单测 282 → **287 全绿**（+5）。端点 45 → 48。
+经验 77 → 79 条；知识卡片 536 → 538 条。
+
+---
+
 # 0.4.2 — 2026-11-22
 
 情报页三项增强，并修掉一个由此暴露的真实缺陷。

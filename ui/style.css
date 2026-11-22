@@ -2122,4 +2122,7 @@ table.doctor {
 #intel-detail-body { max-height: 340px; overflow: auto; white-space: pre-wrap; }
 #intel-scan-out { max-height: 320px; overflow: auto; white-space: pre-wrap; }
 #intel-hits { white-space: pre-wrap; line-height: 1.6; }
+/* 反查输出与维护日志都要保留换行：console-out 默认可能不带 pre-wrap */
+#intel-target-out { white-space: pre-wrap; max-height: 360px; overflow: auto; line-height: 1.6; }
+#intel-maint-out { white-space: pre-wrap; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
