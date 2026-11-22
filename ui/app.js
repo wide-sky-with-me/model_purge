@@ -60,7 +60,7 @@ const localTime = (iso) => {
   return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
 };
 
-const VIEWS = ["overview", "scope", "records", "reports", "redteam", "lab", "settings"];
+const VIEWS = ["overview", "scope", "records", "reports", "redteam", "lab", "intel", "settings"];
 const VIEW_TITLES = {
   overview: "总览",
   scope: "作用域",
@@ -68,6 +68,7 @@ const VIEW_TITLES = {
   reports: "运行报告",
   redteam: "红队台",
   lab: "实验归档",
+  intel: "情报",
   settings: "设置"
 };
 
@@ -151,6 +152,7 @@ const LEDE = {
       ? " · 实战知识库 " + rtStatsCache.kbTotal + " 条（已验证 " + rtStatsCache.kbVerified + " · " + rtStatsCache.skillsCount + " 技能）"
       : ""),
   lab: (s) => (s.labs?.length || 0) + " 个实验归档目录 · 只增不删 · 支持在线查阅假设、结论与配置",
+  intel: () => "本地漏洞情报库 · CVE / ExploitDB / GitHub PoC / nuclei 模板 · 定向扫描与实测命中回灌",
   settings: (s) => {
     const base = activeConfig?.eval?.baseUrl || "未配置端点";
     const mod = activeConfig?.eval?.model || "未配置模型";
@@ -167,6 +169,284 @@ function updateLede(view = currentView()) {
   if (p && state) p.textContent = (LEDE[view] || (() => ""))(state);
 }
 
+// ── 情报层：库状态 / CVE 查询 / 定向扫描 / 实测命中 ────────────────────────
+
+const intelState = { loaded: false, busy: false };
+
+function intelFmt(n) {
+  if (n === null || n === undefined) return "—";
+  if (typeof n === "number" && n >= 1000) return n.toLocaleString("en-US");
+  return String(n);
+}
+
+async function intelLoadStatus() {
+  const box = $("#intel-kpis");
+  if (!box) return;
+  let d;
+  try {
+    d = await (await fetch("/api/intel/status")).json();
+  } catch (e) {
+    box.innerHTML = "";
+    box.append(el("div", "card mono dim", "情报库状态读取失败：" + String(e.message || e)));
+    return;
+  }
+  box.innerHTML = "";
+  if (!d.ok || !d.db || !d.db.available) {
+    const c = el("div", "card");
+    c.append(el("h3", "", "情报库未构建"));
+    c.append(el("p", "hint", (d.db && d.db.note) || "跑 node scripts/build-intel.mjs 构建（约 10 秒，19 MB）。"));
+    box.append(c);
+    const cnt = $("#c-intel");
+    if (cnt) cnt.textContent = "!";
+    return;
+  }
+  const k = d.db.counts || {};
+  const cards = [
+    ["CVE", k.cve, "四源齐全 " + (k.fullyArmed || 0) + "（在野+EXP+PoC）"],
+    ["武器", (k.exp || 0) + (k.poc || 0), "ExploitDB " + (k.exp || 0) + " · PoC " + (k.poc || 0)],
+    ["模板", (k.templates || 0), "有模板的 CVE " + (k.withTemplate || 0)],
+    ["在野利用", k.kev, "CISA KEV"],
+    ["实测命中", d.hits ? d.hits.total : 0, "覆盖 CVE " + (d.hits ? d.hits.cves : 0) + " · 模板 " + (d.hits ? d.hits.templates : 0)],
+    ["同步", d.sync && d.sync.enabled ? "已配" : "未配", d.sync && d.sync.lastError ? "上次失败: " + d.sync.lastError : (d.sync && d.sync.base) || "设 MP_INTEL_BASE 启用"],
+  ];
+  for (const [label, v, hint] of cards) {
+    const c = el("div", "card");
+    c.append(el("div", "mono dim", label));
+    c.append(el("div", "kpi-big", intelFmt(v)));
+    if (hint) c.append(el("div", "mono dim", hint));
+    box.append(c);
+  }
+  const cnt = $("#c-intel");
+  if (cnt) cnt.textContent = intelFmt(k.cve);
+  if (!d.nuclei || !d.nuclei.present) {
+    const c = el("div", "card");
+    c.append(el("h3", "", "未找到 nuclei 模板库"));
+    c.append(el("p", "hint", "跑 bash scripts/fetch-templates.sh 拉到 " + ((d.nuclei && d.nuclei.templatesDir) || "~/nuclei-templates")));
+    box.append(c);
+  }
+}
+
+async function intelSearch() {
+  const tb = $("#intel-rows");
+  if (!tb) return;
+  const p = new URLSearchParams();
+  const q = $("#intel-q").value.trim();
+  const prod = $("#intel-product").value.trim();
+  if (q) p.set("q", q);
+  if (prod) p.set("product", prod);
+  if ($("#intel-kev").checked) p.set("kev", "1");
+  if ($("#intel-armed").checked) p.set("armed", "1");
+  p.set("limit", $("#intel-limit").value || "40");
+
+  tb.innerHTML = "";
+  const loading = el("tr");
+  const ltd = el("td", "dim", "查询中…");
+  ltd.colSpan = 8;
+  loading.append(ltd);
+  tb.append(loading);
+
+  let d;
+  try {
+    d = await (await fetch("/api/intel/cve?" + p.toString())).json();
+  } catch (e) {
+    tb.innerHTML = "";
+    const tr = el("tr"); const td = el("td", "", "查询失败：" + String(e.message || e)); td.colSpan = 8; tr.append(td); tb.append(tr);
+    return;
+  }
+  tb.innerHTML = "";
+  if (!d.ok) {
+    const tr = el("tr"); const td = el("td", "", "查询失败：" + (d.error || "未知")); td.colSpan = 8; tr.append(td); tb.append(tr);
+    return;
+  }
+  if (!d.items || d.items.length === 0) {
+    const tr = el("tr"); const td = el("td", "dim", "没有匹配的记录。查不到不等于没有洞——只表示这几层情报里没有。"); td.colSpan = 8; tr.append(td); tb.append(tr);
+    return;
+  }
+  for (const it of d.items) {
+    const tr = el("tr", "intel-row");
+    tr.append(el("td", "mono", it.cve));
+    tr.append(el("td", "", it.product || "—"));
+    tr.append(el("td", "", it.kev ? "KEV" + (it.ransomware ? "·勒索" : "") : "—"));
+    tr.append(el("td", "mono", it.edbCount || "—"));
+    tr.append(el("td", "mono", it.pocCount || "—"));
+    tr.append(el("td", "mono", it.tplCount || "—"));
+    tr.append(el("td", "mono", it.epss === null || it.epss === undefined ? "—" : Number(it.epss).toFixed(3)));
+    tr.append(el("td", "mono", it.hitCount ? it.hitCount : "—"));
+    tr.addEventListener("click", () => intelDetail(it.cve));
+    tb.append(tr);
+  }
+}
+
+async function intelDetail(cve) {
+  const box = $("#intel-detail");
+  box.hidden = false;
+  $("#intel-detail-title").textContent = cve;
+  $("#intel-detail-meta").textContent = "读取中…";
+  $("#intel-detail-body").textContent = "";
+  let d;
+  try {
+    d = await (await fetch("/api/intel/cve?cve=" + encodeURIComponent(cve))).json();
+  } catch (e) {
+    $("#intel-detail-meta").textContent = "读取失败：" + String(e.message || e);
+    return;
+  }
+  const it = d.item;
+  if (!it) { $("#intel-detail-meta").textContent = "库里没有这一条"; return; }
+  const bits = [];
+  if (it.vendor || it.product) bits.push((it.vendor ? it.vendor + " / " : "") + (it.product || ""));
+  if (it.kev) bits.push("在野利用" + (it.ransomware ? "（已用于勒索）" : ""));
+  if (it.epss !== null && it.epss !== undefined) bits.push("EPSS " + Number(it.epss).toFixed(3));
+  if (it.added) bits.push("加入 " + it.added);
+  if (it.hitCount) bits.push("实测命中 " + it.hitCount + " 次");
+  $("#intel-detail-meta").textContent = bits.join(" · ") || "—";
+
+  const lines = [];
+  if (it.name) lines.push(it.name, "");
+  if (it.desc) lines.push(it.desc, "");
+  const exp = (d.arms && d.arms.exp) || [];
+  lines.push("ExploitDB（" + exp.length + " 条）：");
+  if (exp.length === 0) lines.push("  （无）");
+  for (const e of exp) lines.push("  " + e.id + " · " + (e.type || "") + "/" + (e.platform || "") + " · " + (e.file || ""));
+  lines.push("");
+  const poc = (d.arms && d.arms.poc) || [];
+  lines.push("GitHub PoC（" + poc.length + " 个）：");
+  if (poc.length === 0) lines.push("  （无）");
+  for (const x of poc) lines.push("  " + x.name + " · " + x.url);
+  lines.push("");
+  const tpl = (d.templates && d.templates.items) || [];
+  lines.push("nuclei 模板（" + tpl.length + " 个）：");
+  if (tpl.length === 0) lines.push("  （无）");
+  for (const t of tpl) lines.push("  [" + (t.severity || "?") + "] " + t.id + " · " + (t.path || ""));
+  $("#intel-detail-body").textContent = lines.join("\n");
+}
+
+function intelScanBody() {
+  const b = {
+    target: $("#intel-scan-target").value.trim(),
+    products: $("#intel-scan-products").value.trim(),
+    q: $("#intel-scan-q").value.trim(),
+    severity: $("#intel-scan-sev").value,
+    limit: Number($("#intel-scan-limit").value) || 40,
+    dast: $("#intel-scan-dast").checked,
+    oast: $("#intel-scan-oast").checked,
+    oastServer: $("#intel-scan-oast-server").value.trim(),
+    record: $("#intel-scan-record").checked,
+  };
+  if ($("#intel-scan-ack").checked) { b.confirm = true; b.ack = "I am authorized"; }
+  return b;
+}
+
+function intelRenderScan(r) {
+  const out = $("#intel-scan-out");
+  const lines = [];
+  if (!r.ok) {
+    lines.push("未执行：" + (r.reason || "未知"));
+    if (r.note) lines.push("  " + r.note);
+    if (r.plan && r.plan.verdict) lines.push("  作用域：" + (r.plan.verdict.class || "") + " / " + (r.plan.verdict.reason || ""));
+    if (r.plan && r.plan.counts) lines.push("  匹配模板：" + r.plan.counts.picked);
+    out.textContent = lines.join("\n");
+    return;
+  }
+  const pk = r.plan && r.plan.counts ? r.plan.counts : {};
+  if (r.plan && r.plan.verdict) lines.push("作用域：" + (r.plan.verdict.class || "") + " / " + (r.plan.verdict.reason || ""));
+  lines.push("匹配模板：" + (pk.picked || 0) + (pk.capped ? "（已截到上限）" : ""));
+  if (pk.bySev) lines.push("严重度：" + Object.entries(pk.bySev).map(([k, v]) => k + ":" + v).join(" · "));
+  // 风险提示——不能因为搬到网页就丢掉
+  if (pk.skippedByOast && pk.skippedByOast.count > 0) {
+    const sev = Object.entries(pk.skippedByOast.bySev || {}).map(([k, v]) => k + ":" + v).join(" · ");
+    lines.push("因未开 OAST 跳过 " + pk.skippedByOast.count + " 个（" + sev + "）");
+    lines.push("  这些是盲漏洞（SSRF / blind RCE / Log4Shell / Spring4Shell），要 OAST 才能收到回调。");
+  }
+  if (r.dryRun) {
+    lines.push("模式：dry-run（未执行）");
+    if (r.command) lines.push("", "命令：", "  " + r.command);
+    out.textContent = lines.join("\n");
+    return;
+  }
+  lines.push("执行模板：" + ((r.counts && r.counts.templatesRun) || 0));
+  lines.push("耗时：" + ((r.counts && r.counts.elapsedMs) || 0) + " ms");
+  lines.push("发现：" + ((r.counts && r.counts.findings) || 0));
+  if (r.recorded) lines.push("回填：" + (r.recorded.ok ? "新增 " + r.recorded.added + " / 更新 " + r.recorded.updated : "失败"));
+  lines.push("");
+  for (const f of (r.findings || []).slice(0, 40)) {
+    lines.push("[" + (f.severity || "?") + "] " + f.templateId + (f.matcher ? " (" + f.matcher + ")" : ""));
+    lines.push("  " + (f.name || ""));
+    if (f.matchedAt) lines.push("  " + f.matchedAt);
+  }
+  if ((r.findings || []).length === 0) lines.push("没有发现。这不等于安全，只表示这批模板没匹配上。");
+  out.textContent = lines.join("\n");
+}
+
+async function intelDoScan(confirm) {
+  if (intelState.busy) return;
+  const out = $("#intel-scan-out");
+  const body = intelScanBody();
+  if (!body.target) { out.textContent = "请先填目标。"; return; }
+  if (!confirm) { delete body.confirm; delete body.ack; }
+  intelState.busy = true;
+  out.textContent = confirm ? "扫描中…（可能需要几十秒）" : "规划中…";
+  try {
+    const r = await (await fetch("/api/intel/scan", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })).json();
+    intelRenderScan(r);
+    if (confirm && r.ok && !r.dryRun) { intelLoadStatus(); intelLoadHits(); }
+  } catch (e) {
+    out.textContent = "请求失败：" + String(e.message || e);
+  } finally {
+    intelState.busy = false;
+  }
+}
+
+async function intelLoadHits() {
+  const box = $("#intel-hits");
+  if (!box) return;
+  let d;
+  try {
+    d = await (await fetch("/api/intel/hits")).json();
+  } catch (e) {
+    box.textContent = "读取失败：" + String(e.message || e);
+    return;
+  }
+  const idx = d.index || { cves: {}, templates: {} };
+  const cves = Object.entries(idx.cves || {}).sort((a, b) => b[1].count - a[1].count);
+  const tpls = Object.entries(idx.templates || {}).sort((a, b) => b[1].count - a[1].count);
+  const lines = [];
+  lines.push("资产 " + (d.assets || 0) + " · 发现 " + (d.findings || 0) + " · 带 CVE " + cves.length + " · 非 CVE " + tpls.length);
+  if (cves.length === 0 && tpls.length === 0) {
+    lines.push("");
+    lines.push("还没有任何命中。跑一次扫描并勾选「回填命中库」。");
+  }
+  if (cves.length) {
+    lines.push("", "── 带 CVE 的（排序时排在 KEV 之后、武器之前）");
+    for (const [cve, row] of cves.slice(0, 15)) lines.push("  " + cve + "  命中 " + row.count + " 次 · 目标 " + (row.targets || []).length);
+  }
+  if (tpls.length) {
+    lines.push("", "── 非 CVE 的（真实漏洞，但模板 ID 不是 CVE 号）");
+    for (const [tid, row] of tpls.slice(0, 15)) lines.push("  [" + (row.severity || "?") + "] " + tid + "  命中 " + row.count + " 次 · 目标 " + (row.targets || []).length);
+  }
+  box.textContent = lines.join("\n");
+}
+
+function intelInit() {
+  if (!$("#view-intel")) return;
+  $("#intel-search")?.addEventListener("click", intelSearch);
+  $("#intel-q")?.addEventListener("keydown", (e) => { if (e.key === "Enter") intelSearch(); });
+  $("#intel-product")?.addEventListener("keydown", (e) => { if (e.key === "Enter") intelSearch(); });
+  $("#intel-detail-close")?.addEventListener("click", () => { $("#intel-detail").hidden = true; });
+  $("#intel-scan-plan")?.addEventListener("click", () => intelDoScan(false));
+  $("#intel-scan-run")?.addEventListener("click", () => {
+    if (!$("#intel-scan-ack").checked) {
+      $("#intel-scan-out").textContent = "要真实扫描必须勾选「我确认目标已授权」。\n（这道门比命令行更硬：网页上误点一次就会对目标发攻击载荷。）";
+      return;
+    }
+    intelDoScan(true);
+  });
+  intelLoadStatus();
+  intelLoadHits();
+}
 function switchView(view, fromParent = false) {
   if (!VIEWS.includes(view)) view = "overview";
   document.querySelectorAll("#nav button").forEach((b) => {
@@ -3510,3 +3790,4 @@ window.addEventListener("hashchange", () => {
 load();
 loadAudit();
 loadRtOverview();
+intelInit();

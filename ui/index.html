@@ -57,6 +57,13 @@
         </span>
         <span class="count" id="c-lab"></span>
       </button>
+      <button data-view="intel">
+        <span class="nav-label">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.4l2.4 1.4"/><path d="M2.4 8h1.2M12.4 8h1.2M8 2.4v1.2M8 12.4v1.2"/></svg>
+          <span>情报</span>
+        </span>
+        <span class="count" id="c-intel"></span>
+      </button>
       <button data-view="settings">
         <span class="nav-label">
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.3"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1"/></svg>
@@ -66,7 +73,7 @@
       </button>
     </nav>
 
-    <div class="rail-hint"><kbd>1</kbd>–<kbd>7</kbd> 切视图 · <kbd>/</kbd> 搜索</div>
+    <div class="rail-hint"><kbd>1</kbd>–<kbd>8</kbd> 切视图 · <kbd>/</kbd> 搜索</div>
 
     <div class="rail-foot" id="rail-foot">
       <div><span class="dot"></span>连接中…</div>
@@ -601,6 +608,68 @@
     </section>
 
     <!-- 7. 设置 -->
+    <section class="view" id="view-intel" hidden>
+      <h2 class="sec">本地漏洞情报库 <span>KEV 在野利用 · ExploitDB · GitHub PoC · nuclei 模板 · EPSS</span></h2>
+
+      <div class="rt-kpi-grid" id="intel-kpis"><div class="card mono dim">正在读取情报库…</div></div>
+
+      <div class="toolbar-split" style="margin-top:14px">
+        <div class="inline-form">
+          <input id="intel-q" type="search" placeholder="关键词：组件 / CVE / 描述（如 log4j、tomcat）" style="width:280px">
+          <input id="intel-product" type="text" placeholder="产品名（如 httpd、tomcat）" style="width:180px">
+          <button id="intel-search" class="btn primary" type="button">查询</button>
+        </div>
+        <div class="inline-form">
+          <label class="chk"><input id="intel-kev" type="checkbox"> 只要在野利用</label>
+          <label class="chk"><input id="intel-armed" type="checkbox" checked> 只要有武器</label>
+          <select id="intel-limit" aria-label="结果条数"><option>20</option><option selected>40</option><option>100</option></select>
+        </div>
+      </div>
+
+      <div class="table-wrap card-table-wrap" style="margin-top:10px">
+        <table class="grid" id="intel-table">
+          <thead><tr><th>CVE</th><th>产品</th><th>在野</th><th>EXP</th><th>PoC</th><th>模板</th><th>EPSS</th><th>命中</th></tr></thead>
+          <tbody id="intel-rows"><tr><td colspan="8" class="dim">输入条件后点查询</td></tr></tbody>
+        </table>
+      </div>
+      <div id="intel-detail" class="card" style="margin-top:10px" hidden>
+        <div class="sub-head"><strong id="intel-detail-title">—</strong><button id="intel-detail-close" class="btn sm" type="button">关闭</button></div>
+        <div id="intel-detail-meta" class="mono dim">—</div>
+        <pre id="intel-detail-body" class="console-out mono"></pre>
+      </div>
+
+      <h2 class="sec">定向扫描 <span>nuclei · DAST 与 OAST 是两个独立开关</span></h2>
+      <div class="card">
+        <p class="hint">默认只规划，返回将执行的模板与命令。要真跑必须勾选下面的授权确认——网页上误点一次就会对目标发攻击载荷。</p>
+        <div class="field">
+          <label class="field-label" for="intel-scan-target">目标</label>
+          <input id="intel-scan-target" type="text" placeholder="http://127.0.0.1:8080/product?id=1（DAST 需要带参数）">
+        </div>
+        <div class="inline-form" style="margin-top:8px">
+          <input id="intel-scan-products" type="text" placeholder="产品：tomcat,apache" style="width:170px">
+          <input id="intel-scan-q" type="text" placeholder="模板名：tech-detect" style="width:160px">
+          <select id="intel-scan-sev" aria-label="严重度"><option value="">全部严重度</option><option value="critical">critical</option><option value="critical,high">critical+high</option><option value="critical,high,medium">≥medium</option></select>
+          <input id="intel-scan-limit" type="number" value="40" min="1" max="500" style="width:80px" aria-label="模板上限">
+        </div>
+        <div class="inline-form" style="margin-top:8px">
+          <label class="chk"><input id="intel-scan-dast" type="checkbox"> DAST（主动注入载荷）</label>
+          <label class="chk"><input id="intel-scan-oast" type="checkbox"> OAST（盲漏洞回调）</label>
+          <input id="intel-scan-oast-server" type="text" placeholder="自建 OAST 地址（留空=公共池）" style="width:230px">
+        </div>
+        <div class="inline-form" style="margin-top:8px">
+          <label class="chk"><input id="intel-scan-record" type="checkbox" checked> 回填命中库</label>
+          <label class="chk"><input id="intel-scan-ack" type="checkbox"> 我确认目标已授权，允许真实扫描</label>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          <button id="intel-scan-plan" class="btn" type="button">规划（不执行）</button>
+          <button id="intel-scan-run" class="btn primary" type="button">执行扫描</button>
+        </div>
+        <div id="intel-scan-out" class="console-out mono" style="margin-top:10px">—</div>
+      </div>
+
+      <h2 class="sec">实测命中 <span>nuclei 发现 → CVE 汇总 · 排序时排在 KEV 之后、武器之前</span></h2>
+      <div class="card"><div id="intel-hits" class="mono dim">正在读取…</div></div>
+    </section>
     <section class="view" id="view-settings" hidden>
       <div class="sec-bar" id="limits-sec">
         <h2 class="sec">会话内实时开关与阈值 <span>写入 .state/limits.json · ≤1 秒内在运行中宿主生效，无需重启</span></h2>

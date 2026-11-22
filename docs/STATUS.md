@@ -1213,3 +1213,112 @@ $ mp intel scan ... --dast --q response-ssrf
 - 实测命中 3 类：`sqli-error-based`(critical) · `reflected-xss`(medium) · `blind-ssrf`(medium)
 - `--dast` 28 个 / `--dast --oast` 59 个 / 跳过 31 个（含 3 critical）
 - 经验 73 条；知识卡片 532 条
+
+---
+
+## 十六、2026-11-22 追加：UI 接入情报层（v0.4.1）
+
+改造前：情报层在控制台里**完全不可见**——36 个 API 端点没有一个涉及
+intel / cve / scan / oast / template。CLI 能做的事，网页一件都做不了。
+
+### 16.1 新增五个端点
+
+| 端点 | 作用 |
+|---|---|
+| `GET /api/intel/status` | 库规模 + 同步状态 + 命中汇总 + 模板库存在性 |
+| `GET /api/intel/cve` | 查询（q / product / kev / armed / limit）；带 `cve=` 时返回单条 + 武器清单 + 模板 |
+| `GET /api/intel/templates` | 模板检索，`oast=1` 才含依赖回调的 |
+| `GET /api/intel/hits` | 命中索引（两段：带 CVE / 非 CVE） |
+| `POST /api/intel/scan` | 规划或执行扫描 |
+
+### 16.2 扫描的三重门
+
+网页误点一次就会对目标发攻击载荷，所以这道门比 CLI 更硬：
+
+```
+1. 不带 confirm        → 只返回计划与可复核命令，不执行
+2. confirm 但没 ack     → 400 need-ack，但**仍返回计划**（让人确认要跑什么）
+3. ack 必须是固定字符串  → 值是 "I am authorized"，勾选框不对就不发
+```
+
+### 16.3 新增「情报」视图
+
+导航从 7 项变 8 项，快捷键 1–8。四块：
+
+| 区块 | 实测内容 |
+|---|---|
+| KPI 卡片 | CVE 38,481 · 武器 49,935 · 模板 14,160 · 在野 1,790 · 实测命中 3 · 同步 未配 |
+| CVE 查询 | 表格 8 列（CVE/产品/在野/EXP/PoC/模板/EPSS/命中），点行展开武器清单 |
+| 定向扫描 | 目标 + 产品/模板名/严重度/上限 + DAST/OAST/回填/授权四个勾选 |
+| 实测命中 | 两段：带 CVE / 非 CVE |
+
+排序沿用后端口径（`kev > hitCount > edb > poc > tpl > epss`），UI 不重排。
+
+### 16.4 风险提示不能因为搬到网页就丢
+
+CLI 有的三条，网页上全部保留：
+
+```
+作用域: local / open 模式（操作者已确认）
+匹配模板: 28
+严重度: critical:4 · high:16 · medium:5 · low:1 · info:1 · unknown:1
+因未开 OAST 跳过 31 个（critical:3 · high:25 · medium:3）
+  这些是盲漏洞（SSRF / blind RCE / Log4Shell / Spring4Shell），要 OAST 才能收到回调。
+```
+
+### 16.5 浏览器实测（真跑，不是纸面验收）
+
+**查询**（product=tomcat）：
+
+```
+CVE-2017-12617  Tomcat  KEV    2  8  1  1.000  —
+CVE-2020-1938   Tomcat  KEV    2  8  1  0.993  —
+CVE-2025-24813  Tomcat  KEV    1  8  1  0.999  —
+CVE-2017-12615  Tomcat  KEV·勒索 1  8  1  0.997  —
+```
+
+**详情**（点 CVE-2020-1938）：
+
+```
+Apache / Tomcat · 在野利用 · EPSS 0.993 · 加入 2022-03-03
+
+ExploitDB（2 条）：
+  48143 · webapps/multiple · exploits/multiple/webapps/48143.py
+  49039 · webapps/multiple · exploits/multiple/webapps/49039.rb
+GitHub PoC（8 个）：
+  bkfish/CNVD-2020-10487-Tomcat-Ajp-lfi-Scanner · ...
+nuclei 模板（1 个）：
+  [critical] CVE-2020-1938 · network/cves/2020/CVE-2020-1938.yaml
+```
+
+**真实扫描**（本地靶标 `/product?id=1`，勾选授权）：
+
+```
+执行模板: 28
+耗时: 3546 ms
+发现: 2
+回填: 新增 2 / 更新 0
+
+[critical] sqli-error-based
+  Error based SQL Injection
+  http://127.0.0.1:19003/product?id=1'
+[medium] reflected-xss
+  Reflected Cross-Site Scripting
+  http://127.0.0.1:19003/product?id=1'%22%3E%3C21947%3E
+```
+
+命中区实时刷新：`资产 1 · 发现 5 · sqli-error-based 命中 2 次`。
+
+**授权闸门**（不勾 ack 直接点执行）：
+
+```
+要真实扫描必须勾选「我确认目标已授权」。
+（这道门比命令行更硬：网页上误点一次就会对目标发攻击载荷。）
+```
+
+### 16.6 本轮现算数字（L11）
+
+- 单测 **278 项全绿**（本轮 +10：`test/ui-intel.test.mjs`）
+- `ui/server.mjs` +156 行；`ui/app.js` +330 行；`ui/index.html` +74 行；`ui/style.css` +9 行
+- 导航 7 → 8 项；API 端点 36 → 41
+- 浏览器实测：查询 / 详情 / 规划 / 授权闸门 / 真实扫描 / 命中刷新 六项全过

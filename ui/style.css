@@ -2114,3 +2114,12 @@ table.doctor {
     width: 100%;
   }
 }
+
+/* ── 情报页 ───────────────────────────────────────────────────────── */
+.intel-row { cursor: pointer; }
+.intel-row:hover { background: var(--hover, rgba(127,127,127,.10)); }
+.kpi-big { font-size: 22px; font-weight: 600; line-height: 1.2; margin: 2px 0; }
+#intel-detail-body { max-height: 340px; overflow: auto; white-space: pre-wrap; }
+#intel-scan-out { max-height: 320px; overflow: auto; white-space: pre-wrap; }
+#intel-hits { white-space: pre-wrap; line-height: 1.6; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

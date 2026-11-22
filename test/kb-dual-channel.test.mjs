@@ -26,20 +26,20 @@ function lessonCodes() {
 
 test("经验库：LESSONS 与知识卡片两个通道都要有内容", async () => {
   const codes = lessonCodes();
-  assert.ok(codes.length >= 73, "经验条数应至少 56，实际 " + codes.length);
+  assert.ok(codes.length >= 75, "经验条数应至少 56，实际 " + codes.length);
 
   const { openKbStore } = await import("../ops/preflight.mjs");
   const store = await openKbStore({});
   const stats = store.pocStats();
   assert.ok(stats.total > 0, "知识库不能是空的");
   assert.ok(
-    stats.total >= 532,
+    stats.total >= 534,
     "知识库应至少 515 条（2026-11-22 吸收后基线），实际 " + stats.total
   );
 
   // 验证吸收进来的卡片真的可检索，且都是 verified
   const rows = store.searchPocs({ limit: 2000 }).filter((r) => String(r.code || "").startsWith("MP-KB-"));
-  assert.ok(rows.length >= 31, "应至少 14 张 MP-KB-* 卡片，实际 " + rows.length);
+  assert.ok(rows.length >= 33, "应至少 14 张 MP-KB-* 卡片，实际 " + rows.length);
   for (const r of rows) {
     assert.equal(
       r.verified === 1 || r.verified === true,

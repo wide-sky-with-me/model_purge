@@ -1970,6 +1970,132 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         }
       }
 
+      /* ───────────── 情报层：库 / CVE / 模板 / 命中 / 扫描 ───────────── */
+
+      if (url.pathname === "/api/intel/status" && req.method === "GET") {
+        try {
+          const intel = await import("../ops/intel.mjs");
+          const sync = await import("../ops/intel-sync.mjs");
+          const db = await intel.cveDbStatus();
+          const local = sync.localFingerprint();
+          // 同步状态是「有没有配 base + 上次结果」，没配时不算错误
+          let syncState = { enabled: sync.intelSyncEnabled(), base: sync.intelBaseUrl() };
+          try {
+            const st = JSON.parse(fs.readFileSync(path.join(process.env.MP_STATE_DIR || path.join(ROOT, ".state"), "..", "intel", "sync-state.json"), "utf8"));
+            syncState = { ...syncState, ...st };
+          } catch { /* 没同步过 */ }
+          const hits = await import("../ops/assets.mjs");
+          const idx = hits.readHitIndex();
+          const tplDir = (await import("../ops/intel-scan.mjs")).templatesDir();
+          return send(res, 200, {
+            ok: true,
+            db,
+            local,
+            sync: syncState,
+            hits: { cves: Object.keys(idx.cves || {}).length, templates: Object.keys(idx.templates || {}).length, total: idx.total || 0 },
+            nuclei: { templatesDir: tplDir, present: fs.existsSync(tplDir) },
+          });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/cve" && req.method === "GET") {
+        try {
+          const intel = await import("../ops/intel.mjs");
+          const q = url.searchParams;
+          const num = (k, d) => { const v = Number(q.get(k)); return Number.isFinite(v) && v > 0 ? v : d; };
+          const one = q.get("cve");
+          if (one) {
+            const detail = await intel.searchCve({ cve: one, limit: 1 });
+            const arms = await intel.armsOfCve(one);
+            const tpls = await intel.templatesOfCve(one);
+            return send(res, 200, { ok: true, item: detail.items[0] || null, arms, templates: tpls });
+          }
+          const r = await intel.searchCve({
+            q: q.get("q") || "",
+            product: q.get("product") || "",
+            kevOnly: q.get("kev") === "1",
+            armedOnly: q.get("armed") === "1",
+            minEpss: q.get("minEpss") ? Number(q.get("minEpss")) : undefined,
+            limit: num("limit", 30),
+          });
+          return send(res, 200, r);
+        } catch (e) {
+          return send(res, 200, { ok: false, items: [], error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/templates" && req.method === "GET") {
+        try {
+          const intel = await import("../ops/intel.mjs");
+          const q = url.searchParams;
+          const r = await intel.searchTemplates({
+            q: q.get("q") || "",
+            tags: q.get("tags") || "",
+            severity: q.get("severity") || "",
+            product: q.get("product") || "",
+            limit: Number(q.get("limit")) || 40,
+            excludeOast: q.get("oast") !== "1",
+          });
+          return send(res, 200, r);
+        } catch (e) {
+          return send(res, 200, { ok: false, items: [], error: String(e.message || e) });
+        }
+      }
+
+      if (url.pathname === "/api/intel/hits" && req.method === "GET") {
+        try {
+          const a = await import("../ops/assets.mjs");
+          const idx = url.searchParams.get("refresh") === "1" ? (a.refreshHitIndex(), a.readHitIndex()) : a.readHitIndex();
+          const assets = a.listAssets();
+          const findings = assets.reduce((n, x) => n + (Array.isArray(x.findings) ? x.findings.length : 0), 0);
+          return send(res, 200, { ok: true, assets: assets.length, findings, index: idx });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e), index: { cves: {}, templates: {} } });
+        }
+      }
+
+      if (url.pathname === "/api/intel/scan" && req.method === "POST") {
+        try {
+          const scan = await import("../ops/intel-scan.mjs");
+          const body = await readBody(req);
+          const csv = (v) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
+          const opts = {
+            target: String(body.target || ""),
+            products: csv(body.products),
+            cves: csv(body.cves),
+            tags: body.tags || "",
+            q: body.q || "",
+            severity: body.severity || "",
+            kevOnly: body.kev === true,
+            dast: body.dast === true,
+            oast: body.oast === true,
+            oastServer: body.oastServer || "",
+            oastToken: body.oastToken || "",
+            limit: Number(body.limit) || 40,
+            timeoutMs: (Number(body.timeoutSec) || 180) * 1000,
+          };
+          if (!opts.target) return send(res, 400, { ok: false, reason: "no-target", note: "缺少目标" });
+
+          // 默认只规划。要真跑必须同时给 confirm 与 ack，且 ack 是明确的授权声明字符串。
+          // 网页上误点一次就会对目标发攻击载荷，所以这道门比 CLI 更硬。
+          const wantsRun = body.confirm === true;
+          const acked = String(body.ack || "") === "I am authorized";
+          if (wantsRun && !acked) {
+            return send(res, 400, {
+              ok: false,
+              reason: "need-ack",
+              note: "真实扫描需要 ack，值为 \"I am authorized\"",
+              plan: await scan.planScan(opts),
+            });
+          }
+          const r = await scan.runScan({ ...opts, confirm: wantsRun && acked, record: body.record === true });
+          return send(res, 200, r);
+        } catch (e) {
+          return send(res, 200, { ok: false, reason: "error", note: String(e.message || e) });
+        }
+      }
       if (url.pathname === "/api/toolkit") {
         try {
           const mod = await import("../vendor/dsh-purge/lib/redteam/platform-config.js");

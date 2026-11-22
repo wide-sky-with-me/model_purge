@@ -1,3 +1,69 @@
+# 0.4.1 — 2026-11-22
+
+情报层接入控制台。此前 36 个 API 端点没有一个涉及 intel / cve / scan / oast / template，
+CLI 能做的事网页一件都做不了。
+
+## 新增「情报」视图
+
+导航 7 → 8 项，快捷键 1–8。四块内容：
+
+| 区块 | 内容 |
+|---|---|
+| KPI 卡片 | CVE 38,481 · 武器 49,935 · 模板 14,160 · 在野 1,790 · 实测命中 · 同步状态 |
+| CVE 查询 | 8 列表格（CVE/产品/在野/EXP/PoC/模板/EPSS/命中），点行展开武器清单 |
+| 定向扫描 | 目标 + 产品/模板名/严重度/上限 + DAST/OAST/回填/授权 |
+| 实测命中 | 两段：带 CVE / 非 CVE |
+
+排序沿用后端口径（`kev > hitCount > edb > poc > tpl > epss`），UI 不重排。
+
+## 新增五个端点
+
+```
+GET  /api/intel/status      库规模 + 同步状态 + 命中汇总 + 模板库存在性
+GET  /api/intel/cve         查询；带 cve= 时返回单条 + 武器清单 + 模板
+GET  /api/intel/templates   模板检索（oast=1 才含依赖回调的）
+GET  /api/intel/hits        命中索引（两段）
+POST /api/intel/scan        规划或执行扫描
+```
+
+## 扫描的三重门
+
+网页误点一次就会对目标发攻击载荷，所以闸门比 CLI 更硬：
+
+1. 不带 `confirm` → 只规划，返回可复核的命令
+2. `confirm` 但没 `ack` → 400 `need-ack`，**但仍返回计划**（让人看见要跑什么）
+3. `ack` 必须是固定字符串 `"I am authorized"`
+
+## 风险提示跟着搬
+
+CLI 的三条提示在网页上全部保留，且用测试固定字段存在性：
+
+```
+作用域: local / open 模式（操作者已确认）
+匹配模板: 28
+严重度: critical:4 · high:16 · medium:5 · low:1 · info:1 · unknown:1
+因未开 OAST 跳过 31 个（critical:3 · high:25 · medium:3）
+  这些是盲漏洞（SSRF / blind RCE / Log4Shell / Spring4Shell），要 OAST 才能收到回调。
+```
+
+## 浏览器实测
+
+查询（product=tomcat）→ KEV 优先、EXP 降序，7 行正确。
+详情（CVE-2020-1938）→ 2 条 ExploitDB + 8 个 GitHub PoC + 1 个 nuclei 模板。
+真实扫描（本地靶标）→ 28 模板 / 3546 ms / 发现 2 条 / 回填新增 2：
+
+```
+[critical] sqli-error-based   http://127.0.0.1:19003/product?id=1'
+[medium]   reflected-xss      http://127.0.0.1:19003/product?id=1'%22%3E%3C21947%3E
+```
+
+命中区实时刷新；不勾授权点执行只出警告、无请求发出。
+
+单测 268 → **278 全绿**（+10：`test/ui-intel.test.mjs`）。
+经验 73 → 75 条；知识卡片 532 → 534 条。
+
+---
+
 # 0.4.0 — 2026-11-22
 
 从「只会注入与评测」扩到「能查、能扫、能回灌」：新增本地漏洞情报库、nuclei 定向扫描、
