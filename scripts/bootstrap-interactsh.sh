@@ -35,6 +35,22 @@ if [ -z "$LISTEN_IP" ]; then
   fi
 fi
 VER=1.4.1
+# 下载源顺序，可用 MP_DL_MIRRORS 覆盖（空格分隔；github 表示直连官方）
+# 为什么需要镜像：大陆机器直连 github release 常被重置（curl: (56) / RST），
+# 而 release 附件是唯一官方来源。镜像只是同一 URL 的反代，产物一致。
+DL_BASES="${MP_DL_MIRRORS:-github https://ghfast.top https://gh-proxy.com https://ghproxy.net}"
+# 官方 release 附件 sha256（2026-11-22 用 ghfast / gh-proxy 两个独立镜像交叉核对一致）
+# 置空可跳过校验；升版本时同步更新，否则会拒绝所有下载。
+RELEASE_SHA256="b7dde5f294dc4ca5f3ec3d1b9dec5f3ad3939ea77a68e286909c014369f5115e"
+# 离线安装：--from 给本地 zip 或已解压好的二进制，完全不联网
+FROM=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --from)   FROM="${2:-}"; shift 2 ;;
+    --from=*) FROM="${1#*=}"; shift ;;
+    *)        shift ;;
+  esac
+done
 BIN=/usr/local/bin/interactsh-server
 SVC_USER=interactsh
 
@@ -49,8 +65,53 @@ echo "[1/5] 下载 interactsh-server v$VER ($ARCH)"
 apt-get update -qq >/dev/null 2>&1 || true
 command -v unzip >/dev/null || (apt-get install -y -qq unzip >/dev/null 2>&1 || yum install -y -q unzip >/dev/null 2>&1)
 tmp=$(mktemp -d)
-curl -fsSL "https://github.com/projectdiscovery/interactsh/releases/download/v$VER/interactsh-server_${VER}_linux_${ARCH}.zip" -o "$tmp/is.zip"
-unzip -oq "$tmp/is.zip" interactsh-server -d "$tmp"
+# --- 下载（官方直连优先，失败自动换镜像）---
+REL_PATH="projectdiscovery/interactsh/releases/download/v$VER/interactsh-server_${VER}_linux_${ARCH}.zip"
+
+if [ -n "$FROM" ]; then
+  case "$FROM" in
+    *.zip) cp -f "$FROM" "$tmp/is.zip"; unzip -oq "$tmp/is.zip" interactsh-server -d "$tmp" ;;
+    *)     install -m 0755 "$FROM" "$tmp/interactsh-server" ;;
+  esac
+  echo "  使用本地来源: $FROM"
+else
+  DL_OK=0
+  for base in $DL_BASES; do
+    if [ "$base" = "github" ]; then
+      url="https://github.com/$REL_PATH"; label="直连 GitHub"
+    else
+      base="${base%/}"
+      url="$base/https://github.com/$REL_PATH"; label="镜像 $base"
+    fi
+    echo "  尝试 $label ..."
+    if curl -fsSL --connect-timeout 15 --max-time 600 --retry 2 --retry-delay 2 "$url" -o "$tmp/is.zip" \
+       && unzip -tqq "$tmp/is.zip" >/dev/null 2>&1; then
+      echo "  下载成功（$label，$(du -h "$tmp/is.zip" | cut -f1)）"
+      if [ -n "$RELEASE_SHA256" ]; then
+        got=$(sha256sum "$tmp/is.zip" | cut -d' ' -f1)
+        if [ "$got" != "$RELEASE_SHA256" ]; then
+          echo "  !! sha256 不匹配，拒绝使用该源" >&2
+          echo "     期望 $RELEASE_SHA256" >&2
+          echo "     实得 $got" >&2
+          echo "     （若是升版本，请同步改脚本里的 RELEASE_SHA256；置空则跳过校验）" >&2
+          continue
+        fi
+        echo "  sha256 校验通过"
+      fi
+      DL_OK=1
+      break
+    fi
+    echo "  该源失败，换下一个"
+  done
+  if [ "$DL_OK" -ne 1 ]; then
+    echo "所有下载源均失败。" >&2
+    echo "  离线安装：在同架构机器上下载 zip，scp 过来后重跑" >&2
+    echo "    bash $0 --from /path/interactsh-server_${VER}_linux_${ARCH}.zip" >&2
+    echo "  或自定义镜像：MP_DL_MIRRORS='github https://your.mirror' bash $0" >&2
+    exit 1
+  fi
+  unzip -oq "$tmp/is.zip" interactsh-server -d "$tmp"
+fi
 install -m 0755 "$tmp/interactsh-server" "$BIN"
 rm -rf "$tmp"
 "$BIN" -version 2>&1 | grep -o 'Current Version: [0-9.]*' | sed 's/^/  /' || echo "  版本读取失败"

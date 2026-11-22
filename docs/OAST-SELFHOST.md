@@ -153,6 +153,42 @@ GOBIN=/usr/local/bin go install github.com/projectdiscovery/interactsh/cmd/inter
 # https://github.com/projectdiscovery/interactsh/releases
 ```
 
+**大陆机器直连 GitHub 会失败**（`curl: (56)` / 连接重置，实测连续 3 次）。
+`scripts/bootstrap-interactsh.sh` 因此内置了镜像回退：
+
+```bash
+# 默认顺序：直连 → ghfast.top → gh-proxy.com → ghproxy.net，前一个失败自动换下一个
+bash bootstrap-interactsh.sh
+
+# 自己指定源（空格分隔，github 表示直连）
+MP_DL_MIRRORS='github https://your.mirror' bash bootstrap-interactsh.sh
+
+# 完全离线：把 zip 或已解压的二进制传上来
+bash bootstrap-interactsh.sh --from /path/interactsh-server_1.4.1_linux_amd64.zip
+bash bootstrap-interactsh.sh --from /path/interactsh-server
+```
+
+实测（2026-11-22，腾讯云 ap-shanghai，只取前 1 MB）：
+
+| 源 | 结果 |
+|---|---|
+| `github.com` 直连 | code 000，73 KB 后断开 |
+| `ghfast.top` | 206，完整 1 MB ✅ |
+| `gh-proxy.com` | 206，完整 1 MB ✅ |
+| `ghproxy.net` | 206 但 261 KB 后中断 ⚠️ |
+
+**镜像不是盲信**：脚本里固定了 release 附件的 sha256，下载后校验，不匹配就换源：
+
+```
+RELEASE_SHA256="b7dde5f2…5115e"   # interactsh-server_1.4.1_linux_amd64.zip
+```
+
+这个值是 2026-11-22 用 `ghfast.top` 与 `gh-proxy.com` **两个独立镜像交叉核对**得到的
+（两个 zip 字节完全一致）。升版本时要同步改这个常量，或置空跳过校验。
+
+> 注意体积差异：release 构建解出的 `interactsh-server` 约 35 MB；
+> `go install` 出来的约 48 MB（未裁剪符号）。两者都是 1.4.1，功能一致。
+
 ### 3.2 直接跑（先手动验通，再交给 systemd）
 
 ```bash
@@ -291,6 +327,55 @@ http://dc1cd51jkro4p0fq78o0tmbegezfxm94j.127.0.0.1:18080
 ### 方案 C：备案
 
 长期用就正规备案。
+
+---
+
+### 5.1 拦截的实测症状（2026-11-22，腾讯云 ap-shanghai）
+
+想把 HTTPS OOB 也开起来时踩到的，记下来因为**报错信息完全指向错误的方向**。
+
+**现象一：certbot HTTP-01 报「读取响应体超限」**
+
+```
+Detail: 43.174.224.202: Error reading HTTP response body: reader size limit exceeded
+```
+
+`43.174.224.202` 不是你的机器。查 certbot 的日志能看到完整链路：
+
+```
+"url": "http://oast.example.com/.well-known/acme-challenge/<token>",
+"url": "https://dnspod.qcloud.com/static/webblock.html?d=oast.example.com",
+"addressUsed": "43.174.224.202"
+```
+
+即：机房把 80 口的 HTTP 请求**302 到 DNSPod 的未备案拦截页**，LE 跟随重定向后
+拿到一个体积超限的 HTML，于是报成「读取超限」而不是「被拦截」。
+
+**现象二：Caddy 的 tls-alpn-01 报「Connection reset by peer」**
+
+```
+served key authentication certificate {"server_name":"oast.example.com","challenge":"tls-alpn-01"}
+challenge failed  {"detail":"<你的公网IP>: Connection reset by peer"}
+```
+
+注意顺序：**证书已经正确下发**（`served key authentication certificate`），
+失败发生在之后。两个不同的 LE VA 节点均复现，所以不是偶发。结论是 443 上
+这个 SNI 被重置。
+
+**判据（怎么区分「拦截」和「你自己的问题」）**
+
+| 观察 | 含义 |
+|---|---|
+| `detail` 里出现 dnspod / qcloud 的地址 | 机房拦截页，不是你的服务 |
+| `addressUsed` 不是你的公网 IP | 请求根本没到你这 |
+| 先 `served key authentication certificate` 再 RST | 本地服务正常，链路被重置 |
+| `curl` 本机能拿到 200、外部拿不到 | 同上，别怀疑配置 |
+
+**对照组**：同一台机器上 `solveflow.example.com`（443，显式证书）外部访问正常，
+说明 443 本身没被封，是**按域名/SNI** 拦的。
+
+**结论**：大陆地域的 OAST 就走 **8080(HTTP) + 53(DNS)**，别指望 443。
+要 HTTPS 就先备案，或者把机器放到境外地域（方案 A）。
 
 ---
 

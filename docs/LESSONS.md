@@ -2360,3 +2360,51 @@ fingerprint / vuln / edge）。
   做不到就是没隔离。
 - 隐式来源的解析顺序要写进导出函数的注释里，否则下一个人加测试时还会踩。
 
+
+---
+
+### L82 · 机房拦截的报错会指向你自己的服务
+
+想给 OAST 开 HTTPS 时，certbot 报：
+
+```
+Detail: 43.174.224.202: Error reading HTTP response body: reader size limit exceeded
+```
+
+43.174.224.202 不是我们的机器。看上去像「我的服务返回了超大响应」，实际是机房把
+80 口 HTTP 302 到 DNSPod 的未备案拦截页，LE 跟随后拿到超限 HTML。caddy 的
+tls-alpn-01 也一样：先出现 "served key authentication certificate"（证书正确下发），
+紧接着 "Connection reset by peer" —— 服务端没问题，是链路被重置。
+
+规则：
+- 远端服务报错时，先看 detail 里的 IP/域名是不是你的。不是你的，就别在自己的配置里找 bug。
+- 顺序即证据：served key authentication certificate 出现在失败之前，说明本地这侧已做对，
+  失败点在网络中间。
+- 用对照组判性质：同一台机器上另一个域名（443、显式证书）外部正常，说明端口没封，
+  是按域名/SNI 拦的。
+- 大陆地域的 OAST 就按 8080 + 53 设计，别把 HTTPS 当默认能力。
+
+### L83 · bind mount 的文件用 sed -i 改，容器看不到
+
+改 caddy 的 Caddyfile（bind mount 到容器 /etc/caddy/Caddyfile）时：
+
+```
+cat >> Caddyfile            # 容器立刻看到
+sed -i 's/x/y/' Caddyfile   # 容器再也看不到后续所有修改
+```
+
+原因：sed -i 是「写临时文件再 rename」，inode 变了；容器仍挂载旧 inode。症状极具误导性：
+caddy validate 通过、caddy reload 报成功、宿主机 cat 看到新配置，但运行中的配置是旧的。
+
+规则：
+- 改 bind mount 的文件只用「原地写」：cat > / tee / Python open(p,'w')。
+  禁用 sed -i / mv / 编辑器默认的 atomic-save。
+- 已经踩了就用 docker restart 让运行时重新解析挂载（会有秒级中断）。
+- 验证看运行态而不是文件：
+
+```bash
+docker exec <c> cat /etc/caddy/Caddyfile | grep <新内容>
+docker exec <c> wget -qO- http://127.0.0.1:2019/config/ | grep -c <新内容>
+```
+
+- 判两边是否同一 inode：ls -i 宿主文件 与 docker exec ... stat -c %i 对比。
