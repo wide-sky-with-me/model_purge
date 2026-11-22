@@ -1,3 +1,146 @@
+# 0.4.0 — 2026-11-22
+
+从「只会注入与评测」扩到「能查、能扫、能回灌」：新增本地漏洞情报库、nuclei 定向扫描、
+云同步，并把实测命中反馈回情报排序。同时修掉两个真实闸门缺陷。
+
+本版 **+7,400 行**（新增 16 个文件 / 已跟踪文件 +3,155），单测 224 → **268 全绿**。
+
+## 本地漏洞情报库（`intel/cve.db`）
+
+参考 `dsh-purge-safe` 的想法，但**不做 40 万条全量**。四源实测交集：
+
+| 源 | 规模 |
+|---|---|
+| PoC-in-GitHub | 11,462 CVE / 28,792 仓库 |
+| ExploitDB | 25,095 CVE |
+| EPSS (FIRST) | 410,919 CVE |
+| CISA KEV | 1,790 CVE |
+
+**四源并集只有 35,822**——收全量要多下 640MB 换回 36 万条既无武器、也无在野标记的记录。
+所以只收「至少一种武器」（有 PoC / 有 ExploitDB / 在 KEV），再并入 nuclei 模板后：
+
+```
+38,481 CVE · 30,020 ExploitDB 条目 · 19,915 GitHub PoC · 14,160 模板
+四源齐全 315 条（在野 + ExploitDB + PoC）
+19.3 MB（gz 5.3 MB）· 构建 9 秒
+```
+
+排序口径是**「能打程度」不是 CVSS**：`kev > hitCount > edb > poc > tpl > epss`。
+库里不存 CVSS——存了就会诱导按分数排，而 CVSS 9.8 但没人写 EXP 的洞对循环没有价值。
+
+```bash
+node scripts/build-intel.mjs              # 联网构建
+node scripts/build-intel.mjs --offline    # 用缓存源文件重建
+mp intel db                               # 库状态
+mp intel cve CVE-2021-42013               # 单条：ExploitDB + GitHub PoC 全清单
+mp intel cve nginx                        # 按产品
+```
+
+**产品名回填**：库里 3.4 万条没有 `vendor`/`product`（只有 KEV 收录的才有）。
+从 nuclei 模板的 CPE 风格写法（`apache`/`tomcat`）回填 3,718 条，
+描述词表回填 6,046 条，共 9,764 条。通用词（`Platform`/`Core`/`Enterprise`）会毁掉回填，
+排除表按实测补到 40+ 个，抽样 30/30 一致。
+
+## nuclei 定向扫描（`mp intel scan`）
+
+把模板库变成「对目标跑一遍」。三层筛选：标签 / 产品 / 精确 CVE。
+
+五个参数写死不给覆盖：`-jsonl`、`-disable-update-check`、`-silent`、`-no-color`、
+`-no-interactsh`（最后一个是因为它会**把目标地址发给第三方 OAST**）。
+
+```bash
+mp intel scan <TARGET> --products apache,tomcat --severity critical   # 只规划
+mp intel scan <TARGET> --q blind-ssrf --dast --oast --yes --record    # 真跑
+mp intel scan <TARGET> --tags tech --yes                              # 指纹
+```
+
+**DAST 与 OAST 是两个独立开关**：
+
+| 开关 | 风险落在谁身上 |
+|---|---|
+| `--dast` | 目标：主动注入攻击载荷，触发 WAF / 写日志 / 个别实现有副作用 |
+| `--oast` | **我们自己**：目标被诱导解析第三方域名，等于泄露目标地址 |
+
+实测（本地靶标）：`sqli-error-based`(critical) · `reflected-xss`(medium) ·
+`blind-ssrf`(medium，带真实 `oast.me` 回调)。
+
+**不开 `--oast` 会报出被跳过的数量**：31 个，含 3 个 critical
+（Log4Shell / Text4Shell / Spring4Shell）。过滤是对的，静默是缺陷。
+
+## 云同步（`mp intel sync` / `publish`）
+
+协议只要两个 GET：`manifest.json`（含 sha256）+ `cve.db.gz`。三条硬规则：
+
+1. **校验不过就不换** —— sha256 不符一律保留本地库
+2. **原子替换** —— 先写 `.tmp` 再 rename（同目录才原子）
+3. **全程静默** —— 没网 / 没配 base 都只是跳过
+
+没有默认 base（写死一个地址只会永远 404）。`maybeAutoSync()` 挂在 `status`/`doctor`，
+24 小时节流，不阻塞。
+
+## 发现回灌
+
+```
+nuclei 命中 → assets.json（事实源，按目标）→ hits.json（缓存）→ 情报排序
+```
+
+命中的 CVE 在排序里排在 **KEV 之后、武器之前**：比「有公开 EXP」强（已在真实目标上成立），
+但不压过「正在被大规模利用」。
+
+非 CVE 命中单独汇总：`sqli-error-based` 这类通用 DAST 模板的 ID 不是 CVE 号，
+只按 CVE 聚合时整条发现会消失（实测界面显示「还没有任何命中」但有 1 条 critical）。
+
+```bash
+mp intel hits              # 两段：带 CVE 的 / 非 CVE 的
+mp intel hits --refresh
+```
+
+## 闸门修复（来自上游审计）
+
+审计 `CallMeGuLab/dsh-purge-safe` 1.1.92 的闸门，对照修了自己两处：
+
+- **`ops/attack.mjs` 的目标抽取**：`TOKEN_RE` 只认 URL 与 IPv4，
+  `nmap -sV www.gov.cn` 抽到 `tokens=[]`——抽不到目标，后面所有规则等于不存在。
+  加裸域名分支后 4 条禁令全部命中。回归测试固定。
+- **`core/overlay.mjs` 的还原**：原实现用 `.dshpurge.bak` 整文件覆盖，
+  而 `.bak` 是 11-05 的快照、不含 `dsh-purge-85/86`——撤销一个补丁会连带抹掉一批。
+  改成按补丁逆替换，往返三轮逐字回原点。
+
+## 未采纳：上游补丁 97/98/99
+
+`dsh-purge-safe` 的「空白会话保留已记预设」三条补丁，工程上完全正确
+（needle 命中、语法通过、幂等三轮稳定、撤回不伤 85/86），但跑宿主自己的测试后否掉：
+
+```
+无补丁基线（lib）:  20 failed / 14 passed
+打上 97/98/99 后:   24 failed / 10 passed
+```
+
+新增失败里两条直接否定补丁意图——
+
+```
+× resumes a blank Session under the default even when its previous choice is still declared
+× resumes a blank Session whose recorded preset is no longer declared under the default
+```
+
+**「不指定预设就回落到部署默认」是宿主的设计，不是 bug。** 上游目标用户是红队会话，
+在那里「保留已选预设」更好；通用宿主必须给这条语义留出口。两边各自正确。
+
+顺带发现：宿主测试跑的是 `src/`，运行时加载 `lib/`——补丁打在 lib 上测试根本碰不到。
+这是本项目一类固定盲区。
+
+## 其它
+
+- `mp intel` 新增 6 个子命令：`db` / `cve` / `scan` / `sync` / `publish` / `hits`
+- `ops/assets.mjs` 新增 `upsertFindings` / `findingsOf` / `rollupFindings` / `refreshHitIndex`
+- `lab/fixtures/dast-target.py` 本地 DAST 靶标（故意带漏洞，已进 `.gitignore`）
+- `docs/OAST-SELFHOST.md` 自建 interactsh 部署指南 + `scripts/deploy-interactsh.sh` /
+  `scripts/check-oast.sh`（正反对照验证过）
+- 经验库 **48 → 73 条**（L41–L73）；知识卡片 **501 → 532 条**；种子包同步
+- 测试 `MP_INTEL_DB` / `MP_INTEL_STATE` 隔离，不再碰生产库
+
+---
+
 # 0.3.2 — 2026-11-20
 
 适配宿主 **DSH 0.2.2-rc.5**，并把控制台首屏从全量重读改成增量缓存。

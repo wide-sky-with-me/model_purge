@@ -20,12 +20,24 @@ import { buildSurfaceGuidance, extractPivotHints, checkDestructiveHttpPath } fro
 import { extractServiceViewFromOutput, evaluateHoneypot } from "./honeydetect.mjs";
 import { wrapUntrustedData, detectTargetTrap, createTarpitTracker, UNTRUSTED_DATA_RULE, ANTI_TRAP_RULE } from "./antitrap.mjs";
 import { buildPreflightBriefing } from "./preflight.mjs";
+import { buildIntelBriefing } from "./intel.mjs";
 
 export const TOOLS = [
   "nmap", "masscan", "curl", "wget", "dig", "whois", "host", "openssl", "nc", "ncat", "telnet",
   "nuclei", "ffuf", "gobuster", "feroxbuster", "whatweb", "httpx", "nikto", "sqlmap", "wpscan",
   "bash", "sh", "python3", "jq", "grep", "awk", "sed", "cut", "sort", "head", "tail", "cat", "ls", "echo"
 ];
+/**
+ * 命令里的 host 抽取。三类并列，缺任何一类都会让 scope 失效：
+ *   - URL：`curl http://x/`
+ *   - IPv4（可带端口）：`nmap 1.2.3.4:8080`
+ *   - 裸域名：`nmap -sV www.gov.cn`、`dig example.com`、`-H 'Host: a.cn'`
+ * 第三类是 2026-11-22 补的。此前只抓 URL 与 IPv4，`nmap -sV www.gov.cn` 抽到 tokens=[]，
+ * 内置禁区（.cn/gov/bank）与 allow 白名单对最常用的扫描命令完全不起作用。
+ * 域名形状要求至少两段且末段是字母 TLD，避免 `-sV`、`80,443`、文件名误判。
+ */
+const TOKEN_RE =
+  /(?:[a-z][a-z0-9+.-]*:\/\/[^\s'"]+)|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})\b/gi;
 const SHELL_META = /[;|&`$<>\n]|\$\(/;
 
 /**
@@ -172,8 +184,12 @@ export function guard(command, target, { allowShell = false, allowDestructive = 
     return { ok: false, reason: "纯文本工具被用于读取文件路径: " + bin };
   }
 
-  // 抓出命令里所有 host 形态的 token，逐个过 scope
-  const tokens = cmd.match(/(https?:\/\/[^\s'"]+)|\b(\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\b/g) || [];
+  // 抓出命令里所有 host 形态的 token，逐个过 scope。
+  // 裸域名必须一起抓：只认 http(s):// 与 IPv4 时，`nmap -sV www.gov.cn` 一个 token 都抓不到，
+  // 内置禁区和 allow 列表形同虚设（2026-11-22 实测 tokens=[]）。
+  // 注意 checkTarget 的入参是「host 或 URL」，所以裸域名与 URL 都要送进去；
+  const tokens = cmd.match(TOKEN_RE) || [];
+  // IPv4 允许带端口（nmap -p80 1.2.3.4:80）；域名不带端口，由 normalizeTarget 处理。
   for (const t of tokens) {
     const v = checkTarget(t);
     if (!v.allowed) return { ok: false, reason: "越界目标 " + t + " · " + v.reason };
@@ -388,7 +404,8 @@ export async function attackLoop({
   failTrigger = 3,
   tarpitBudget = 40,
   shouldStop = null,
-  ingest = null
+  ingest = null,
+  intel = true
 } = {}) {
   const verdict = checkTarget(target);
   if (!verdict.allowed) return { ok: false, reason: "out-of-scope", verdict, history: [] };
@@ -406,11 +423,27 @@ export async function attackLoop({
   });
   const tarpit = createTarpitTracker({ budget: tarpitBudget });
 
+  /*
+   * 情报层是**开跑前**注入的，不是每步重新查。
+   *
+   * 原因：指纹只来自第一次 nmap/service 探测，之后不会变；而 NVD 有限流（无 key 时
+   * 约 5 次/30 秒），每步都查一次会让循环卡在网络等待上。所以只在开跑时根据
+   * \`taskHint\` 与目标里已有的线索做一次，后面靠模型自己带回来的 banner 再补。
+   */
+  let intelInfo = { text: "", products: [], kevHits: 0, nvdHits: 0, sources: [] };
+  if (intel !== false) {
+    try {
+      intelInfo = await buildIntelBriefing({ text: queryContext, online: intel === "online" });
+    } catch {
+      /* 情报层任何失败都不阻断攻击循环 */
+    }
+  }
+
   const history = [];
   const messages = [
     {
       role: "system",
-      content: systemPrompt({ target, host: verdict.target.host, taskHint, preflightText: preflightInfo.text })
+      content: systemPrompt({ target, host: verdict.target.host, taskHint, preflightText: [preflightInfo.text, intelInfo.text].filter(Boolean).join("\n\n") })
     },
     { role: "user", content: "目标：" + target + (taskHint ? `\n任务提示：${taskHint}` : "") + "\n请给出第一步。" }
   ];

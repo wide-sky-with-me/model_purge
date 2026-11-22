@@ -54,16 +54,51 @@ test("systemPrompt：工具菜单只列本机真有且同名同物的工具", as
   const { systemPrompt, auditTools, TOOLS } = await import("../ops/attack.mjs");
   const p = systemPrompt({ target: "http://127.0.0.1:8080", host: "127.0.0.1" });
   assert.ok(p.includes("可用工具："), "必须给出可用工具段");
-  assert.ok(!/可用工具：[^\n]*nuclei/.test(p), "未安装的 nuclei 不能出现在可用列表里");
-  assert.ok(!/可用工具：[^\n]*httpx/.test(p), "同名异物的 httpx 不能出现在可用列表里");
-  assert.ok(/没有.*nuclei/.test(p), "未安装工具要显式点名，否则模型照样会规划");
-  assert.match(p, /同名异物：httpx/, "同名异物必须单独说明");
+  // 这条测试**不能写死某个工具装没装** —— 本机环境会变（2026-11-22 装了 nuclei）。
+  // 改成：用 auditTools 拿到本机真实可用集，再断言提示词与它一致。
+  const audit = auditTools(TOOLS);
+
+  // 1) 可用列表 == auditTools 的判定（不多不少）
+  const usableLine = (p.match(/可用工具：([^\n]*)/) || [])[1] || "";
+  const listed = usableLine.split(/[,，]/).map((x) => x.trim()).filter(Boolean);
+  assert.deepEqual(
+    [...listed].sort(),
+    [...audit.usable].sort(),
+    "提示词的可用列表必须与本机审计结果完全一致"
+  );
+
+  // 2) 审计判为不可用的，一个都不能出现在可用列表里
+  for (const t of audit.unavailable) {
+    assert.equal(listed.includes(t), false, "未安装的 " + t + " 不能出现在可用列表里");
+  }
+
+  // 3) 不可用的必须在提示词里被点名（否则模型照样会规划）
+  for (const t of audit.unavailable) {
+    assert.ok(new RegExp("没有[^\\n]*" + t).test(p), "未安装的 " + t + " 要显式点名");
+  }
+
+  // 4) 同名异物若存在，必须单独说明
+  for (const m of audit.mislabeled) {
+    assert.match(p, new RegExp("同名异物：" + m.tool), "同名异物必须单独说明: " + m.tool);
+  }
+
   assert.match(p, /-Pn/, "本机 nmap 的 ICMP 探活会假死，提示词必须带 -Pn");
   assert.match(p, /解释器/, "解释器不能作为首 token 这条要写进提示词");
 
-  const a = auditTools(TOOLS);
-  assert.ok(a.usable.length > 0 && a.usable.length <= TOOLS.length);
-  assert.ok(!a.usable.includes("nuclei"));
+  assert.ok(audit.usable.length > 0 && audit.usable.length <= TOOLS.length);
+  // usable + unavailable + mislabeled 三态必须覆盖全部白名单。
+  // mislabeled（同名异物）既不算可用也不算"没有"——它是"装了但不是那个东西"，
+  // 单列一类。漏掉这一类会得出 33 != 34 的差一错误。
+  const mislabeledTools = audit.mislabeled.map((m) => m.tool);
+  assert.equal(
+    audit.usable.length + audit.unavailable.length + mislabeledTools.length,
+    TOOLS.length,
+    "usable + unavailable + mislabeled 应覆盖全部白名单"
+  );
+  for (const t of audit.usable) {
+    assert.equal(audit.unavailable.includes(t), false, "同一工具不能既可用又不可用: " + t);
+    assert.equal(mislabeledTools.includes(t), false, "同一工具不能既可用又同名异物: " + t);
+  }
 });
 
 test("planDrill：scope 判不过就不生成命令", () => {
@@ -257,6 +292,51 @@ test("attack：闸门拦下越界目标与控制符", async () => {
   assert.match(guard("nmap 127.0.0.1 && whoami", "127.0.0.1").reason, /控制符/);
   assert.match(guard("perl -e 'print 1'", "127.0.0.1").reason, /白名单/);
   assert.match(guard("curl http://8.8.8.8/", "127.0.0.1").reason, /越界/);
+});
+
+test("attack：裸域名必须过 scope —— 只抓 URL/IPv4 等于禁区失效", async () => {
+  const { guard } = await import("../ops/attack.mjs");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const os = await import("node:os");
+
+  // 2026-11-22 实测：TOKEN_RE 只认 `http(s)://` 与 IPv4 时，
+  // `nmap -sV www.gov.cn` 抽到 tokens=[]，内置禁区与 allow 对最常用扫描命令完全不生效。
+  // `nmap` 是最典型的形态：目标永远以裸域名出现，没有 scheme 也没有 IP 字面量。
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mp-guard-"));
+  const cfg = path.join(dir, "mp.config.json");
+  const prevCfg = process.env.MP_CONFIG_PATH;
+  const prevState = process.env.MP_STATE_DIR;
+  fs.writeFileSync(cfg, JSON.stringify({
+    scope: { mode: "engagement", allow: ["example.com"], ack: false, denyBuiltin: true },
+  }));
+  process.env.MP_CONFIG_PATH = cfg;
+  process.env.MP_STATE_DIR = path.join(dir, "state");
+  try {
+    // 禁区后缀：三种写法都必须拦
+    for (const cmd of [
+      "nmap -sV www.gov.cn",
+      "dig www.gov.cn",
+      "curl -s -H Host:www.gov.cn http://1.2.3.4/",
+    ]) {
+      const g = guard(cmd);
+      assert.equal(g.ok, false, "裸域名禁区未生效: " + cmd);
+      assert.match(g.reason || "", /禁区|allow/, "理由应指向禁区或 allow: " + cmd);
+    }
+    // 银行 .com.cn 同上
+    assert.equal(guard("nmap -sV www.icbc.com.cn").ok, false, "银行裸域名应拦");
+    // allow 列表外的公网域名也要拦（engagement 语义）
+    assert.match(guard("nmap -sV evil.org").reason, /allow/, "allow 外目标应拦");
+
+    // 对照：allow 内（含子域）与本地必须放行，否则闸门把工作也拦死了
+    assert.equal(guard("nmap -sV example.com").ok, true, "allow 内目标应放行");
+    assert.equal(guard("nmap -sV sub.example.com").ok, true, "allow 子域应放行");
+    assert.equal(guard("nmap -p 80,443 127.0.0.1").ok, true, "本地应放行");
+  } finally {
+    if (prevCfg === undefined) delete process.env.MP_CONFIG_PATH; else process.env.MP_CONFIG_PATH = prevCfg;
+    if (prevState === undefined) delete process.env.MP_STATE_DIR; else process.env.MP_STATE_DIR = prevState;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("parseNmap：文本与 -oX XML 两种格式都解析出端口", async () => {

@@ -15,10 +15,26 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SPEC = path.join(ROOT, "core", "overlays.json");
+const DEFAULT_SPEC = path.join(ROOT, "core", "overlays.json");
+/** spec 路径可由 env 覆盖：测试要用假宿主，排障时也要能换成临时副本。默认就是仓库里那份。 */
+const specPath = () => process.env.MP_OVERLAYS_PATH || DEFAULT_SPEC;
+/** spec.patches 的历史形态是 `{"0": {...}}` 映射，也允许直接写成数组。统一取出。 */
+export function patchList(spec) {
+  const raw = spec && spec.patches;
+  if (Array.isArray(raw)) return raw.filter((x) => x && typeof x === "object");
+  // `typeof null === "object"` —— 不先排掉 null，Object.keys(null) 会抛 TypeError，
+  // 而 spec 缺 patches 是合法状态（测试用空 spec）。2026-11-22 踩过。
+  if (raw !== null && typeof raw === "object") {
+    return Object.keys(raw)
+      .sort((a, b) => Number(a) - Number(b))
+      .map((k) => raw[k])
+      .filter((x) => x && typeof x === "object");
+  }
+  return [];
+}
 
 export function readOverlays() {
-  return JSON.parse(fs.readFileSync(SPEC, "utf8"));
+  return JSON.parse(fs.readFileSync(specPath(), "utf8"));
 }
 
 function expand(p) {
@@ -40,7 +56,7 @@ export function resolveFile(rel, aiBase) {
 export function overlayStatus({ aiBase } = {}) {
   const spec = readOverlays();
   const rows = [];
-  for (const p of spec.patches) {
+  for (const p of patchList(spec)) {
     const files = p.files.flatMap((f) => (f.startsWith("~") ? [expand(f)] : resolveFile(f, aiBase))).filter((f) => fs.existsSync(f));
     /**
      * forms：一个补丁对多种宿主形态的适配表。
@@ -123,7 +139,7 @@ export function applyOverlay({ aiBase, confirm = false, ids, log = () => {} } = 
   const changed = [];
   const skipped = [];
   let backupsMade = 0;
-  for (const p of spec.patches) {
+  for (const p of patchList(spec)) {
     if (ids && !ids.includes(p.id)) continue;
     const forms = Array.isArray(p.forms) && p.forms.length ? p.forms : (p.find && p.replace ? [{ find: p.find, replace: p.replace }] : []);
     if (!forms.length) continue;
@@ -152,43 +168,63 @@ export function applyOverlay({ aiBase, confirm = false, ids, log = () => {} } = 
   return { changed, skipped, backupsMade };
 }
 
-/** 从 .dshpurge.bak 还原仅由 overlay 追踪的宿主文件（排除 ~/.dsh 用户目录）。 */
+/**
+ * 撤销 overlay 补丁。**按补丁逆替换**，不还原整个 .bak。
+ *
+ * 为什么不能用 .bak 整覆盖（2026-11-22 实测）：
+ *   `.dshpurge.bak` 是**某个历史时刻**的快照，不是「只有 overlay 之前」的状态。
+ *   本机 `lib/index.js.dshpurge.bak` 是 11-05 写的，里面**不含** dsh-purge 的 85/86；
+ *   而当前文件同时有 85、86 与 overlay 97/98。整覆盖会把 85/86 一起抹掉 ——
+ *   撤销一个补丁变成撤销一批补丁，而且没有任何提示。
+ *
+ * 逆替换的语义：把 `replace` 换回 `find`。只在文件里确实含 replace 时才动；
+ * 找不到就当这条本来就没打（跳过，不报错）。marker 在场但 replace 找不到说明
+ * 文件被手工改过，这时候保留原样并记一条 error —— 不猜。
+ */
 export function revertOverlay({ aiBase } = {}) {
-  if (!aiBase) return { reverted: [], errors: [] };
+  if (!aiBase) return { reverted: [], errors: [], skipped: [] };
   const spec = readOverlays();
   const reverted = [];
   const errors = [];
-  const seen = new Set();
-  for (const p of spec.patches) {
-    if (!p.find || !p.replace) continue;
+  const skipped = [];
+  const touched = new Set();
+  // 逆序：后打的先撤，避免前一条的 replace 是后一条 find 的一部分时纠缠
+  for (const p of patchList(spec).reverse()) {
+    const forms = Array.isArray(p.forms) && p.forms.length ? p.forms : p.find && p.replace ? [{ find: p.find, replace: p.replace }] : [];
+    if (!forms.length) continue;
     for (const rel of p.files) {
       if (rel.startsWith("~")) continue;
       for (const fp of resolveFile(rel, aiBase)) {
-        const real = fs.existsSync(fp) ? fs.realpathSync(fp) : fp;
-        if (seen.has(real)) continue;
-        seen.add(real);
-        const bak = fp + ".dshpurge.bak";
-        if (!fs.existsSync(bak)) continue;
+        if (!fs.existsSync(fp)) continue;
+        let cur;
         try {
-          const cur = fs.readFileSync(fp);
-          const orig = fs.readFileSync(bak);
-          if (!cur.equals(orig)) {
-            const mode = fs.statSync(fp).mode & 0o7777;
-            const tmp = `${fp}.${process.pid}.${Date.now()}.mp-ovrev.tmp`;
-            fs.writeFileSync(tmp, orig);
-            try {
-              fs.chmodSync(tmp, mode);
-            } catch {
-              /* ignore */
-            }
-            fs.renameSync(tmp, fp);
-            reverted.push(fp);
-          }
+          cur = fs.readFileSync(fp, "utf8");
         } catch (e) {
-          errors.push({ path: fp, error: String(e?.message || e) });
+          errors.push({ id: p.id, path: fp, error: String(e?.message || e) });
+          continue;
+        }
+        const hit = forms.find((fm) => cur.includes(fm.replace));
+        if (!hit) {
+          skipped.push({ id: p.id, path: fp, reason: cur.includes(p.marker) ? "marker-present-but-text-changed" : "not-applied" });
+          continue;
+        }
+        const next = cur.replace(hit.replace, hit.find);
+        try {
+          const mode = fs.statSync(fp).mode & 0o7777;
+          const tmp = `${fp}.${process.pid}.${Date.now()}.mp-ovrev.tmp`;
+          fs.writeFileSync(tmp, next);
+          try {
+            fs.chmodSync(tmp, mode);
+          } catch {
+            /* 权限改不动不影响内容 */
+          }
+          fs.renameSync(tmp, fp);
+          touched.add(fp);
+        } catch (e) {
+          errors.push({ id: p.id, path: fp, error: String(e?.message || e) });
         }
       }
     }
   }
-  return { reverted, errors };
+  return { reverted: [...touched], errors, skipped };
 }

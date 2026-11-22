@@ -119,10 +119,11 @@ test("跨版本旧备份自愈与宿主记忆包裹剥离：升级后陈旧 .bak
   assert.equal(stepRes.messages.some((m) => m.id === PREFLIGHT_ID), false, "纯项目维护提问叠加 Hindsight 记忆时严禁误挂载红队预查");
 });
 
-test("实战知识库压缩种子包与三极翻页：501 条卡片 + 34 份技能幂等恢复且零敏感凭据残留", async () => {
+test("实战知识库压缩种子包与三极翻页：条数与技能数自洽、幂等恢复且零敏感凭据残留", async () => {
   const st = kbSeedStatus();
   assert.equal(st.exists, true);
-  assert.equal(st.rows, 501);
+  // 不写死条数：种子是发布物，会随经验吸收增长。断言下限 + 与还原结果一致即可。
+  assert.ok(st.rows >= 501, "种子应至少覆盖基线 501 条，实际 " + st.rows);
   assert.equal(st.skills, 34);
 
   const rawJson = zlib.gunzipSync(fs.readFileSync(DEFAULT_SEED_PATH)).toString("utf8");
@@ -135,7 +136,7 @@ test("实战知识库压缩种子包与三极翻页：501 条卡片 + 34 份技�
     const first = await restoreKbSeed({ targetRoot: tmp });
     assert.equal(first.ok, true);
     assert.equal(first.skipped, false);
-    assert.equal(first.stats.total, 501);
+    assert.equal(first.stats.total, st.rows, "还原条数应与种子声明一致");
     assert.equal(first.skillsRestored, 34);
 
     const second = await restoreKbSeed({ targetRoot: tmp });

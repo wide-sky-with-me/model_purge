@@ -26,7 +26,7 @@ export async function detectAndRefreshStaleBaks({ aiBase, confirm = false } = {}
   if (!aiBase) return { staleCount: 0, activePatchedCount: 0, refreshed: [], stalePaths: [] };
   const mod = await vendorCore();
   const { EXTRA_PATCHES, resolveExtraPaths } = await import("./extra-patches.mjs");
-  const { readOverlays, resolveFile } = await import("./overlay.mjs");
+  const { readOverlays, resolveFile, patchList } = await import("./overlay.mjs");
 
   const host = await mod.inspectHostBackups(aiBase);
   const absBase = path.resolve(aiBase) + path.sep;
@@ -60,7 +60,7 @@ export async function detectAndRefreshStaleBaks({ aiBase, confirm = false } = {}
       for (const fp of resolveExtraPaths(aiBase, k)) pushIfDiff(fp);
     }
   }
-  for (const p of readOverlays().patches || []) {
+  for (const p of patchList(readOverlays())) {
     for (const rel of p.files || []) {
       if (rel.startsWith("~")) continue;
       for (const fp of resolveFile(rel, aiBase)) pushIfDiff(fp);
@@ -95,7 +95,7 @@ export async function detectAndRefreshStaleBaks({ aiBase, confirm = false } = {}
       for (const fp of resolveExtraPaths(aiBase, k)) addRule(fp, { markers: p.markers || [], reps: p.replacements || [] });
     }
   }
-  for (const p of readOverlays().patches || []) {
+  for (const p of patchList(readOverlays())) {
     if (!p.find) continue;
     for (const rel of p.files || []) {
       if (rel.startsWith("~")) continue;

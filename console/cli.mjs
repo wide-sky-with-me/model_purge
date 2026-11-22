@@ -75,6 +75,11 @@ async function cmdStatus() {
   const { resolveProfile } = await import("../prompt-lab/select.mjs");
   const cfg = readConfig();
 
+  // 情报库自动检查：只在配了 MP_INTEL_BASE 且距上次检查 >24h 时后台跑，
+  // 不阻塞本命令。失败静默（情报是增强不是依赖），原因留在 intel/sync-state.json。
+  void import("../ops/intel-sync.mjs")
+    .then((m) => m.maybeAutoSync())
+    .catch(() => {});
   const cap = probeCapability({ write: true });
   const doctor = await runDoctor({ write: true });
   const v = lib.validateAll();
@@ -160,6 +165,10 @@ async function cmdDoctor() {
   const { runDoctor, exitCodeOf } = await import("../core/doctor.mjs");
   const ids = flag("id") ? String(flag("id")).split(",").map(Number) : undefined;
   const set = String(flag("set", "core"));
+  // 与 cmdStatus 同一挂载点：doctor 也是「看一眼现状」的命令，适合顺手触发。
+  void import("../ops/intel-sync.mjs")
+    .then((m) => m.maybeAutoSync())
+    .catch(() => {});
   const report = await runDoctor({ ids, set });
   if (has("json")) {
     out(JSON.stringify(report, null, 2));
@@ -780,6 +789,411 @@ async function cmdReplace() {
   out("  详细对照与回滚步骤见 docs/REPLACEMENT.md");
 }
 
+async function cmdIntel() {
+  const intel = await import("../ops/intel.mjs");
+  const sub = (rest[0] || "status").toLowerCase();
+
+  if (sub === "refresh") {
+    head("刷新 KEV 情报缓存");
+    const r = await intel.refreshKev({ force: has("force") });
+    if (!r.ok) {
+      kv("结果", "失败 " + (r.error || "") + (r.stale ? "（保留旧缓存 " + r.stale + " 条）" : ""));
+      process.exitCode = 1;
+      return;
+    }
+    kv("结果", r.skipped === "fresh" ? "缓存仍新鲜，跳过" : "已更新");
+    if (r.count !== undefined) kv("条数", String(r.count));
+    if (r.version) kv("版本", r.version);
+    return;
+  }
+
+  if (sub === "check") {
+    const text = rest.slice(1).filter((x) => !x.startsWith("--")).join(" ");
+    if (!text) {
+      out("用法: mp intel check '<nmap 输出或 banner 文本>'");
+      process.exitCode = 2;
+      return;
+    }
+    const products = intel.detectProducts(text);
+    if (has("json")) return out(JSON.stringify(products, null, 2));
+    head("产品指纹");
+    if (products.length === 0) {
+      out("  没有识别到高置信指纹（只认 Product/Version 这类明确形状）");
+      return;
+    }
+    for (const p of products) out("  " + p.vendor + " | " + p.product + " | " + (p.version || "-") + "  ← " + p.matched);
+    return;
+  }
+
+  if (sub === "lookup") {
+    const product = flag("product") || "";
+    const vendor = flag("vendor") || "";
+    const cve = flag("cve") || "";
+    if (!product && !cve) {
+      out("用法: mp intel lookup --product httpd [--vendor Apache] | --cve CVE-2021-42013");
+      process.exitCode = 2;
+      return;
+    }
+    const r = cve
+      ? intel.lookupKev({ cves: String(cve).split(/[,\s]+/).filter(Boolean) })
+      : intel.lookupKev({ product: String(product), vendor: String(vendor) });
+    if (has("json")) return out(JSON.stringify(r, null, 2));
+    head("KEV 查询");
+    if (!r.available) {
+      out("  本地没有 KEV 缓存 —— 先跑 mp intel refresh");
+      process.exitCode = 1;
+      return;
+    }
+    kv("命中", String(r.matches.length) + " 条（KEV " + (r.version || "?") + "）");
+    for (const m of r.matches.slice(0, 20)) {
+      out("  " + m.cve + " · " + (m.name || "").slice(0, 70) + (m.ransomware ? "  【已用于勒索】" : ""));
+    }
+    return;
+  }
+
+  if (sub === "sync") {
+    const sync = await import("../ops/intel-sync.mjs");
+    const base = flag("base", "") || sync.intelBaseUrl();
+    const r = await sync.syncIntel({ base, force: has("force"), dryRun: has("dry-run") });
+    if (has("json")) return out(JSON.stringify(r, null, 2));
+
+    if (r.skipped && r.reason === "no-base") {
+      head("情报库云同步");
+      kv("状态", "未配置");
+      kv("说明", r.note);
+      out("");
+      out("  配置镜像地址（任一）：");
+      out("    mp intel sync --base https://your-mirror.example.com");
+      out("    export MP_INTEL_BASE=https://your-mirror.example.com");
+      out("  关掉自动检查：export MP_INTEL_SYNC=0");
+      out("");
+      out("  自建镜像：mp intel publish --out /tmp/mirror  然后静态托管该目录");
+      return;
+    }
+
+    head("情报库云同步");
+    if (r.dryRun) {
+      kv("模式", "dry-run（只比对）");
+      kv("需要更新", r.wouldUpdate ? "是" : "否（已是最新）");
+      kv("本地", (r.local.sha256 || "-").slice(0, 16) + " · " + r.local.size + " 字节");
+      kv("云端", r.manifest.sha256.slice(0, 16) + " · " + r.manifest.size + " 字节");
+      if (r.manifest.counts) kv("云端规模", JSON.stringify(r.manifest.counts));
+      return;
+    }
+    if (!r.ok) {
+      kv("结果", "失败");
+      kv("原因", r.error || "-");
+      if (r.error === "sha256-mismatch") {
+        out("");
+        out("  校验不符时**保留本地库**（三条硬规则之一），没有被污染。");
+        out("  常见原因：镜像没传完 / 传输被改写 / manifest 与 cve.db.gz 不同步。");
+      }
+      process.exitCode = 1;
+      return;
+    }
+    if (r.skipped) {
+      kv("结果", r.reason === "up-to-date" ? "已是最新，跳过" : "跳过（" + r.reason + "）");
+      if (r.manifest) kv("版本", r.manifest.version);
+      return;
+    }
+    kv("结果", "已更新");
+    kv("版本", r.manifest.version);
+    kv("大小", (r.size / 1048576).toFixed(1) + " MB");
+    kv("sha256", r.sha256.slice(0, 16) + "…");
+    if (r.manifest.counts) kv("规模", JSON.stringify(r.manifest.counts));
+    return;
+  }
+
+  if (sub === "publish") {
+    const sync = await import("../ops/intel-sync.mjs");
+    const outDir = flag("out", "");
+    const r = sync.publishMirror({ outDir });
+    if (has("json")) return out(JSON.stringify(r, null, 2));
+    if (!r.ok) {
+      out("发布失败: " + (r.error || "") + (r.note ? " —— " + r.note : ""));
+      process.exitCode = 1;
+      return;
+    }
+    head("情报库镜像已生成");
+    kv("目录", r.dir);
+    kv("文件", r.files.join(" + "));
+    kv("sha256", r.manifest.sha256);
+    kv("原始", (r.manifest.size / 1048576).toFixed(1) + " MB");
+    kv("压缩", (r.manifest.gz_size / 1048576).toFixed(1) + " MB");
+    if (r.manifest.counts) kv("规模", JSON.stringify(r.manifest.counts));
+    out("");
+    out("  把这个目录整个静态托管即可（nginx / GitHub Pages / 对象存储）：");
+    out("    cd " + r.dir + " && python3 -m http.server 8080");
+    out("  消费端：mp intel sync --base http://<host>:8080");
+    return;
+  }
+
+  if (sub === "scan") {
+    // mp intel scan <target> [--products a,b] [--cves X,Y] [--tags t] [--q name]
+    //                          [--severity critical,high] [--limit N] [--yes] [--record]
+    const target = rest.slice(1).filter((x) => !x.startsWith("--"))[0];
+    if (!target) {
+      out("用法: mp intel scan <target> [--products apache,tomcat] [--tags tech] [--q tech-detect]");
+      out("      [--cves CVE-2021-44228] [--severity critical,high] [--kev] [--limit 40] [--yes] [--record]");
+      out("      [--dast] [--oast]   DAST 会主动注入攻击载荷，需 --dast --yes 双确认");
+      out("                          --oast 会把目标信息发给第三方 OAST，默认关闭");
+      out("                          --oast-server <url> 用自己的 interactsh 实例，避免外发");
+      out("                          --oast-token <t>   自建实例开了 token 认证时配对");
+      out("默认只规划不执行；加 --yes 才真跑。");
+      process.exitCode = 2;
+      return;
+    }
+    const { runScan } = await import("../ops/intel-scan.mjs");
+    const csv = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const r = await runScan({
+      target,
+      products: csv(flag("products", "")),
+      cves: csv(flag("cves", "")),
+      tags: flag("tags", ""),
+      q: flag("q", ""),
+      severity: flag("severity", ""),
+      kevOnly: has("kev"),
+      dast: has("dast"),
+      oast: has("oast"),
+      oastServer: flag("oast-server", ""),
+      oastToken: flag("oast-token", ""),
+      limit: Number(flag("limit", 40)),
+      confirm: has("yes"),
+      record: has("record"),
+      timeoutMs: Number(flag("timeout", 180)) * 1000,
+    });
+    if (has("json")) return out(JSON.stringify(r, null, 2));
+
+    head("nuclei 定向扫描 · " + target);
+    if (!r.ok) {
+      kv("结果", "未执行");
+      kv("原因", r.reason || "-");
+      if (r.note) kv("说明", r.note);
+      if (r.plan && r.plan.verdict) kv("作用域", String(r.plan.verdict.class || "") + " / " + String(r.plan.verdict.reason || ""));
+      if (r.reason === "out-of-scope" && r.plan && r.plan.verdict) {
+        out("");
+        out("  作用域引擎否决了这个目标（当前档位 " + (r.plan.verdict.mode || "?") + "）。");
+      }
+      if (r.reason === "no-templates-matched") {
+        out("");
+        out("  该产品/标签没有匹配模板。试：--tags tech / --severity critical,high / --q <关键词>");
+      }
+      process.exitCode = 1;
+      return;
+    }
+
+    if (has("dast")) {
+      out("");
+      out("  ! DAST 模式：模板会主动向目标参数注入攻击载荷（SQLi / XSS / 命令注入等）。");
+      out("    可能触发 WAF、写入目标日志，个别实现有副作用。仅对已授权目标使用。");
+      if (has("oast")) {
+        const srv = flag("oast-server", "") || process.env.MP_OAST_SERVER || "";
+        if (srv) out("  ! 已开 --oast，但用的是自建 OAST：" + srv + "（目标信息只到你自己那里）");
+        else out("  ! 已开 --oast：目标会被诱导解析 ProjectDiscovery 的公共 interactsh 域名（oast.fun 等），等于把目标地址交给第三方。");
+      }
+    }
+    kv("作用域", String(r.plan.verdict.class || "") + " / " + String(r.plan.verdict.reason || ""));
+    kv("匹配模板", r.plan.counts.picked + (r.plan.counts.capped ? "（已截到上限）" : ""));
+    kv("严重度分布", Object.entries(r.plan.counts.bySev || {}).map(([k, v]) => k + ":" + v).join(" · ") || "-");
+
+    // 没开 --oast 时，盲漏洞模板会被正确过滤掉，但要报出来，
+    // 否则使用者会以为「跑完这 28 个就覆盖全了」。实测 31 个被跳过，含 3 个 critical。
+    const sk = r.plan.counts.skippedByOast;
+    if (sk && sk.count > 0) {
+      const sevTxt = Object.entries(sk.bySev || {}).map(([k, v]) => k + ":" + v).join(" · ");
+      kv("因未开 OAST 跳过", sk.count + " 个（" + sevTxt + "）");
+      out("                          这些是盲漏洞（SSRF / blind RCE / Log4Shell / Spring4Shell）,");
+      out("                          要 OAST 才能收到回调。加 --oast 即可启用。");
+      if (sk.ids && sk.ids.length) out("                          例: " + sk.ids.join(", "));
+    }
+
+    if (r.dryRun) {
+      kv("模式", "dry-run（只规划）");
+      kv("将执行模板", String(r.templateCount));
+      if (r.missing && r.missing.length) kv("文件缺失", r.missing.slice(0, 5).join(", "));
+      out("");
+      out("  命令：");
+      out("    " + String(r.command).slice(0, 400) + (String(r.command).length > 400 ? " …" : ""));
+      out("");
+      out("  加 --yes 真跑，加 --record 把发现写回资产库。");
+      return;
+    }
+
+    kv("执行模板", String(r.counts.templatesRun));
+    kv("耗时", r.counts.elapsedMs + " ms");
+    kv("发现", String(r.counts.findings) + (r.counts.findings ? "（" + Object.entries(r.counts.bySev).map(([k, v]) => k + ":" + v).join(" · ") + "）" : ""));
+    if (r.killed) kv("警告", "整体超时，已 kill（结果可能不完整）");
+    if (r.recorded) kv("回填资产", r.recorded.ok ? "新增 " + r.recorded.added + " / 更新 " + r.recorded.updated + "（" + r.recorded.assetId + "）" : "失败");
+    out("");
+    if ((r.findings || []).length === 0) {
+      out("  没有发现。目标未命中任何模板 —— 这不等于安全，只表示这批模板没匹配上。");
+    }
+    for (const f of (r.findings || []).slice(0, 40)) {
+      out("  [" + f.severity + "] " + f.templateId + (f.matcher ? " (" + f.matcher + ")" : ""));
+      out("        " + f.name.slice(0, 80));
+      if (f.matchedAt) out("        " + f.matchedAt);
+      if (f.cve && f.cve.length) out("        CVE: " + f.cve.join(", "));
+    }
+    return;
+  }
+
+  if (sub === "hits") {
+    const assets = await import("../ops/assets.mjs");
+    const all = assets.listAssets();
+    const totalFindings = all.reduce((n, a) => n + (Array.isArray(a.findings) ? a.findings.length : 0), 0);
+    const idx = has("refresh") ? (assets.refreshHitIndex(), assets.readHitIndex()) : assets.readHitIndex();
+    const cves = Object.entries(idx.cves || {}).sort((a, b) => b[1].count - a[1].count);
+    const tpls = Object.entries(idx.templates || {}).sort((a, b) => b[1].count - a[1].count);
+    if (has("json")) return out(JSON.stringify({ assets: all.length, findings: totalFindings, index: idx }, null, 2));
+
+    head("实测命中索引");
+    kv("资产数", String(all.length));
+    kv("发现总数", String(totalFindings));
+    kv("带 CVE 的", String(cves.length));
+    kv("非 CVE 的", String(tpls.length));
+    if (idx.generatedAt) kv("索引时间", idx.generatedAt);
+
+    if (cves.length === 0 && tpls.length === 0) {
+      out("");
+      out("  还没有任何命中。跑一次：mp intel scan <target> --dast --yes --record");
+      return;
+    }
+
+    if (cves.length > 0) {
+      out("");
+      out("  ── 带 CVE 的命中（排序时会往前排）─────────────────────────");
+      for (const [cve, row] of cves.slice(0, Number(flag("limit", 20)))) {
+        out("  " + cve.padEnd(16) + "命中 " + String(row.count).padStart(3) + " 次 · 目标 " + row.targets.length + " · 模板 " + row.templates.length);
+        if (row.targets.length) out("        " + row.targets.slice(0, 3).join(", ") + (row.targets.length > 3 ? " …" : ""));
+      }
+      out("");
+      out("  这些 CVE 在 mp intel cve / scan 的排序里会往前排（KEV 之后、武器之前）。");
+    }
+
+    if (tpls.length > 0) {
+      out("");
+      out("  ── 非 CVE 命中（真实漏洞，但模板 ID 不是 CVE 号）───────────");
+      out("     这类发现不参与 CVE 排序，但往往比具体 CVE 更有价值：不依赖版本。");
+      out("");
+      for (const [tid, row] of tpls.slice(0, Number(flag("limit", 20)))) {
+        out("  [" + (row.severity || "?") + "] " + tid);
+        out("        命中 " + row.count + " 次 · 目标 " + row.targets.length +
+            (row.targets.length ? " · " + row.targets.slice(0, 3).join(", ") : ""));
+      }
+    }
+    return;
+  }
+  if (sub === "db") {
+    const st = await intel.cveDbStatus();
+    if (has("json")) return out(JSON.stringify(st, null, 2));
+    head("本地漏洞情报库");
+    if (!st.available) {
+      kv("状态", "不可用 —— " + (st.note || ""));
+      out("");
+      out("  构建：node scripts/build-intel.mjs            （联网，约 10 秒）");
+      out("        node scripts/build-intel.mjs --offline  （用已缓存的源文件重建）");
+      process.exitCode = 1;
+      return;
+    }
+    kv("路径", st.path);
+    kv("体积", (st.bytes / 1048576).toFixed(1) + " MB");
+    kv("构建时间", st.builtAt);
+    kv("KEV 版本", st.kevVersion || "-");
+    kv("CVE 条数", String(st.counts.cve));
+    kv("武器", "ExploitDB " + st.counts.exp + " 条 · GitHub PoC " + st.counts.poc + " 个");
+    kv("在野利用", String(st.counts.kev));
+    kv("四源齐全", String(st.counts.fullyArmed) + "（在野 + ExploitDB + PoC）");
+    return;
+  }
+
+  if (sub === "cve") {
+    const target = rest.slice(1).filter((x) => !x.startsWith("--"))[0];
+    if (!target) {
+      out("用法: mp intel cve <CVE 号|产品名>");
+      process.exitCode = 2;
+      return;
+    }
+    if (new RegExp('^CVE-' + String.fromCharCode(92) + 'd{4}-' + String.fromCharCode(92) + 'd+', 'i').test(target)) {
+      const r = await intel.armsOfCve(target);
+      const one = await intel.searchCve({ cve: target, limit: 1 });
+      if (has("json")) return out(JSON.stringify({ detail: one.items[0] || null, arms: r }, null, 2));
+      head(target.toUpperCase());
+      const it = one.items[0];
+      if (it) {
+        kv("名称", it.name || "-");
+        kv("产品", (it.vendor ? it.vendor + " / " : "") + (it.product || "-"));
+        kv("在野利用", it.kev ? "是" + (it.ransomware ? "（已用于勒索）" : "") : "否");
+        kv("EPSS", it.epss === null ? "-" : String(it.epss));
+        kv("加入日期", it.added || "-");
+      }
+      out("");
+      out("  ExploitDB（" + r.exp.length + " 条）：");
+      for (const e of r.exp.slice(0, 10)) out("    " + e.id + " · " + e.type + "/" + e.platform + " · " + e.file);
+      if (r.exp.length === 0) out("    （无）");
+      out("  GitHub PoC（" + r.poc.length + " 个）：");
+      for (const x of r.poc.slice(0, 10)) out("    " + x.name + " · " + x.url);
+      if (r.poc.length === 0) out("    （无）");
+      return;
+    }
+    const r = await intel.cvesOfProduct(target, Number(flag("limit", 15)));
+    if (has("json")) return out(JSON.stringify(r, null, 2));
+    head("按产品查：" + target);
+    if (r.items.length === 0) {
+      out("  本地库没有该产品带武器的记录。");
+      out("  可能原因：产品名写法不同（试 mp intel cve HTTP Server），或该产品确实没有公开武器。");
+      return;
+    }
+    for (const it of r.items) {
+      const arms = [];
+      if (it.edbCount) arms.push("EXP " + it.edbCount);
+      if (it.pocCount) arms.push("PoC " + it.pocCount);
+      if (it.kev) arms.push("KEV");
+      if (it.epss !== null) arms.push("EPSS " + it.epss.toFixed(3));
+      out("  " + it.cve.padEnd(16) + (it.product || "").padEnd(18) + arms.join(" / "));
+      out("    " + it.name.slice(0, 90));
+    }
+    return;
+  }
+
+  if (sub === "brief") {
+    const text = rest.slice(1).filter((x) => !x.startsWith("--")).join(" ");
+    if (!text) {
+      out("用法: mp intel brief '<nmap 输出>' [--online]");
+      process.exitCode = 2;
+      return;
+    }
+    const r = await intel.buildIntelBriefing({ text, online: has("online") });
+    if (!r.text) {
+      out("没有识别到产品指纹，或各层情报均无命中。");
+      return;
+    }
+    out(r.text);
+    out("");
+    kv("KEV 命中", String(r.kevHits));
+    kv("NVD 命中", String(r.nvdHits));
+    kv("数据源", r.sources.join(" / ") || "-");
+    return;
+  }
+
+  // status
+  const st = intel.intelStatus();
+  head("漏洞情报层");
+  kv("总开关", st.enabled ? "开（MP_INTEL=0 可关）" : "关");
+  kv("KEV 可用", st.kev.available ? "是" : "否 —— 跑 mp intel refresh");
+  if (st.kev.available) {
+    kv("KEV 条数", String(st.kev.count));
+    kv("KEV 版本", st.kev.version || "-");
+    kv("KEV 新鲜度", (st.kev.ageHours ?? "?") + " 小时前" + (st.kev.stale ? "（超 24h，建议 refresh）" : ""));
+    kv("KEV 路径", st.kev.path);
+  }
+  kv("NVD", st.nvd.enabled ? "开（缓存 " + st.nvd.cachedQueries + " 次查询）" : "关（MP_NVD=0）");
+  out("");
+  out("  用法: mp intel refresh [--force]            拉 KEV（24h 内自动跳过）");
+  out("        mp intel lookup --product httpd      按产品查在野利用");
+  out("        mp intel lookup --cve CVE-2021-42013");
+  out("        mp intel check '<nmap 文本>'          只看指纹识别");
+  out("        mp intel brief '<nmap 文本>' [--online]  完整情报简报");
+}
 async function cmdScope() {
   const scope = await import("../ops/scope.mjs");
   const sub = rest[0] || "show";
@@ -2146,6 +2560,7 @@ const table = {
   ui: cmdUi,
   scope: cmdScope,
   limits: cmdLimits,
+  intel: cmdIntel,
   drill: cmdDrill,
   adapt: cmdAdapt,
   controls: cmdControls,
