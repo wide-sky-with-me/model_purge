@@ -1,3 +1,25 @@
+# 0.7.1 — 2026-11-23
+
+修正 v0.7.0 里一处说过头的行为。
+
+## /api/intel/scan/start 的 need-ack 现在也回 plan
+
+v0.7.0 的 CHANGELOG 写「缺 ack 返 400 need-ack 但仍回 plan」——
+对 `/api/intel/scan` 成立，对 `/scan/start` **不成立**（那个分支只回 reason）。
+是同一个闸门的两个入口给出不同信息，属于该修的不一致。
+
+修法：把 ack 检查从 `opts` 构造之前挪到之后，need-ack 时用同一套选项算出 plan 一起回。
+
+```
+$ node /tmp/check-scan-route.mjs
+scan dry-run ok: true | picked: 15 | scope: local
+无 ack 的 start: 400 need-ack | 仍回 plan: true
+```
+
+全量 299 通过 / 0 失败。
+
+---
+
 # 0.7.0 — 2026-11-23
 
 情报面板补齐三块：定向扫描 / 按目标反查 / 维护。

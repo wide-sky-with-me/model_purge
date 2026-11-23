@@ -2233,9 +2233,6 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         try {
           const body = await readBody(req);
           if (!body.target) return send(res, 400, { ok: false, reason: "no-target" });
-          if (body.confirm === true && String(body.ack || "") !== "I am authorized") {
-            return send(res, 400, { ok: false, reason: "need-ack" });
-          }
           const csv = (v) => String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
           const opts = {
             target: String(body.target),
@@ -2252,6 +2249,11 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
             limit: Number(body.limit) || 40,
             timeoutMs: (Number(body.timeoutSec) || 180) * 1000,
           };
+          // 与 /api/intel/scan 对齐：缺 ack 时也把 plan 一起回，让人看见到底会跑哪些模板。
+          if (body.confirm === true && String(body.ack || "") !== "I am authorized") {
+            const planScan = await import("../ops/intel-scan.mjs");
+            return send(res, 400, { ok: false, reason: "need-ack", plan: await planScan.planScan(opts) });
+          }
           const id = "isc_" + Date.now().toString(36);
           const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
           intelScanJobs.set(id, job);
