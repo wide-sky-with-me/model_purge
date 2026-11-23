@@ -3600,7 +3600,10 @@
           ".mp-intel .dim{opacity:.6}",
           ".mp-intel .err{color:#e5534b}",
           ".mp-intel .detail{border:1px solid rgba(127,127,127,.22);border-radius:10px;padding:12px 14px;white-space:pre-wrap;line-height:1.5;max-height:300px;overflow:auto}",
-          ".mp-intel .chip{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(127,127,127,.16);font-size:11px;margin:0 6px 4px 0}"
+          ".mp-intel .chip{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(127,127,127,.16);font-size:11px;margin:0 6px 4px 0}",
+          ".mp-intel .sect{display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(127,127,127,.18);padding-top:14px;margin-top:4px}",
+          ".mp-intel .sect h3{margin:0;font-size:13px;font-weight:600}",
+          ".mp-intel .log{background:rgba(127,127,127,.08);border-radius:8px;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;max-height:220px;overflow:auto;white-space:pre-wrap}"
         ].join("");
         var el = document.createElement("style");
         el.id = "mp-intel-css";
@@ -3611,6 +3614,17 @@
       function mpIntelGet(path, cb) {
         fetch(INTEL_BASE + path, { headers: { accept: "application/json" }, cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : { ok: false, error: "HTTP " + r.status }; })
+          .then(cb)
+          .catch(function (e) { cb({ ok: false, error: String((e && e.message) || e) }); });
+      }
+
+      function mpIntelPost(path, body, cb) {
+        fetch(INTEL_BASE + path, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify(body || {})
+        })
+          .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
           .then(cb)
           .catch(function (e) { cb({ ok: false, error: String((e && e.message) || e) }); });
       }
@@ -3633,6 +3647,28 @@
         var s10 = useState(""), err = s10[0], setErr = s10[1];
         var s11 = useState(false), searched = s11[0], setSearched = s11[1];
 
+        // ── 定向扫描 ──
+        var t1 = useState(""), target = t1[0], setTarget = t1[1];
+        var t2 = useState(false), dast = t2[0], setDast = t2[1];
+        var t3 = useState(false), oast = t3[0], setOast = t3[1];
+        var t4 = useState(false), ack = t4[0], setAck = t4[1];
+        var t5 = useState(40), scanLimit = t5[0], setScanLimit = t5[1];
+        var t6 = useState(""), scanLog = t6[0], setScanLog = t6[1];
+        var t7 = useState(false), scanning = t7[0], setScanning = t7[1];
+        var t8 = useState(null), scanPlan = t8[0], setScanPlan = t8[1];
+        var t9 = useState([]), findings = t9[0], setFindings = t9[1];
+
+        // ── 按目标反查 ──
+        var u1 = useState(""), lookupTarget = u1[0], setLookupTarget = u1[1];
+        var u2 = useState(null), lookupRes = u2[0], setLookupRes = u2[1];
+
+        // ── 维护 ──
+        var m1 = useState(false), offline = m1[0], setOffline = m1[1];
+        var m2 = useState(""), maintLog = m2[0], setMaintLog = m2[1];
+        var m3 = useState(""), maintBusy = m3[0], setMaintBusy = m3[1];
+
+        var esRef = { current: null };
+
         function loadStatus() {
           mpIntelGet("/api/intel/status", function (r) {
             if (r && r.ok) { setSt(r); setErr(""); }
@@ -3643,6 +3679,7 @@
         useEffect(function () {
           ensureIntelStyle();
           loadStatus();
+          return function () { if (esRef.current) { try { esRef.current.close(); } catch (e) {} } };
         }, []);
 
         function doSearch() {
@@ -3664,6 +3701,88 @@
           mpIntelGet("/api/intel/cve?cve=" + encodeURIComponent(id), function (r) {
             if (r && r.ok) setDetail({ item: r.item, arms: r.arms, templates: r.templates });
             else setDetail({ error: (r && r.error) || "读取失败" });
+          });
+        }
+
+        // 所有长任务（扫描 / 构建 / 同步）共用一个 SSE 通道：id 由各自的 /start 返回
+        function follow(jobId, append, onDone) {
+          if (esRef.current) { try { esRef.current.close(); } catch (e) {} }
+          var es = new EventSource(INTEL_BASE + "/api/intel/scan/stream?id=" + encodeURIComponent(jobId));
+          esRef.current = es;
+          es.onmessage = function (ev) {
+            var e;
+            try { e = JSON.parse(ev.data); } catch (x) { return; }
+            if (e.phase === "closed") { try { es.close(); } catch (x) {} esRef.current = null; if (onDone) onDone(); return; }
+            if (e.phase === "log") append(String(e.line || ""));
+            else if (e.phase === "planning" || e.phase === "planned") append("[计划] 命中 " + ((e.plan && e.plan.counts && e.plan.counts.picked) || "?") + " 个模板");
+            else if (e.phase === "running") append("[执行] 开始扫描");
+            else if (e.phase === "finding") append("[命中] " + (e.finding && (e.finding.templateId || e.finding.templateID || e.finding.id) || "?"));
+            else if (e.phase === "error") { append("[错误] " + (e.error || "")); }
+            else if (e.phase === "done") {
+              append("[完成]");
+              if (e.result) {
+                if (e.result.findings) setFindings(e.result.findings);
+                if (e.result.plan) setScanPlan(e.result.plan);
+                if (e.result.output) append(e.result.output);
+              }
+            }
+          };
+          es.onerror = function () { append("[流] 连接中断"); };
+        }
+
+        function runScan(confirm) {
+          if (!target) { setScanLog("先填目标"); return; }
+          if (confirm && !ack) { setScanLog("真跑需要先勾选「我确认已获授权」"); return; }
+          setScanning(true); setFindings([]); setScanPlan(null);
+          setScanLog(confirm ? "启动真跑…" : "生成计划…");
+          var body = {
+            target: target, dast: dast, oast: oast, limit: scanLimit,
+            confirm: confirm, ack: confirm ? "I am authorized" : ""
+          };
+          mpIntelPost("/api/intel/scan/start", body, function (j) {
+            if (!j || !j.ok) { setScanning(false); setScanLog("未启动：" + ((j && (j.reason || j.error)) || "")); return; }
+            follow(j.id, function (line) { setScanLog(function (prev) { return (prev + "\n" + line).slice(-8000); }); },
+              function () { setScanning(false); setAck(false); loadStatus(); });
+          });
+        }
+
+        function planOnly() {
+          if (!target) { setScanLog("先填目标"); return; }
+          setScanLog("规划中…");
+          mpIntelPost("/api/intel/scan", { target: target, dast: dast, oast: oast, limit: scanLimit }, function (r) {
+            if (!r || !r.ok) { setScanLog("规划失败：" + ((r && (r.reason || r.note || r.error)) || "")); return; }
+            setScanPlan(r.plan || null);
+            var c = (r.plan && r.plan.counts) || {};
+            var lines = [
+              "作用域: " + ((r.plan && r.plan.verdict && r.plan.verdict.class) || "-"),
+              "匹配模板: " + (c.picked || 0) + (c.capped ? "（已截到上限）" : ""),
+              "严重度: " + Object.keys(c.bySev || {}).map(function (k) { return k + ":" + c.bySev[k]; }).join(" · "),
+            ];
+            if (c.skippedByOast && c.skippedByOast.count) {
+              lines.push("因未开 OAST 跳过: " + c.skippedByOast.count + " 个（盲漏洞需要 OAST）");
+            }
+            lines.push("");
+            lines.push("命令: " + (r.command || "-"));
+            setScanLog(lines.join("\n"));
+          });
+        }
+
+        function runLookup() {
+          if (!lookupTarget) return;
+          setLookupRes({ loading: true });
+          mpIntelGet("/api/intel/target?target=" + encodeURIComponent(lookupTarget), function (r) {
+            setLookupRes(r && r.ok ? r : { error: (r && r.error) || "查询失败", items: [] });
+          });
+        }
+
+        function runMaintain(which) {
+          setMaintBusy(which); setMaintLog(which === "build" ? "构建中…" : "同步中…");
+          var path = which === "build" ? "/api/intel/build/start" : "/api/intel/sync/start";
+          var body = which === "build" ? { confirm: true, offline: offline } : { dryRun: false };
+          mpIntelPost(path, body, function (j) {
+            if (!j || !j.ok) { setMaintBusy(""); setMaintLog("未启动：" + ((j && (j.reason || j.error)) || "")); return; }
+            follow(j.id, function (line) { setMaintLog(function (prev) { return (prev + "\n" + line).slice(-8000); }); },
+              function () { setMaintBusy(""); loadStatus(); });
           });
         }
 
@@ -3694,10 +3813,7 @@
             ["实测命中", st && st.hits ? mpNum(st.hits.total) : "-"]
           ];
           kpis = h("div", { className: "kpis" }, defs.map(function (d, i) {
-            return h("div", { className: "kpi", key: i },
-              h("b", null, d[1]),
-              h("span", null, d[0])
-            );
+            return h("div", { className: "kpi", key: i }, h("b", null, d[1]), h("span", null, d[0]));
           }));
         }
 
@@ -3733,9 +3849,7 @@
         if (rows.length > 0) {
           table = h("table", null,
             h("thead", null, h("tr", null,
-              ["CVE", "产品", "在野", "EXP", "PoC", "模板", "EPSS", "命中"].map(function (t, i) {
-                return h("th", { key: i }, t);
-              })
+              ["CVE", "产品", "在野", "EXP", "PoC", "模板", "EPSS", "命中"].map(function (t, i) { return h("th", { key: i }, t); })
             )),
             h("tbody", null, rows.map(function (it, i) {
               return h("tr", { key: it.cve || i, onClick: function () { openCve(it.cve); } },
@@ -3779,7 +3893,94 @@
           );
         }
 
-        return h("div", { className: "mp-intel" }, head, kpis, searchRow, table, detailNode);
+        // ── 定向扫描区块 ──
+        var scanSect = h("div", { className: "sect" },
+          h("h3", null, "定向扫描 ", h("span", { className: "dim", style: { fontWeight: 400 } }, "nuclei · DAST 与 OAST 是两个独立开关")),
+          h("div", { className: "row" },
+            h("input", {
+              type: "text", value: target, placeholder: "http://127.0.0.1:8080/product?id=1（DAST 需要带参数）",
+              style: { flex: "1 1 420px" },
+              onChange: function (e) { setTarget(e.target.value); }
+            }),
+            h("label", { className: "row", style: { gap: 4 } },
+              h("input", { type: "checkbox", checked: dast, onChange: function (e) { setDast(e.target.checked); } }),
+              h("span", { className: "dim" }, "DAST（注入载荷）")
+            ),
+            h("label", { className: "row", style: { gap: 4 } },
+              h("input", { type: "checkbox", checked: oast, onChange: function (e) { setOast(e.target.checked); } }),
+              h("span", { className: "dim" }, "OAST（带外回调）")
+            ),
+            h("select", { value: String(scanLimit), onChange: function (e) { setScanLimit(Number(e.target.value) || 40); } },
+              [10, 20, 40, 100].map(function (n) { return h("option", { key: n, value: String(n) }, n + " 个模板"); })
+            )
+          ),
+          h("div", { className: "row" },
+            h("label", { className: "row", style: { gap: 4 } },
+              h("input", { type: "checkbox", checked: ack, onChange: function (e) { setAck(e.target.checked); } }),
+              h("span", { className: "dim" }, "我确认已获授权（真跑必填）")
+            ),
+            h("button", { onClick: planOnly, disabled: scanning }, "只规划"),
+            h("button", { className: "primary", onClick: function () { runScan(true); }, disabled: scanning || !ack },
+              scanning ? "扫描中…" : "真跑扫描"),
+            scanPlan ? h("span", { className: "dim" }, "作用域 " + ((scanPlan.verdict && scanPlan.verdict.class) || "-") +
+              " · 模板 " + ((scanPlan.counts && scanPlan.counts.picked) || 0)) : null
+          ),
+          scanLog ? h("div", { className: "log" }, scanLog) : null,
+          findings.length ? h("table", null,
+            h("thead", null, h("tr", null, ["模板", "严重度", "命中点"].map(function (t, i) { return h("th", { key: i }, t); }))),
+            h("tbody", null, findings.map(function (f, i) {
+              return h("tr", { key: i },
+                h("td", { className: "mono" }, f.templateId || f.templateID || "?"),
+                h("td", null, f.severity || "—"),
+                h("td", { className: "mono" }, f.matchedAt || f.matchedUrl || "—")
+              );
+            }))
+          ) : null
+        );
+
+        // ── 反查区块 ──
+        var lookupSect = h("div", { className: "sect" },
+          h("h3", null, "按目标反查 ", h("span", { className: "dim", style: { fontWeight: 400 } }, "从资产库取该目标全部发现，回填成完整情报")),
+          h("div", { className: "row" },
+            h("input", {
+              type: "text", value: lookupTarget, placeholder: "http://127.0.0.1:8080",
+              style: { flex: "1 1 380px" },
+              onChange: function (e) { setLookupTarget(e.target.value); },
+              onKeyDown: function (e) { if (e.key === "Enter") runLookup(); }
+            }),
+            h("button", { onClick: runLookup }, "反查")
+          ),
+          lookupRes && lookupRes.loading ? h("div", { className: "sub" }, "查询中…") : null,
+          lookupRes && lookupRes.error ? h("div", { className: "err" }, lookupRes.error) : null,
+          lookupRes && lookupRes.items && lookupRes.items.length ? h("table", null,
+            h("thead", null, h("tr", null, ["CVE", "标题", "严重度", "在野"].map(function (t, i) { return h("th", { key: i }, t); }))),
+            h("tbody", null, lookupRes.items.map(function (x, i) {
+              return h("tr", { key: i },
+                h("td", { className: "mono" }, x.cve || "—"),
+                h("td", null, x.title || x.templateId || "—"),
+                h("td", null, x.severity || "—"),
+                h("td", null, x.kev ? "KEV" : "—")
+              );
+            }))
+          ) : (lookupRes && !lookupRes.loading && !lookupRes.error ? h("div", { className: "sub" }, "该目标在资产库里没有发现。") : null)
+        );
+
+        // ── 维护区块 ──
+        var maintSect = h("div", { className: "sect" },
+          h("h3", null, "维护 ", h("span", { className: "dim", style: { fontWeight: 400 } }, "构建会覆盖本地库，需二次确认")),
+          h("div", { className: "row" },
+            h("label", { className: "row", style: { gap: 4 } },
+              h("input", { type: "checkbox", checked: offline, onChange: function (e) { setOffline(e.target.checked); } }),
+              h("span", { className: "dim" }, "用缓存源文件（离线）")
+            ),
+            h("button", { onClick: function () { runMaintain("build"); }, disabled: !!maintBusy }, "构建情报库"),
+            h("button", { onClick: function () { runMaintain("sync"); }, disabled: !!maintBusy }, "云同步"),
+            maintBusy ? h("span", { className: "dim" }, maintBusy === "build" ? "构建中…" : "同步中…") : null
+          ),
+          maintLog ? h("div", { className: "log" }, maintLog) : null
+        );
+
+        return h("div", { className: "mp-intel" }, head, kpis, searchRow, table, detailNode, scanSect, lookupSect, maintSect);
       }
 
       function safeSlotInject(ctx, slotName, registerFn) {

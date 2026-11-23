@@ -1,3 +1,49 @@
+# 0.7.0 — 2026-11-23
+
+情报面板补齐三块：定向扫描 / 按目标反查 / 维护。
+
+## 搬了什么
+
+| 区块 | 端到端路径 |
+|---|---|
+| 定向扫描 | POST `/api/intel/scan/start` → `/api/intel/scan/stream?id=`（SSE） |
+| 只规划 | POST `/api/intel/scan`（dry-run，回 plan + 拼好的命令） |
+| 按目标反查 | GET `/api/intel/target?target=`（资产库发现 + 回填情报） |
+| 构建 / 云同步 | POST `/api/intel/build/start` / `sync/start` → 同一条 SSE |
+
+三块共用一条 SSE 通道（服务端所有长任务都写进同一个 job 表），所以客户端只实现一次
+`follow(jobId)`。
+
+## 危险动作的闸门
+
+网页上误点一次就会对目标发攻击载荷，所以真跑要求两件事同时成立：
+
+1. 勾选「我确认已获授权」（未勾时按钮 `disabled`）
+2. 点击后前端才把 `ack: "I am authorized"` 放进请求体
+
+服务端还有第三道：`confirm !== true` 就只规划；`confirm` 但 `ack` 不对 → 400 `need-ack`，
+但会把 plan 一起返回（让人看见到底会跑哪些模板）。
+
+## SSE 必须单独验
+
+`plugin/web-bridge.mjs` 用 `{kind:"prefix", path:"/model-purge/workbench"}` 把整个控制台挂进宿主。
+**prefix 那层如果把响应缓冲了，进度就不会边跑边出**，用户看到的是「卡住 → 一次性蹦出来」。
+
+新增 `test/intel-stream-bridge.test.mjs`：按桥的形状起一个真 http 服务，prexif 挂载
+`createUiHandler`，POST 一个 job，再读 `text/event-stream`，断言逐帧 `data:` 且最后一帧必须是
+`closed`。用 `sync/start`（没有 base 时立即 skipped）当载体，不打任何目标。
+
+## 测试
+
+- 新增 bridge SSE：1 条
+- 情报页区块：扫描/反查/维护三块文案 + 未授权时按钮 disabled
+- 顺手修了测试桩的一个假阴性：哑 react 的 `createElement` 丢掉 children，
+  导致「页面上有没有这段文案」永远查不到（箭头函数没有 arguments，改成 rest 参数）
+
+全量 299 通过 / 0 失败。
+
+---
+
 # 0.6.0 — 2026-11-23
 
 情报库做进 DSH 界面，不再需要单独起控制台。

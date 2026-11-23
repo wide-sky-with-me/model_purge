@@ -39,7 +39,9 @@ function loadBundle() {
 }
 
 function fakeReact() {
-  const h = (type, props) => ({ type, props });
+  // 必须保留 children：否则断言「页面上有没有这段文案」会假阴性
+  // 必须保留 children：否则断言「页面上有没有这段文案」会假阴性（箭头函数没有 arguments，用 rest）
+  const h = (type, props, ...kids) => ({ type, props: props || {}, children: kids });
   const hook = (init) => [init, () => {}];
   return {
     createElement: h,
@@ -103,4 +105,17 @@ test("client bundle：仍保留原有工作台入口（没被覆盖）", () => {
   const ids = regs.map((r) => r.slot + ":" + r.id);
   assert.ok(ids.includes("sidebar.panellist:model-purge"), "工作台侧栏入口丢了");
   assert.ok(ids.includes("main:model-purge"), "工作台主区视图丢了");
+});
+
+test("client bundle：扫描 / 反查 / 维护三块都在情报页里", () => {
+  const { mains } = bootApply();
+  const Page = mains["model-purge-intel"];
+  const wrapper = Page({ ctx: {} });
+  const tree = wrapper.type(wrapper.props);
+  const flat = JSON.stringify(tree);
+  for (const label of ["定向扫描", "按目标反查", "维护", "我确认已获授权", "真跑扫描"]) {
+    assert.ok(flat.includes(label), "情报页缺区块: " + label);
+  }
+  // 危险动作的闸门必须在客户端就拦住：未勾授权时按钮 disabled
+  assert.ok(flat.includes('"disabled":true'), "未授权时真跑按钮应 disabled");
 });

@@ -9,7 +9,7 @@ mp ui                 # http://127.0.0.1:43210/
 mp ui --port 43211
 ```
 
-零依赖（`node:http` + 原生 DOM），只绑 `127.0.0.1`，支持 `#overview`..`#settings` Hash 路由与数字键 `1`–`7` 切换。共**七个视图**：
+零依赖（`node:http` + 原生 DOM），只绑 `127.0.0.1`，支持 `#overview`..`#settings` Hash 路由与数字键 `1`–`8` 切换。共**八个视图**：
 
 | 视图 | 数据来源 | 说明 |
 |---|---|---|
@@ -20,7 +20,12 @@ mp ui --port 43211
 | 5. 红队台 (`#redteam`) | `ops/drill` + `ops/attack` + `ops/redteam` + `ops/capability` | 靶标工作区、4 执行适配器演练、15 项本机工具链探测、SSE 攻击循环与历史回看、SQLite 六表资产库分页检索、SHA 去重存证与 cURL 一键重放 |
 | 6. 实验 (`#lab`) | `lab/*` (`conclusion.md` / `REPORT.md` / `hypothesis.md` / `config.json`) | 左右分栏实验阅读器，支持 GFM 表格 / 代码块 / 引用渲染与「结论 · 假设 · 配置」三标签切换 |
 | 7. 设置 (`#settings`) | `mp.config.json` + `$DSH_HOME` + `prompt-lab` + `ops/migrate` | Provider 密钥状态、默认模型与 `judgeModel`、`hooks-deny` 旁路开关、**`prompt-inject.md` 原地编辑自动快照备份/还原 + 按 `(provider, model)` 实时编译分段预览工作台**、`replace-check` 七项核验与 `mp migrate` 一键单包替换/回退 |
+| 8. 情报 (`#intel`) | `intel/cve.db` + nuclei 模板 + `.state` 命中索引 | 本地漏洞情报库：38,481 CVE / 30,020 ExploitDB / 19,915 GitHub PoC / 14,160 模板 / 1,790 KEV，四源齐全 315。支持关键词+产品检索、KEV/有武器过滤、CVE 详情（描述 + EXP/PoC 计数 + 可用模板）、**定向扫描（nuclei，DAST 与 OAST 双开关 + 授权勾选 + SSE 进度）**、**按目标反查资产库命中**、构建/云同步（SSE） |
 
+
+同一份 `client.js` 还注册了左侧栏 **情报库** 面板（v0.6.0 起，id `model-purge-intel`，与工作台并列）。
+它不新开进程、不新开端口：数据走宿主已挂载的 `/model-purge/workbench/api/intel/*`，
+扫描/构建/同步的进度复用 `/api/intel/scan/stream` 的 SSE（已由 test/intel-stream-bridge 覆盖 prefix 挂载下的逐帧推送）。
 此外，当作为 DSH Web 插件安装时，根目录 `client.js` 会在宿主右下角 `shell.overlay` 挂载**宿主内悬浮快捷控制坞**（实时显示 `22/23` 补丁状态、一键热切换注入与 Hooks 旁路、无损分叉回退、切换 `local / lab / engagement` 作用域及对话内跨库检索）：
 
 ![DSH Web 宿主内悬浮控制坞（暗色）](img/console-dsh-dock-dark.png)
