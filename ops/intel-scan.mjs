@@ -53,23 +53,51 @@ export function readOastConfig() {
   }
   // 文件存在但坏了就抛：静默当作「没配」会让调用方悄悄回落到公共池。
   const j = JSON.parse(text);
-  return { server: String(j.server || ""), token: String(j.token || ""), path: fp, found: true };
+  // ssh / key / unit 是 rotate 用的远端信息；老文件里没有就是空串。
+  return {
+    server: String(j.server || ""),
+    token: String(j.token || ""),
+    ssh: String(j.ssh || ""),
+    key: String(j.key || ""),
+    unit: String(j.unit || ""),
+    path: fp,
+    found: true,
+  };
 }
 
-export function writeOastConfig({ server = "", token = "" } = {}) {
+export function writeOastConfig({ server = "", token = "", ssh = "", key = "", unit = "" } = {}) {
   const fp = oastConfigPath();
+  const out = {};
+  // 空值不落盘：文件里只留真的有内容的字段，读的时候缺省就是空串。
+  for (const [k, v] of Object.entries({ server, token, ssh, key, unit })) {
+    if (String(v) !== "") out[k] = String(v);
+  }
   fs.mkdirSync(path.dirname(fp), { recursive: true });
-  fs.writeFileSync(fp, JSON.stringify({ server: String(server), token: String(token) }, null, 2) + "\n", { mode: 0o600 });
+  fs.writeFileSync(fp, JSON.stringify(out, null, 2) + "\n", { mode: 0o600 });
   return { ok: true, path: fp };
 }
 
-export function resolveOast({ server = "", token = "" } = {}) {
+/** 只改给定字段，其余保留。mp intel oast set 用它，避免改 server 时把 ssh 配置冲掉。 */
+export function updateOastConfig(patch = {}) {
+  const cur = readOastConfig();
+  const next = { server: cur.server, token: cur.token, ssh: cur.ssh, key: cur.key, unit: cur.unit };
+  for (const k of ["server", "token", "ssh", "key", "unit"]) {
+    if (patch[k] !== undefined) next[k] = String(patch[k]);
+  }
+  return writeOastConfig(next);
+}
+
+export function resolveOast({ server = "", token = "", ssh = "", key = "", unit = "" } = {}) {
   const file = readOastConfig();
   const envServer = process.env.MP_OAST_SERVER || "";
   const envToken = process.env.MP_OAST_TOKEN || "";
   return {
     server: server || envServer || file.server || "",
     token: token || envToken || file.token || "",
+    // 远端信息只从文件/参数来（没有对应的 env）
+    ssh: ssh || file.ssh || process.env.MP_OAST_SSH || "",
+    key: key || file.key || process.env.MP_OAST_SSH_KEY || "",
+    unit: unit || file.unit || process.env.MP_OAST_UNIT || "",
     source: server ? "flag" : envServer ? "env" : file.server ? "file" : "none",
     path: file.path,
   };

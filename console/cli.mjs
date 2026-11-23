@@ -25,7 +25,11 @@ function flag(name, fallback = undefined) {
   const i = rest.indexOf("--" + name);
   if (i === -1) return fallback;
   const next = rest[i + 1];
-  return next && !next.startsWith("--") ? next : true;
+  // 空串要原样返回：以前 next 为 "" 时落到 true，
+  // 于是 --token "" 会把配置写成 "true"（踩过）。
+  // 只有「后面没有值」或「后面跟着另一个 flag」才算布尔存在。
+  if (next === undefined || next.startsWith("--")) return true;
+  return next;
 }
 const has = (name) => rest.includes("--" + name);
 
@@ -813,18 +817,27 @@ async function cmdIntel() {
     const action = (rest[1] || "show").toLowerCase();
 
     if (action === "set") {
-      const server = flag("server", "");
-      const token = flag("token", "");
-      if (!server) {
+      // 只提交**真正给过**的字段：flag() 的默认空串不能被当成「设成空」，
+      // 否则 set --ssh ... 会把 server/token 一起冲掉（踩过）。
+      const patch = {};
+      for (const k of ["server", "token", "ssh", "key", "unit"]) {
+        if (has(k)) {
+          const v = flag(k, "");
+          patch[k] = typeof v === "string" ? v : "";
+        }
+      }
+      if (Object.keys(patch).length === 0) {
         out("用法: mp intel oast set --server http://oast.example.com:8080 [--token <t>]");
+        out("      [--ssh yhr@host] [--key ~/.ssh/x.pem] [--unit /etc/systemd/system/interactsh.service]");
         process.exitCode = 2;
         return;
       }
-      const w = oastMod.writeOastConfig({ server, token });
+      const w = oastMod.updateOastConfig(patch);
       head("OAST 配置已写入");
       kv("文件", w.path);
-      kv("server", server);
-      kv("token", token ? token.slice(0, 4) + "…（" + token.length + " 字符）" : "（无）");
+      for (const [k, v] of Object.entries(patch)) {
+        kv(k, k === "token" && v ? v.slice(0, 4) + "…（" + v.length + " 字符）" : (v || "（已清空）"));
+      }
       out("");
       out("  该文件已在 .gitignore 里，不进版本库；权限 0600。");
       out("  验证: mp intel oast test");
@@ -855,6 +868,89 @@ async function cmdIntel() {
         { stdio: "inherit" },
       );
       process.exitCode = r.status === 0 ? 0 : 1;
+      return;
+    }
+
+    if (action === "rotate") {
+      const cfg = oastMod.resolveOast({});
+      const ssh = flag("ssh", "") || cfg.ssh;
+      const key = flag("key", "") || cfg.key;
+      const unit = flag("unit", "") || cfg.unit || "/etc/systemd/system/interactsh.service";
+      const { buildRotatePlan, rotateOastToken } = await import("../ops/oast-rotate.mjs");
+      const plan = buildRotatePlan({ ssh, key, unit, server: cfg.server, token: "pending" });
+      head("OAST token 轮换");
+      kv("server", cfg.server || "（未配置）");
+      kv("ssh", ssh || "（未配置）");
+      kv("key", key || "（用 ssh 默认身份）");
+      kv("unit", unit);
+      if (!plan.ok) {
+        out("");
+        kv("缺配置", plan.missing.join("、"));
+        out("  " + plan.note);
+        process.exitCode = 2;
+        return;
+      }
+      out("");
+      out("  将依次执行：");
+      for (const step of plan.steps) out("    - " + step);
+      out("");
+      const dry = !has("yes");
+      if (dry) {
+        out("  加 --yes 真执行；有任务在跑会拒绝（加 --force 可强制）。");
+        return;
+      }
+
+      const { spawnSync } = await import("node:child_process");
+      const runRemote = (script) => {
+        const args = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new"];
+        if (key) args.push("-i", key);
+        args.push(ssh, "bash -s");
+        const p = spawnSync("ssh", args, { input: script, encoding: "utf8", timeout: 180000 });
+        return { ok: p.status === 0, stdout: p.stdout || "", stderr: (p.stderr || "") + (p.error ? String(p.error.message) : ""), code: p.status };
+      };
+      const verify = (server, token) => {
+        const p = spawnSync(process.execPath, [
+          "scripts/oast-selftest.mjs", "--server", server, "--token", token, "--wait", "25",
+        ], { encoding: "utf8", timeout: 240000 });
+        return { ok: p.status === 0, output: (p.stdout || "") + (p.stderr || "") };
+      };
+      const runningCheck = async () => {
+        const u = process.env.MP_UI_URL || "http://127.0.0.1:43210";
+        try {
+          const r = await fetch(u + "/api/intel/jobs");
+          const j = await r.json();
+          return { running: (j.jobs || []).filter((x) => x.status === "running").length };
+        } catch {
+          // 控制台没起时查不到，当作没有（rotate 本身不依赖控制台）
+          return { running: 0, unknown: true };
+        }
+      };
+      const r = await rotateOastToken({
+        server: cfg.server, ssh, key, unit,
+        force: has("force"),
+        runRemote, verify, runningCheck,
+        persist: (x) => oastMod.updateOastConfig({ server: x.server, token: x.token, ssh, key, unit }),
+      });
+      out("");
+      if (r.ok) {
+        kv("结果", "已轮换并通过自检");
+        kv("新 token", r.token.slice(0, 4) + "…（" + r.token.length + " 字符，已写入本机配置）");
+        kv("残留副本", r.cleaned ? "已清理 /tmp/oast-token.txt" : "清理失败（手工 rm）");
+        out("");
+        out("  判据：scripts/oast-selftest.mjs 5/5 已通过；再跑 mp intel oast test 复核。");
+        return;
+      }
+      kv("结果", "失败：" + (r.reason || ""));
+      if (r.running) kv("在跑任务", String(r.running));
+      if (r.rolledBack !== undefined) kv("已回滚", r.rolledBack ? "是（服务端已恢复旧 token，本机未改）" : "否");
+      if (r.stderr) kv("远端 stderr", r.stderr.split("\n").slice(-3).join(" / "));
+      if (r.verifyOutput) {
+        out("");
+        out("  自检输出（末尾）：");
+        for (const line of r.verifyOutput.split("\n").slice(-8)) out("    " + line);
+      }
+      if (r.note) { out(""); out("  " + r.note); }
+      process.exitCode = 1;
       return;
     }
 

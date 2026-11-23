@@ -479,6 +479,55 @@ mp intel oast test       # 跑 5 项自检，全绿才算可用
 
 ---
 
+### 6.4.1 换 token：只跑一条命令
+
+token 是对称共享口令，一个值存在三处（服务器 systemd unit、本机 `intel/oast.json`、
+历史上还有一份 `/tmp` 副本）。手改三步的失败模式是**静默失效**：
+nuclei 注册失败不会让扫描报错，只会让所有 OAST 模板不响，
+你看到的是一份「跑完了、没有盲漏洞」的报告。
+
+先说一次远端信息（只需一次，之后写进配置文件）：
+
+```bash
+mp intel oast set --ssh yhr@<host> --key ~/.ssh/x.pem \
+  --unit /etc/systemd/system/interactsh.service
+```
+
+然后：
+
+```bash
+mp intel oast rotate          # 只看计划，不动手
+mp intel oast rotate --yes    # 真执行
+```
+
+顺序是刻意的，不是随手排的：
+
+```
+改服务端并重启 → 用新 token 跑自检 → 通过才写本机配置 → 清 /tmp 残留
+                ↘ 不通过 → 用旧 token 回滚并重启，本机配置不动
+```
+
+反过来（先写本机）会在自检失败时把两边都留在不一致状态，还得再修一轮。
+
+**判据**是自检本身：`scripts/oast-selftest.mjs` 必须 5/5。实测一次完整轮换：
+
+```
+结果   已轮换并通过自检
+新 token  dd49…（48 字符，已写入本机配置）
+残留副本  已清理 /tmp/oast-token.txt
+
+# 负向对照：旧 token 再跑自检必须失败
+[FAIL] [1] register     → == 结果: OK 0 / FAIL 1 ==
+```
+
+负向对照那一步别省：只验新 token 能用，证明不了旧 token 已经作废。
+
+**什么时候别轮换**：有扫描在跑的时候。重启 interactsh 会清空在途注册，
+正在跑的 OAST 全部落空，DNS 也会断 1–2 秒。命令会先查
+`/api/intel/jobs`，有 running 就拒绝；要强制加 `--force`。
+
+---
+
 ## 6.5 一个容易误判的前提：验证注册要用带参数的 URL
 
 验收「nuclei 能不能注册到我的实例」时，**目标 URL 必须带参数**。

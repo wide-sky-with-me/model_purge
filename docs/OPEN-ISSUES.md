@@ -91,12 +91,6 @@ releases/20261105-http-trial/infra/Caddyfile.http-trial        <- 已追加（�
 那个 release 重新部署一次，追加的块就没了。
 **下一步**：写幂等钩子（部署后自动追加 + caddy reload），或并入那个项目的部署模板。
 
-### I-7 token 轮换没有一键命令
-
-现在要三步：改 systemd `ExecStart -t` → daemon-reload && restart → `mp intel oast set --token`。
-另外服务器上的 /tmp/oast-token.txt 属 root，本机那份属用户，权限语义不统一。
-**下一步**：`mp intel oast rotate`（ssh 改 unit + 重启 + 回写本地配置）。
-
 ### I-8 certbot 装了但没用上
 
 装了 2.9.0，因为没有可用证书，也没有 renewal 配置。

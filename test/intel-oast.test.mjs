@@ -144,3 +144,18 @@ test("runScan：dry-run 只规划，展示命令里 token 被遮掉", async () =
   // 遮成「前 4 字符 + …」：既能认出是哪把 token，又不泄漏可用凭证
   assert.match(out.command, /-itoken abcd…/);
 });
+
+test("oast：updateOastConfig 只改给定字段，不冲掉远端配置", async () => {
+  const { updateOastConfig, readOastConfig } = await import("../ops/intel-scan.mjs");
+  const fp = tmpCfg({ server: "http://a.example:8080", token: "tok", ssh: "yhr@host", unit: "/etc/u.service" });
+  withEnv({ MP_OAST_CONFIG: fp }, () => {
+    updateOastConfig({ token: "tok2" });
+    const c = readOastConfig();
+    assert.equal(c.token, "tok2");
+    assert.equal(c.ssh, "yhr@host", "改 token 不该冲掉 ssh");
+    assert.equal(c.unit, "/etc/u.service", "改 token 不该冲掉 unit");
+    // 空值不落盘
+    updateOastConfig({ ssh: "" });
+    assert.equal(readOastConfig().ssh, "");
+  });
+});

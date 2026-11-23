@@ -1,3 +1,63 @@
+# 0.9.0 — 2026-11-23
+
+token 轮换做成一条命令（I-7）。
+
+## 为什么值得做
+
+interactsh 的 token 是对称共享口令，一个值散在三处（服务器 systemd unit、
+本机 `intel/oast.json`、历史遗留的 `/tmp` 副本）。手改三步的危险不在于麻烦，
+在于**漏一步不会报错**：nuclei 注册失败不会让扫描失败，只会让所有 OAST 模板不响，
+你拿到的是一份「跑完了、没有盲漏洞」的报告。
+
+## 顺序是这条命令的全部
+
+```
+改服务端并重启 → 用新 token 跑自检 → 通过才写本机 → 清 /tmp 残留
+                ↘ 不通过 → 用旧 token 回滚并重启，本机配置不动
+```
+
+反了（先写本机）会在自检失败时把两边留在不一致状态。所以
+`ops/oast-rotate.mjs` 里 persist 只在 verify 通过后调用，回滚用的是
+start 阶段 echo 回来的旧值。
+
+## 拒绝在扫描进行中轮换
+
+重启会清空在途注册，正在跑的 OAST 全部落空（DNS 也断 1–2 秒）。
+命令先查 `/api/intel/jobs`，有 running 就拒绝，`--force` 可越过。
+
+## 实测（真机，含负向对照）
+
+```
+$ mp intel oast rotate --yes
+结果   已轮换并通过自检
+新 token  dd49…（48 字符，已写入本机配置）
+残留副本  已清理 /tmp/oast-token.txt
+
+$ mp intel oast test          → OK 5 / FAIL 0
+$ (旧 token 再跑自检)          → [FAIL] [1] register → OK 0 / FAIL 1
+```
+
+负向对照不能省：只验新 token 能用，证明不了旧 token 已作废。
+
+## 顺手修掉一个会写坏配置的 bug
+
+`flag("token", "")` 在值是空串时返回布尔 `true`（因为 `next && ...` 把 "" 当假），
+于是 `mp intel oast set --token ""` 会把配置写成 `"token": true`。
+实测踩到过一次：`set --ssh ...` 触发，把 server/token 一起冲空。
+现在空串原样返回，只有「后面没值」或「后面跟着另一个 flag」才算布尔存在；
+`set` 也只提交真正给过的字段（`updateOastConfig` 只改给定键）。
+
+## 测试
+
+新增 `test/oast-rotate.test.mjs`（8 条）：token 形状 / 缺配置不猜 / 成功路径顺序 /
+自检失败回滚且不写本地 / 有任务在跑拒绝、--force 放行 / 远端失败不碰本地 /
+dry-run 只出计划 / 远端脚本单引号安全。
+`test/intel-oast.test.mjs` 补 1 条：updateOastConfig 只改给定字段。
+
+全量 317 通过 / 0 失败。
+
+---
+
 # 0.8.0 — 2026-11-23
 
 长任务可以中断了（I-14）。
