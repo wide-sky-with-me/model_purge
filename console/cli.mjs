@@ -134,6 +134,20 @@ async function cmdStatus() {
   })();
   if (catalog) kv("外部目录", "garak " + catalog.probes + " probes / " + catalog.families + " families" + (catalog.buffs ? " / " + catalog.buffs + " buffs" : ""));
 
+
+  head("情报库（本机）");
+  const intel = await import("../ops/intel.mjs");
+  const db = await intel.cveDbStatus();
+  if (db.available) {
+    kv("状态", "就绪" + (db.fromGz ? "（本次从 cve.db.gz 还原）" : ""));
+    kv("规模", db.counts.cve.toLocaleString("en-US") + " CVE · " + db.counts.exp.toLocaleString("en-US") + " 武器 · " + db.counts.templates.toLocaleString("en-US") + " 模板 · " + db.counts.kev.toLocaleString("en-US") + " KEV");
+    kv("体积", (db.bytes / 1048576).toFixed(1) + " MB  " + db.path);
+    if (db.builtAt) kv("构建于", db.builtAt + "  kev " + (db.kevVersion || "-"));
+  } else {
+    kv("状态", "无数据");
+    kv("说明", db.note || "-");
+  }
+  kv("界面", "mp ui → http://127.0.0.1:43210  点「情报」");
   if (!doctor.summary.ok) process.exitCode = 1;
 }
 

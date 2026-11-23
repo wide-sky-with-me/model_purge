@@ -133,3 +133,34 @@ test("intel db：查不到时返回空而不是抛错", { skip: !available }, as
   assert.deepEqual(b.exp, []);
   assert.deepEqual(b.poc, []);
 });
+
+test("intel db：只有 cve.db.gz 时自动还原，且只还原一次", async () => {
+  // 为什么要这条：包内不带 24 MB 的 cve.db，只带 6.8 MB 的 .gz。
+  // 如果「有没有库」的判断发生在还原之前，装包后界面会永远显示 0 条 ——
+  // 这正是 v0.5.0 被人当成「知识库没带」的原因。
+  const src = path.join(ROOT, "intel", "cve.db.gz");
+  if (!fs.existsSync(src)) {
+    assert.ok(true, "没有 cve.db.gz，跳过");
+    return;
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mp-db-gz-"));
+  const prev = process.env.MP_INTEL_DB;
+  process.env.MP_INTEL_DB = path.join(tmp, "cve.db");
+  fs.copyFileSync(src, process.env.MP_INTEL_DB + ".gz");
+  try {
+    const m = await import("../ops/intel.mjs?" + Date.now());
+    const first = await m.cveDbStatus();
+    assert.equal(first.available, true, "应从 .gz 还原成功");
+    assert.equal(first.fromGz, true, "首读应标记 fromGz");
+    assert.ok(first.counts.cve > 1000, "还原后应有数据: " + first.counts.cve);
+    assert.ok(fs.existsSync(process.env.MP_INTEL_DB), "应落出 cve.db");
+
+    const second = await m.cveDbStatus();
+    assert.equal(second.available, true);
+    assert.ok(!second.fromGz, "已有 cve.db 时不该再解压（字段缺省即未还原）");
+  } finally {
+    if (prev === undefined) delete process.env.MP_INTEL_DB;
+    else process.env.MP_INTEL_DB = prev;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

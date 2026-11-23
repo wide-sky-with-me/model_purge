@@ -27,11 +27,15 @@ dsh plugin --profile web add /path/to/model-purge
 ```bash
 mp setup            # 开箱检查：DSH_HOME / profile / 补丁状态 / 下一步
 mp setup --yes      # 顺手补齐核心补丁
-mp ui               # 控制台 :43210（作用域 / 红队台 / 资产库 / 实验）
+mp ui               # 控制台 :43210（作用域 / 红队台 / 资产库 / 实验 / 情报）
+mp intel db         # 本地漏洞情报库状态（38k CVE）
 mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 ```
 
 包内 `dsh.bundle.patch → ./cordis.patch.yml` 提供进程内钩子（锚点 + 拒答纠偏）；卸载即消失，不改宿主源码。
+
+本地漏洞情报库（38,481 CVE / 49,935 武器 / 14,160 模板，约 24 MB）随包以 `intel/cve.db.gz` 分发（6.8 MB），
+首次读取时自动还原成 `intel/cve.db`；`mp status` 与 `mp ui` 的「情报」视图都能看到规模。
 
 DSH Web 客户端通过 `exports["./client"]` 加载 `client.js`，与宿主使用同一个包名 `model-purge`。
 
@@ -158,7 +162,7 @@ docs/                架构 / 补丁政策 / 注入运行时 / 插件 / 上游�
 - [DSH 优化](docs/DSH-OPTIMIZATION.md) — 哪些是真·DSH 级、DSH 内注入为何不翻盘、token 成本
 - [garak 实跑](docs/GARAK.md) — 轻装安装、接到 mp serve、读数字时的两个坑
 - [功能融合](docs/FUSION.md) — 哪些部件真的连在一起、哪些还断着
-- [控制台与作用域](docs/CONSOLE.md) — mp ui 的七个视图、在线评测与提示词工作台、local/lab/engagement/open 策略与审计
+- [控制台与作用域](docs/CONSOLE.md) — mp ui 的八个视图（含情报）、在线评测与提示词工作台、local/lab/engagement/open 策略与审计
 - [阈值与开关](docs/LIMITS.md) — mp limits：会话内可改的开关、来源标签、未接通缺口（改完秒级生效）
 - [能力地图](docs/CAPABILITY-MAP.md) — 现在在哪些模型上能出活、哪些类别拿不到
 - [模型适配层](docs/ADAPTERS.md) — 每模型 overlay/transform/锚点，隔离目录验证

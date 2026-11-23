@@ -22,6 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cacheDir = () => path.join(process.env.MP_STATE_DIR || path.join(ROOT, ".state"), "intel");
@@ -692,12 +693,41 @@ function dbPath() {
   return process.env.MP_INTEL_DB || path.join(ROOT, DB_REL);
 }
 
+/**
+ * 本地自解压：包内只带 cve.db.gz（6.5 MB），首次用到时还原成 cve.db。
+ *
+ * 为什么需要：知识库 24 MB 不进 git，但 npm 打包要能让新装的人直接看到数据。
+ * 之前只有 syncIntel（走网络）会 gunzip，包内带着 .gz 也没人解 —— 装完界面显示 0 条。
+ * 显式走 MP_INTEL_DB 时不动手：测试和多实例的路径归调用方管。
+ */
+function ensureDbFromGz(fp) {
+  if (fs.existsSync(fp)) return { restored: false };
+  // 只看「与库同目录」的 .gz：MP_INTEL_DB 指到别处时，那里没有 .gz 就什么都不做。
+  const gz = fp + ".gz";
+  if (!fs.existsSync(gz)) return { restored: false };
+  const { gunzipSync } = zlib;
+  const buf = gunzipSync(fs.readFileSync(gz));
+  const tmp = fp + ".tmp-" + process.pid;
+  fs.writeFileSync(tmp, buf);
+  fs.renameSync(tmp, fp);
+  return { restored: true, bytes: buf.length };
+}
+
 let _dbCache = null;
 let _dbPath = "";
+let _dbRestored = null;
 
 async function openDb() {
   const fp = dbPath();
   if (_dbCache && _dbPath === fp) return _dbCache;
+  if (!fs.existsSync(fp)) {
+    // 包内只有 .gz 的情况：就地还原一次，失败就当作没有库
+    try {
+      _dbRestored = ensureDbFromGz(fp);
+    } catch (e) {
+      _dbRestored = { restored: false, error: String((e && e.message) || e) };
+    }
+  }
   if (!fs.existsSync(fp)) return null;
   try {
     const { DatabaseSync } = await import("node:sqlite");
@@ -712,8 +742,23 @@ async function openDb() {
 /** 库状态。控制台 `mp intel db` 用。 */
 export async function cveDbStatus() {
   const fp = dbPath();
+  // 先尝试从同目录的 .gz 还原，再判断「有没有库」——顺序反了会让包内 .gz 永远用不上。
+  // fromGz 只反映**本次调用**是否还原过：模块级状态会让第二次读也报 true（测试抓到过）。
+  let restoredNow = false;
   if (!fs.existsSync(fp)) {
-    return { available: false, path: fp, note: "未构建 —— 跑 node scripts/build-intel.mjs" };
+    try {
+      const r = ensureDbFromGz(fp);
+      restoredNow = !!r.restored;
+      _dbRestored = r;
+    } catch (e) {
+      _dbRestored = { restored: false, error: String((e && e.message) || e) };
+    }
+  }
+  if (!fs.existsSync(fp)) {
+    const gzHint = fs.existsSync(fp + ".gz")
+      ? "（同目录有 cve.db.gz，但解压失败；可手动 gunzip）"
+      : " —— 跑 mp intel build，或 mp intel sync 从镜像拉取";
+    return { available: false, path: fp, note: "未构建" + gzHint };
   }
   const db = await openDb();
   if (!db) return { available: false, path: fp, note: "打开失败（node:sqlite 不可用？）" };
@@ -735,6 +780,7 @@ export async function cveDbStatus() {
       builtAt: meta.built_at || "",
       kevVersion: meta.kev_version || "",
       counts,
+      ...(restoredNow ? { fromGz: true } : {}),
     };
   } catch (e) {
     return { available: false, path: fp, note: String(e && e.message ? e.message : e) };

@@ -123,6 +123,12 @@ bootstrap-interactsh.sh 里 `VER` 与 `RELEASE_SHA256` 必须同步改，否则 
 `intel/cve.db`（38k CVE / 23 MB）在 .gitignore 里。新机器需要联网构建，或用 `--offline`
 加预置缓存（intel/.work/*.src）。
 
+### I-13 打包白名单里绝不能加 intel/oast.json
+
+`files` 现在带 `intel/cve.db.gz`（知识库，可分发）；但 `intel/oast.json` 存的是自建
+interactsh 的 token（谁能轮询回连记录），**不能进包**。加白名单时只加具体文件名，
+不要用 `intel/` 整目录。
+
 ---
 
 ## 四、复核清单（每次发布前跑一遍）
