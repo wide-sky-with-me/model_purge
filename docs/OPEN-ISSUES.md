@@ -129,12 +129,6 @@ bootstrap-interactsh.sh 里 `VER` 与 `RELEASE_SHA256` 必须同步改，否则 
 interactsh 的 token（谁能轮询回连记录），**不能进包**。加白名单时只加具体文件名，
 不要用 `intel/` 整目录。
 
-### I-14 面板里的长任务没有「取消」
-
-扫描 / 构建 / 同步都走 SSE，但 UI 只提供开始，没提供中止。只能关掉面板或刷新页面断开连接 ——
-服务端 job 照样跑完（构建还会写库）。
-**下一步**：给 job 加 abort（服务端已有 abortCtrl 的先例，见 eval-jobs），UI 加一个「中断」按钮。
-
 ### I-15 面板未暴露 OAST server / token
 
 定向扫描的 OAST 走服务端配置（`intel/oast.json` 或环境变量），面板里没有输入框。

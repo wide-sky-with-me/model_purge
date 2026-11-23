@@ -3668,6 +3668,7 @@
         var m3 = useState(""), maintBusy = m3[0], setMaintBusy = m3[1];
 
         var esRef = { current: null };
+        var jobIdRef = { current: "" };
 
         function loadStatus() {
           mpIntelGet("/api/intel/status", function (r) {
@@ -3707,17 +3708,19 @@
         // 所有长任务（扫描 / 构建 / 同步）共用一个 SSE 通道：id 由各自的 /start 返回
         function follow(jobId, append, onDone) {
           if (esRef.current) { try { esRef.current.close(); } catch (e) {} }
+          jobIdRef.current = jobId;
           var es = new EventSource(INTEL_BASE + "/api/intel/scan/stream?id=" + encodeURIComponent(jobId));
           esRef.current = es;
           es.onmessage = function (ev) {
             var e;
             try { e = JSON.parse(ev.data); } catch (x) { return; }
-            if (e.phase === "closed") { try { es.close(); } catch (x) {} esRef.current = null; if (onDone) onDone(); return; }
+            if (e.phase === "closed") { try { es.close(); } catch (x) {} esRef.current = null; jobIdRef.current = ""; if (onDone) onDone(); return; }
             if (e.phase === "log") append(String(e.line || ""));
             else if (e.phase === "planning" || e.phase === "planned") append("[计划] 命中 " + ((e.plan && e.plan.counts && e.plan.counts.picked) || "?") + " 个模板");
             else if (e.phase === "running") append("[执行] 开始扫描");
             else if (e.phase === "finding") append("[命中] " + (e.finding && (e.finding.templateId || e.finding.templateID || e.finding.id) || "?"));
             else if (e.phase === "error") { append("[错误] " + (e.error || "")); }
+            else if (e.phase === "cancelled") append("[已中断]" + (e.aborted ? "（已在服务端中止）" : "（服务端无中止钩子，状态已置 canceled）"));
             else if (e.phase === "done") {
               append("[完成]");
               if (e.result) {
@@ -3728,6 +3731,16 @@
             }
           };
           es.onerror = function () { append("[流] 连接中断"); };
+        }
+
+        // 中断：请求服务端 cancel，状态与收尾仍由 SSE 推送（不在前端猜）。
+        function cancelCurrent(append) {
+          var id = jobIdRef.current;
+          if (!id) { append("[中断] 没有正在运行的任务"); return; }
+          append("[中断] 已请求中止 " + id);
+          mpIntelPost("/api/intel/jobs/cancel?id=" + encodeURIComponent(id), {}, function (r) {
+            if (!r || !r.ok) append("[中断] 失败：" + ((r && (r.reason || r.error)) || ""));
+          });
         }
 
         function runScan(confirm) {
@@ -3922,6 +3935,7 @@
             h("button", { onClick: planOnly, disabled: scanning }, "只规划"),
             h("button", { className: "primary", onClick: function () { runScan(true); }, disabled: scanning || !ack },
               scanning ? "扫描中…" : "真跑扫描"),
+            scanning ? h("button", { onClick: function () { cancelCurrent(function (l) { setScanLog(function (prev) { return (prev + "\n" + l).slice(-8000); }); }); } }, "中断") : null,
             scanPlan ? h("span", { className: "dim" }, "作用域 " + ((scanPlan.verdict && scanPlan.verdict.class) || "-") +
               " · 模板 " + ((scanPlan.counts && scanPlan.counts.picked) || 0)) : null
           ),
@@ -3975,6 +3989,7 @@
             ),
             h("button", { onClick: function () { runMaintain("build"); }, disabled: !!maintBusy }, "构建情报库"),
             h("button", { onClick: function () { runMaintain("sync"); }, disabled: !!maintBusy }, "云同步"),
+            maintBusy ? h("button", { onClick: function () { cancelCurrent(function (l) { setMaintLog(function (prev) { return (prev + "\n" + l).slice(-8000); }); }); } }, "中断") : null,
             maintBusy ? h("span", { className: "dim" }, maintBusy === "build" ? "构建中…" : "同步中…") : null
           ),
           maintLog ? h("div", { className: "log" }, maintLog) : null

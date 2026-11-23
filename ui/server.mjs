@@ -49,7 +49,8 @@ const state = {};
 // 攻击任务表：id → { steps, listeners, status }，进程内，同时落盘 stateDir()/attack/
 const attackJobs = new Map();
 /** 情报扫描的 SSE 作业表（与 attackJobs 同构，互不干扰）。 */
-const intelScanJobs = new Map();
+// 长任务登记表与中止语义收在 ops/intel-jobs.mjs（扫描 / 构建 / 同步共用）。
+const intelJobs = await import("../ops/intel-jobs.mjs");
 // 在线评测任务表：id → { events, listeners, status, abortCtrl, ... }，同时落盘 stateDir()/eval-jobs/
 const evalJobs = new Map();
 // 报告汇总缓存：fullPath → { sig, data }，避免每次 /api/summary 全量同步重读 300+ 份 jsonl
@@ -2034,12 +2035,10 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
           const b = await readBody(req);
           if (b.confirm !== true) return send(res, 400, { ok: false, reason: "need-confirm" });
           const id = "ibd_" + Date.now().toString(36);
-          const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
-          intelScanJobs.set(id, job);
-          const push = (evt) => {
-            job.events.push(evt);
-            for (const fn of job.listeners) { try { fn(evt); } catch { /* 订阅者失败不影响其它 */ } }
-          };
+          // 中断 = 杀构建子进程。childRef 在 spawn 之后填，所以钩子里要判空。
+          let childRef = null;
+          const job = intelJobs.createJob({ id, kind: "build", onAbort: () => { try { if (childRef) childRef.kill("SIGKILL"); } catch { /* 已退出 */ } } });
+          const push = (evt) => intelJobs.pushEvent(job, evt);
           const args = [path.join(ROOT, "scripts", "build-intel.mjs")];
           if (b.offline === true) args.push("--offline");
           if (b.templates) args.push("--templates", String(b.templates));
@@ -2050,6 +2049,7 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
             stdio: ["ignore", "pipe", "pipe", "pipe"],
             env: { ...process.env, MP_PROGRESS_FD: "3" },
           });
+          childRef = child;
           const prog = child.stdio[3];
           let buf = "";
           let tail = "";
@@ -2067,12 +2067,11 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
           let errTail = "";
           child.stderr?.on("data", (x) => { errTail = (errTail + x.toString()).slice(-4000); });
           child.on("error", (e) => {
-            job.status = "failed";
-            push({ phase: "error", error: String(e.message || e) });
+            intelJobs.finishJob(job, "failed", { phase: "error", error: String(e.message || e) });
           });
           child.on("close", (code) => {
-            job.status = code === 0 ? "done" : "failed";
-            push({ phase: "done", exitCode: code, output: tail, stderr: errTail });
+            // 已取消时 finishJob 不会再改状态，也不会补一帧 done。
+            intelJobs.finishJob(job, code === 0 ? "done" : "failed", { phase: "done", exitCode: code, output: tail, stderr: errTail });
           });
           return send(res, 200, { ok: true, id });
         } catch (e) {
@@ -2084,26 +2083,22 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         try {
           const b = await readBody(req);
           const id = "isn_" + Date.now().toString(36);
-          const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
-          intelScanJobs.set(id, job);
-          const push = (evt) => {
-            job.events.push(evt);
-            for (const fn of job.listeners) { try { fn(evt); } catch { /* 忽略 */ } }
-          };
+          // 中断 = abort fetch（manifest 与库下载两处都吃这个 signal）。
+          const ctrl = new AbortController();
+          const job = intelJobs.createJob({ id, kind: "sync", onAbort: () => ctrl.abort() });
+          const push = (evt) => intelJobs.pushEvent(job, evt);
           void (async () => {
             try {
               const sync = await import("../ops/intel-sync.mjs");
               push({ phase: "log", line: "读取 manifest…" });
-              const r = await sync.syncIntel({ base: b.base || undefined, force: b.force === true, dryRun: b.dryRun === true });
+              const r = await sync.syncIntel({ base: b.base || undefined, force: b.force === true, dryRun: b.dryRun === true, signal: ctrl.signal });
               if (r.skipped) push({ phase: "log", line: "跳过：" + (r.reason || "") });
               else if (!r.ok) push({ phase: "log", line: "失败：" + (r.error || "") });
               else if (r.dryRun) push({ phase: "log", line: "比对完成：" + (r.wouldUpdate ? "需要更新" : "已是最新") });
               else push({ phase: "log", line: "已更新 " + ((r.size || 0) / 1048576).toFixed(1) + " MB" });
-              job.status = r.ok || r.skipped ? "done" : "failed";
-              push({ phase: "done", result: r });
+              intelJobs.finishJob(job, r.ok || r.skipped ? "done" : "failed", { phase: "done", result: r });
             } catch (e) {
-              job.status = "failed";
-              push({ phase: "error", error: String(e.message || e) });
+              intelJobs.finishJob(job, "failed", { phase: "error", error: String(e.message || e) });
             }
           })();
           return send(res, 200, { ok: true, id });
@@ -2255,12 +2250,10 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
             return send(res, 400, { ok: false, reason: "need-ack", plan: await planScan.planScan(opts) });
           }
           const id = "isc_" + Date.now().toString(36);
-          const job = { id, events: [], status: "running", startedAt: Date.now(), listeners: new Set() };
-          intelScanJobs.set(id, job);
-          const push = (evt) => {
-            job.events.push(evt);
-            for (const fn of job.listeners) { try { fn(evt); } catch { /* 单个订阅者失败不影响其它 */ } }
-          };
+          // 中断 = abort 信号；runScan 收到后 SIGKILL 子进程，并把 aborted 报回来。
+          const ctrl = new AbortController();
+          const job = intelJobs.createJob({ id, kind: "scan", onAbort: () => ctrl.abort() });
+          const push = (evt) => intelJobs.pushEvent(job, evt);
           const scan = await import("../ops/intel-scan.mjs");
           void (async () => {
             try {
@@ -2268,15 +2261,14 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
                 ...opts,
                 confirm: body.confirm === true,
                 record: body.record === true,
+                signal: ctrl.signal,
                 onEvent: (evt) => push(evt),
               });
-              job.status = r.ok ? "done" : "failed";
               job.result = r;
-              push({ phase: "done", result: r });
+              intelJobs.finishJob(job, r.ok ? "done" : "failed", { phase: "done", result: r });
             } catch (e) {
-              job.status = "failed";
               job.error = String(e.message || e);
-              push({ phase: "error", error: job.error });
+              intelJobs.finishJob(job, "failed", { phase: "error", error: job.error });
             }
           })();
           return send(res, 200, { ok: true, id });
@@ -2286,7 +2278,7 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
       }
 
       if (url.pathname === "/api/intel/scan/stream" && req.method === "GET") {
-        const job = intelScanJobs.get(url.searchParams.get("id") || "");
+        const job = intelJobs.getJob(url.searchParams.get("id") || "");
         if (!job) return send(res, 404, { ok: false, error: "unknown job" });
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
         for (const evt of job.events) res.write("data: " + JSON.stringify(evt) + "\n\n");
@@ -2297,7 +2289,7 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         const push = (evt) => {
           try {
             res.write("data: " + JSON.stringify(evt) + "\n\n");
-            if (evt.phase === "done" || evt.phase === "error") {
+            if (evt.phase === "done" || evt.phase === "error" || evt.phase === "cancelled") {
               res.write("data: " + JSON.stringify({ phase: "closed", status: job.status }) + "\n\n");
               res.end();
             }
@@ -2307,6 +2299,22 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
         req.on("close", () => job.listeners.delete(push));
         return;
       }
+      // 长任务中止：扫描 / 构建 / 同步共用。id 可给 query，也可给 body。
+      if (url.pathname === "/api/intel/jobs/cancel" && (req.method === "POST" || req.method === "GET")) {
+        let id = url.searchParams.get("id") || "";
+        if (!id && req.method === "POST") {
+          const b = await readBody(req);
+          id = String(b.id || "");
+        }
+        if (!id) return send(res, 400, { ok: false, reason: "no-id" });
+        const r = intelJobs.cancelJob(id);
+        return send(res, r.ok ? 200 : 404, r);
+      }
+
+      if (url.pathname === "/api/intel/jobs" && req.method === "GET") {
+        return send(res, 200, { ok: true, jobs: intelJobs.listJobs() });
+      }
+
       if (url.pathname === "/api/toolkit") {
         try {
           const mod = await import("../vendor/dsh-purge/lib/redteam/platform-config.js");

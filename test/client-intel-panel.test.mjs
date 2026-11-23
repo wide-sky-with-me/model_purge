@@ -119,3 +119,13 @@ test("client bundle：扫描 / 反查 / 维护三块都在情报页里", () => {
   // 危险动作的闸门必须在客户端就拦住：未勾授权时按钮 disabled
   assert.ok(flat.includes('"disabled":true'), "未授权时真跑按钮应 disabled");
 });
+
+test("client bundle：中断按钮走 /api/intel/jobs/cancel", () => {
+  // 状态（scanning/maintBusy）在哑 React 里推不动，所以这里只做静态检查：
+  // 取消必须是「请求服务端 + 由 SSE 推终态」，不能在前端自己猜着改状态。
+  const src = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  assert.ok(src.includes("/api/intel/jobs/cancel"), "缺取消端点调用");
+  assert.ok(src.includes("function cancelCurrent"), "缺 cancelCurrent");
+  assert.ok(src.includes('e.phase === "cancelled"'), "缺 cancelled 帧处理");
+  assert.ok(src.includes("jobIdRef"), "缺当前 job 追踪");
+});

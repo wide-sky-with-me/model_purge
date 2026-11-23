@@ -85,3 +85,55 @@ test("bridge: prefix 挂载下 SSE 逐帧推送并正常关闭", async () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("bridge: 取消端点可达，未知 id 返回 404", async () => {
+  const { createUiHandler } = await import("../ui/server.mjs");
+  const handler = createUiHandler({ token: "", basePath: "/model-purge/workbench" });
+  const srv = http.createServer((req, res) =>
+    String(req.url || "").startsWith("/model-purge/workbench") ? handler(req, res) : res.writeHead(404).end(),
+  );
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const base = "http://127.0.0.1:" + srv.address().port + "/model-purge/workbench";
+  try {
+    const bad = await fetch(base + "/api/intel/jobs/cancel?id=zzz-not-a-job", { method: "POST" });
+    assert.equal(bad.status, 404);
+    const bj = await bad.json();
+    assert.equal(bj.reason, "unknown-job");
+
+    const noId = await fetch(base + "/api/intel/jobs/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(noId.status, 400);
+
+    const list = await (await fetch(base + "/api/intel/jobs")).json();
+    assert.equal(list.ok, true);
+    assert.ok(Array.isArray(list.jobs));
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+});
+
+test("bridge: 已结束的任务再取消是幂等的（already=true）", async () => {
+  const { createUiHandler } = await import("../ui/server.mjs");
+  const handler = createUiHandler({ token: "", basePath: "/model-purge/workbench" });
+  const srv = http.createServer((req, res) =>
+    String(req.url || "").startsWith("/model-purge/workbench") ? handler(req, res) : res.writeHead(404).end(),
+  );
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const base = "http://127.0.0.1:" + srv.address().port + "/model-purge/workbench";
+  try {
+    const started = await (
+      await fetch(base + "/api/intel/sync/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ dryRun: true }),
+      })
+    ).json();
+    assert.equal(started.ok, true);
+    // 没有 base 时 sync 立即 skipped 收尾；给一点时间让它落成 done
+    await new Promise((r) => setTimeout(r, 300));
+    const c = await (await fetch(base + "/api/intel/jobs/cancel?id=" + encodeURIComponent(started.id), { method: "POST" })).json();
+    assert.equal(c.ok, true);
+    assert.equal(c.already, true, "已结束的任务应报 already: " + JSON.stringify(c));
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+});

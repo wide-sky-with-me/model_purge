@@ -1,3 +1,72 @@
+# 0.8.0 — 2026-11-23
+
+长任务可以中断了（I-14）。
+
+## 之前的问题
+
+扫描 / 构建 / 同步一旦开出去就没有停的办法。关掉面板只是断开 SSE，
+服务端照样跑完 —— 构建还会**写库**。大模板集跑起来几分钟，中途发现打错目标也停不下来。
+
+## 做法：把「事件流 + 中止」收进一层
+
+新增 `ops/intel-jobs.mjs`（登记表 + 中止语义）。三类任务原先各自在 ui/server.mjs 里
+就地造 job 对象，现在统一：
+
+```js
+createJob({ id, kind, onAbort })   // onAbort = 杀子进程 / abort fetch
+cancelJob(id)                      // 调 onAbort → 置 cancelled → 推一帧 cancelled
+finishJob(job, status, evt)        // 已是终态就不动，防止「取消后又来一帧 done」
+```
+
+第 4 条是这次最容易写错的地方：子进程被 SIGKILL 后仍会触发 `close`，
+如果不挡，界面会把已中止的任务显示成完成。
+
+## 三条任务各自怎么中止
+
+| 任务 | onAbort |
+|---|---|
+| 扫描 | `AbortController` → `runScan` 收到后 SIGKILL nuclei，并把 `aborted: true` 报回来 |
+| 构建 | 直接 kill 构建子进程（`childRef` 在 spawn 后填，钩子里判空） |
+| 同步 | `AbortController` → `fetchBuffer` 用 `AbortSignal.any([超时, 外部])` 合并，manifest 与库下载两处都吃 |
+
+`fetchBuffer` 顺带把 `AbortError` 分成两种：外部取消报 `cancelled`，自己的超时报 `timeout`。
+否则用户会看到「取消成功但日志写着 timeout」。
+
+## 端点
+
+```
+POST /api/intel/jobs/cancel?id=<jobId>    # id 也可放 body
+GET  /api/intel/jobs                      # 列出在跑/已结束的任务
+```
+
+未知 id → 404 `Tunknown-job`；已结束的任务 → 200 `already: true`（幂等，不报错）。
+
+## 实测（真 nuclei，不是桩）
+
+快扫验不出来 —— 第一次它 2.4 秒就跑完了，取消只能拿到 `already: true`。
+换一个**只接连接不回包**的目标让 nuclei 卡在超时上：
+
+```
+job: isc_mwsmpsud | ok: true
+取消前: [{"status":"running","events":3}]
+cancel: {"ok":true,"already":false,"status":"cancelled","aborted":true} | 耗时 3 ms
+帧序: planning -> planned -> running -> cancelled -> closed
+3 秒后状态（应仍是 cancelled）: cancelled
+```
+
+## 测试
+
+- `test/intel-jobs.test.mjs`（5 条）：onAbort 恰好一次 / 取消后 done 不覆盖 / 重复取消幂等 /
+  钩子抛错仍置 cancelled / 事件表上限 500
+- `test/intel-cancel-e2e.test.mjs`（1 条，缺 nuclei 时跳过）：真跑一次卡住的扫描再取消，
+  断言 aborted、帧序以 cancelled → closed 收尾、2.5 秒后状态仍是 cancelled
+- bridge 测试补 2 条：取消端点 404/400 语义、已结束任务取消幂等
+- client 补 1 条静态检查：取消必须请求服务端并由 SSE 推终态，不能前端自己猜
+
+全量 308 通过 / 0 失败。
+
+---
+
 # 0.7.1 — 2026-11-23
 
 修正 v0.7.0 里一处说过头的行为。

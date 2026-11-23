@@ -391,11 +391,23 @@ export async function runScan(o = {}) {
   emit({ phase: "running", templates: paths.length });
   const timeoutMs = Math.min(Math.max(10000, Number(o.timeoutMs) || 180000), 1800000);
   const started = Date.now();
+  const abortSignal = o.signal || null;
   const result = await new Promise((resolve) => {
     const child = spawn(nucleiBin(), args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let killed = false;
+    let aborted = false;
+    // 外部中止：面板上的「中断」走这条路。killed 留给超时，两个原因分开报。
+    const onAbort = () => {
+      aborted = true;
+      killed = true;
+      try { child.kill("SIGKILL"); } catch { /* 已退出 */ }
+    };
+    if (abortSignal) {
+      if (abortSignal.aborted) onAbort();
+      else abortSignal.addEventListener("abort", onAbort, { once: true });
+    }
     const timer = setTimeout(() => {
       killed = true;
       try { child.kill("SIGKILL"); } catch { /* 已退出 */ }
@@ -416,13 +428,18 @@ export async function runScan(o = {}) {
       }
     });
     child.stderr.on("data", (b) => { stderr += b.toString().slice(0, 8000); });
+    const detachAbort = () => {
+      if (abortSignal) abortSignal.removeEventListener("abort", onAbort);
+    };
     child.on("error", (e) => {
       clearTimeout(timer);
-      resolve({ ok: false, error: String(e && e.message ? e.message : e), stdout, stderr, exitCode: null });
+      detachAbort();
+      resolve({ ok: false, error: String(e && e.message ? e.message : e), stdout, stderr, exitCode: null, aborted });
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ ok: true, stdout, stderr, exitCode: code, killed });
+      detachAbort();
+      resolve({ ok: !aborted, stdout, stderr, exitCode: code, killed, aborted });
     });
   });
 
@@ -467,6 +484,7 @@ export async function runScan(o = {}) {
     },
     exitCode: result.exitCode,
     killed: result.killed || false,
+    aborted: result.aborted || false,
     stderrTail: String(result.stderr || "").split("\n").slice(-6).join("\n"),
   };
 }

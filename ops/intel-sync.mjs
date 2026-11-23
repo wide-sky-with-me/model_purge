@@ -75,12 +75,14 @@ export function writeState(patch) {
 }
 
 /** GET → Buffer，跟随重定向，带超时与体积上限。 */
-async function fetchBuffer(url, { timeoutMs = TIMEOUT_MS } = {}) {
+async function fetchBuffer(url, { timeoutMs = TIMEOUT_MS, signal = null } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  // 外部 signal（面板上的「中断」）与内部超时合并：任一触发都停下。
+  const effective = signal ? AbortSignal.any([ctrl.signal, signal]) : ctrl.signal;
   try {
     const res = await fetch(url, {
-      signal: ctrl.signal,
+      signal: effective,
       redirect: "follow",
       headers: { accept: "*/*", "user-agent": "model-purge-intel-sync/1" },
     });
@@ -91,7 +93,7 @@ async function fetchBuffer(url, { timeoutMs = TIMEOUT_MS } = {}) {
     if (buf.length > MAX_BYTES) return { ok: false, error: "too-large (" + buf.length + ")" };
     return { ok: true, buf };
   } catch (e) {
-    const msg = e && e.name === "AbortError" ? "timeout" : String((e && e.message) || e);
+    const msg = e && e.name === "AbortError" ? (signal && signal.aborted ? "cancelled" : "timeout") : String((e && e.message) || e);
     return { ok: false, error: msg };
   } finally {
     clearTimeout(timer);
@@ -102,10 +104,10 @@ async function fetchBuffer(url, { timeoutMs = TIMEOUT_MS } = {}) {
  * 拉云端 manifest。拿不到就 `{ ok:false }`，调用方据此跳过。
  * @returns `{ ok, version, built_at, sha256, size, counts, sources, base, error? }`
  */
-export async function fetchManifest({ base = intelBaseUrl() } = {}) {
+export async function fetchManifest({ base = intelBaseUrl(), signal = null } = {}) {
   if (!base) return { ok: false, error: "no-base", note: "没有配 MP_INTEL_BASE" };
   const url = base + "/manifest.json";
-  const r = await fetchBuffer(url, { timeoutMs: 30000 });
+  const r = await fetchBuffer(url, { timeoutMs: 30000, signal });
   if (!r.ok) return { ok: false, error: r.error, url };
   let j;
   try {
@@ -154,12 +156,12 @@ export function localFingerprint() {
  * @param {boolean} [o.dryRun] 只比对不落盘
  * @returns `{ ok, skipped?, reason?, updated?, manifest?, error? }`
  */
-export async function syncIntel({ base = intelBaseUrl(), force = false, dryRun = false } = {}) {
+export async function syncIntel({ base = intelBaseUrl(), force = false, dryRun = false, signal = null } = {}) {
   if (!intelSyncEnabled({ MP_INTEL_SYNC: "1", MP_INTEL_BASE: base })) {
     return { ok: false, skipped: true, reason: "no-base", note: "没有配 MP_INTEL_BASE（或 MP_INTEL_SYNC=0）" };
   }
 
-  const man = await fetchManifest({ base });
+  const man = await fetchManifest({ base, signal });
   if (!man.ok) {
     writeState({ lastCheckAt: new Date().toISOString(), lastError: man.error });
     return { ok: false, error: man.error, url: man.url };
@@ -182,7 +184,7 @@ export async function syncIntel({ base = intelBaseUrl(), force = false, dryRun =
   }
 
   const dbUrl = base + "/cve.db.gz";
-  const dl = await fetchBuffer(dbUrl);
+  const dl = await fetchBuffer(dbUrl, { signal });
   if (!dl.ok) {
     writeState({ lastCheckAt: new Date().toISOString(), lastError: "download:" + dl.error });
     return { ok: false, error: "download:" + dl.error, url: dbUrl };
