@@ -1,3 +1,49 @@
+# 0.6.0 — 2026-11-23
+
+情报库做进 DSH 界面，不再需要单独起控制台。
+
+## 之前为什么看不见
+
+`client.js` 里 **0 次**出现 intel，`plugin/` 里也没有；情报视图只存在于 `mp ui` 那个
+独立控制台（:43210）。那个进程不启动，界面上就什么都没有 —— 而它默认不启动。
+
+## 现在
+
+新增侧栏入口「情报库」（id `model-purge-intel`，order 46）与对应的主区视图，
+和工作台并列，不抢面板 id：
+
+```js
+safeSlotInject(ctx, "sidebar.panellist", ... id: INTEL_PANEL_ID, order: 46)
+safeSlotInject(ctx, "main", ... key: INTEL_PANEL_ID)
+```
+
+数据走**已经存在**的挂载点，不新开端口、不新增进程：
+
+```
+DSH Web (:43121) ─ prefix /model-purge/workbench → createUiHandler()
+                                   └─ api/intel/status | cve | hits | templates | target
+```
+
+面板内容：KPI 六格（CVE / 武器 / 模板 / 在野利用 / 四源齐全 / 实测命中）、
+关键词+产品检索（可勾「只要在野利用」「只要有武器」）、点行看详情
+（描述、EXP/PoC 计数、可用模板 id）、状态刷新。
+
+## 测试
+
+`test/client-intel-panel.test.mjs`（3 条）：在 vm 里把 `__ModuleLoader__` 与 react 换成桩，
+真跑一遍 bundle 的 `apply(ctx)`，断言
+
+1. 侧栏入口 + 主区视图都注册了 `model-purge-intel`
+2. 无数据时情报页能渲染（不抛错）
+3. 原有工作台入口没被覆盖
+
+为什么不用快照：client.js 是手写的模块加载器 bundle，不是构建产物，
+快照只能证明字符串变了，证明不了 `apply` 之后 slot 真的注册上。
+
+全量 297 通过 / 0 失败。
+
+---
+
 # 0.5.1 — 2026-11-23
 
 知识库随包分发 + 一条"看不见"的入口补齐。

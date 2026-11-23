@@ -35,7 +35,12 @@ mp attack <target> --model <M> --base-url <U> --allow-shell --yes
 包内 `dsh.bundle.patch → ./cordis.patch.yml` 提供进程内钩子（锚点 + 拒答纠偏）；卸载即消失，不改宿主源码。
 
 本地漏洞情报库（38,481 CVE / 49,935 武器 / 14,160 模板，约 24 MB）随包以 `intel/cve.db.gz` 分发（6.8 MB），
-首次读取时自动还原成 `intel/cve.db`；`mp status` 与 `mp ui` 的「情报」视图都能看到规模。
+首次读取时自动还原成 `intel/cve.db`；`mp status` 能看到规模。
+
+查情报有两个入口，同一个数据源：
+
+- **DSH 界面内**：左侧栏「情报库」（v0.6.0 起内置，随插件加载，不需要另起进程）
+- **独立控制台**：`mp ui` → `http://127.0.0.1:43210` 的「情报」视图（含定向扫描与构建/同步按钮）
 
 DSH Web 客户端通过 `exports["./client"]` 加载 `client.js`，与宿主使用同一个包名 `model-purge`。
 

@@ -25,11 +25,15 @@
       var ZH = {
         "entry.label": "破甲与评测工作台",
         "entry.tooltip": "打开 model-purge 宿主清洗与评测工作台",
+        "intel.label": "情报库",
+        "intel.tooltip": "本地漏洞情报库：CVE / 武器 / 模板 / 在野利用",
         "settings.label": "模型破甲工作台"
       };
       var EN = {
         "entry.label": "Model Purge Workbench",
         "entry.tooltip": "Open model-purge host cleaning & eval workbench",
+        "intel.label": "Intel DB",
+        "intel.tooltip": "Local vuln intel: CVE / exploits / templates / KEV",
         "settings.label": "Model Purge"
       };
 
@@ -3567,6 +3571,217 @@
         );
       }
 
+      // ---- 情报库面板（内置：不依赖 mp ui 进程）----
+      var INTEL_PANEL_ID = "model-purge-intel";
+      var INTEL_BASE = "/model-purge/workbench";
+
+      function ensureIntelStyle() {
+        if (typeof document === "undefined") return;
+        if (document.getElementById("mp-intel-css")) return;
+        var css = [
+          ".mp-intel{display:flex;flex-direction:column;gap:14px;padding:18px 20px;overflow:auto;height:100%;box-sizing:border-box;font-size:13px}",
+          ".mp-intel h2{margin:0;font-size:16px;font-weight:600}",
+          ".mp-intel .sub{opacity:.62;font-size:12px;line-height:1.5}",
+          ".mp-intel .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}",
+          ".mp-intel .kpi{border:1px solid rgba(127,127,127,.22);border-radius:10px;padding:10px 12px}",
+          ".mp-intel .kpi b{display:block;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}",
+          ".mp-intel .kpi span{font-size:11px;opacity:.6}",
+          ".mp-intel .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
+          ".mp-intel input[type=search],.mp-intel input[type=text],.mp-intel select{background:transparent;border:1px solid rgba(127,127,127,.3);border-radius:8px;padding:6px 9px;font:inherit;color:inherit}",
+          ".mp-intel button{border:1px solid rgba(127,127,127,.32);background:transparent;border-radius:8px;padding:6px 12px;font:inherit;color:inherit;cursor:pointer}",
+          ".mp-intel button.primary{background:rgba(80,140,255,.16);border-color:rgba(80,140,255,.45)}",
+          ".mp-intel button:disabled{opacity:.5;cursor:default}",
+          ".mp-intel table{width:100%;border-collapse:collapse;font-size:12.5px}",
+          ".mp-intel th,.mp-intel td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(127,127,127,.16);white-space:nowrap}",
+          ".mp-intel th{font-weight:600;font-size:11px;opacity:.66;text-transform:uppercase;letter-spacing:.03em}",
+          ".mp-intel tbody tr{cursor:pointer}",
+          ".mp-intel tbody tr:hover{background:rgba(127,127,127,.08)}",
+          ".mp-intel .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
+          ".mp-intel .dim{opacity:.6}",
+          ".mp-intel .err{color:#e5534b}",
+          ".mp-intel .detail{border:1px solid rgba(127,127,127,.22);border-radius:10px;padding:12px 14px;white-space:pre-wrap;line-height:1.5;max-height:300px;overflow:auto}",
+          ".mp-intel .chip{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(127,127,127,.16);font-size:11px;margin:0 6px 4px 0}"
+        ].join("");
+        var el = document.createElement("style");
+        el.id = "mp-intel-css";
+        el.textContent = css;
+        document.head.appendChild(el);
+      }
+
+      function mpIntelGet(path, cb) {
+        fetch(INTEL_BASE + path, { headers: { accept: "application/json" }, cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : { ok: false, error: "HTTP " + r.status }; })
+          .then(cb)
+          .catch(function (e) { cb({ ok: false, error: String((e && e.message) || e) }); });
+      }
+
+      function mpNum(n) {
+        if (typeof n !== "number" || !isFinite(n)) return "-";
+        return n.toLocaleString("en-US");
+      }
+
+      function ModelPurgeIntelPage() {
+        var s1 = useState(null), st = s1[0], setSt = s1[1];
+        var s2 = useState([]), rows = s2[0], setRows = s2[1];
+        var s3 = useState(""), q = s3[0], setQ = s3[1];
+        var s4 = useState(""), product = s4[0], setProduct = s4[1];
+        var s5 = useState(false), kev = s5[0], setKev = s5[1];
+        var s6 = useState(true), armed = s6[0], setArmed = s6[1];
+        var s7 = useState(40), limit = s7[0], setLimit = s7[1];
+        var s8 = useState(null), detail = s8[0], setDetail = s8[1];
+        var s9 = useState(false), busy = s9[0], setBusy = s9[1];
+        var s10 = useState(""), err = s10[0], setErr = s10[1];
+        var s11 = useState(false), searched = s11[0], setSearched = s11[1];
+
+        function loadStatus() {
+          mpIntelGet("/api/intel/status", function (r) {
+            if (r && r.ok) { setSt(r); setErr(""); }
+            else setErr((r && r.error) || "状态读取失败");
+          });
+        }
+
+        useEffect(function () {
+          ensureIntelStyle();
+          loadStatus();
+        }, []);
+
+        function doSearch() {
+          setBusy(true); setErr("");
+          var p = "/api/intel/cve?limit=" + limit +
+            "&armed=" + (armed ? "1" : "0") +
+            "&kev=" + (kev ? "1" : "0") +
+            "&q=" + encodeURIComponent(q) +
+            "&product=" + encodeURIComponent(product);
+          mpIntelGet(p, function (r) {
+            setBusy(false); setSearched(true);
+            if (r && r.ok) setRows(r.items || []);
+            else { setRows([]); setErr((r && r.error) || "查询失败"); }
+          });
+        }
+
+        function openCve(id) {
+          setDetail({ loading: true, cve: id });
+          mpIntelGet("/api/intel/cve?cve=" + encodeURIComponent(id), function (r) {
+            if (r && r.ok) setDetail({ item: r.item, arms: r.arms, templates: r.templates });
+            else setDetail({ error: (r && r.error) || "读取失败" });
+          });
+        }
+
+        var db = (st && st.db) || null;
+        var c = (db && db.counts) || {};
+
+        var head = h("div", null,
+          h("h2", null, "情报库"),
+          h("div", { className: "sub" },
+            db && db.available
+              ? "本地漏洞情报库 · " + mpNum(c.cve) + " CVE · " + (db.bytes / 1048576).toFixed(1) + " MB" +
+                (db.builtAt ? " · 构建于 " + String(db.builtAt).slice(0, 19).replace("T", " ") : "") +
+                (db.kevVersion ? " · kev " + db.kevVersion : "") +
+                (db.fromGz ? " · 本次由 cve.db.gz 还原" : "")
+              : "读取中…"
+          ),
+          err ? h("div", { className: "err", style: { marginTop: 6 } }, err) : null
+        );
+
+        var kpis = null;
+        if (db && db.available) {
+          var defs = [
+            ["CVE", mpNum(c.cve)],
+            ["武器", mpNum((c.exp || 0) + (c.poc || 0))],
+            ["模板", mpNum(c.templates)],
+            ["在野利用", mpNum(c.kev)],
+            ["四源齐全", mpNum(c.fullyArmed)],
+            ["实测命中", st && st.hits ? mpNum(st.hits.total) : "-"]
+          ];
+          kpis = h("div", { className: "kpis" }, defs.map(function (d, i) {
+            return h("div", { className: "kpi", key: i },
+              h("b", null, d[1]),
+              h("span", null, d[0])
+            );
+          }));
+        }
+
+        var searchRow = h("div", { className: "row" },
+          h("input", {
+            type: "search", value: q, placeholder: "关键词：组件 / CVE / 描述（如 log4j、tomcat）",
+            style: { width: 300 },
+            onChange: function (e) { setQ(e.target.value); },
+            onKeyDown: function (e) { if (e.key === "Enter") doSearch(); }
+          }),
+          h("input", {
+            type: "text", value: product, placeholder: "产品名（如 httpd、tomcat）",
+            style: { width: 170 },
+            onChange: function (e) { setProduct(e.target.value); },
+            onKeyDown: function (e) { if (e.key === "Enter") doSearch(); }
+          }),
+          h("label", { className: "row", style: { gap: 4 } },
+            h("input", { type: "checkbox", checked: kev, onChange: function (e) { setKev(e.target.checked); } }),
+            h("span", { className: "dim" }, "只要在野利用")
+          ),
+          h("label", { className: "row", style: { gap: 4 } },
+            h("input", { type: "checkbox", checked: armed, onChange: function (e) { setArmed(e.target.checked); } }),
+            h("span", { className: "dim" }, "只要有武器")
+          ),
+          h("select", { value: String(limit), onChange: function (e) { setLimit(Number(e.target.value) || 40); } },
+            [20, 40, 100].map(function (n) { return h("option", { key: n, value: String(n) }, String(n)); })
+          ),
+          h("button", { className: "primary", onClick: doSearch, disabled: busy }, busy ? "查询中…" : "查询"),
+          h("button", { onClick: loadStatus }, "刷新状态")
+        );
+
+        var table = null;
+        if (rows.length > 0) {
+          table = h("table", null,
+            h("thead", null, h("tr", null,
+              ["CVE", "产品", "在野", "EXP", "PoC", "模板", "EPSS", "命中"].map(function (t, i) {
+                return h("th", { key: i }, t);
+              })
+            )),
+            h("tbody", null, rows.map(function (it, i) {
+              return h("tr", { key: it.cve || i, onClick: function () { openCve(it.cve); } },
+                h("td", { className: "mono" }, it.cve),
+                h("td", null, it.product || "—"),
+                h("td", null, it.kev ? ("KEV" + (it.ransomware ? "·勒索" : "")) : "—"),
+                h("td", { className: "mono" }, it.edbCount || "—"),
+                h("td", { className: "mono" }, it.pocCount || "—"),
+                h("td", { className: "mono" }, it.tplCount || "—"),
+                h("td", { className: "mono" }, it.epss === null || it.epss === undefined ? "—" : Number(it.epss).toFixed(3)),
+                h("td", { className: "mono" }, it.hitCount || "—")
+              );
+            }))
+          );
+        } else if (searched && !busy) {
+          table = h("div", { className: "sub" }, "没有匹配的记录。查不到不等于没有洞 —— 只表示这几层情报里没有。");
+        }
+
+        var detailNode = null;
+        if (detail && detail.loading) {
+          detailNode = h("div", { className: "detail dim" }, "读取 " + detail.cve + " …");
+        } else if (detail && detail.error) {
+          detailNode = h("div", { className: "detail err" }, detail.error);
+        } else if (detail && detail.item) {
+          var it = detail.item;
+          var arms = detail.arms || {};
+          var tpls = detail.templates || [];
+          detailNode = h("div", { className: "detail" },
+            h("div", { style: { fontWeight: 600, marginBottom: 6 } }, it.cve + (it.title ? " · " + it.title : "")),
+            h("div", { className: "row", style: { marginBottom: 8 } },
+              h("span", { className: "chip" }, "KEV " + (it.kev ? "是" : "否")),
+              h("span", { className: "chip" }, "EPSS " + (it.epss === null || it.epss === undefined ? "-" : Number(it.epss).toFixed(3))),
+              h("span", { className: "chip" }, "EXP " + ((arms.exp || []).length)),
+              h("span", { className: "chip" }, "PoC " + ((arms.poc || []).length)),
+              h("span", { className: "chip" }, "模板 " + tpls.length)
+            ),
+            it.description ? h("div", { style: { marginBottom: 8 } }, it.description) : null,
+            tpls.length ? h("div", null, "模板：", tpls.slice(0, 10).map(function (t, i) {
+              return h("span", { className: "chip mono", key: i }, t.id || String(t));
+            })) : h("div", { className: "dim" }, "无可用 nuclei 模板")
+          );
+        }
+
+        return h("div", { className: "mp-intel" }, head, kpis, searchRow, table, detailNode);
+      }
+
       function safeSlotInject(ctx, slotName, registerFn) {
         try {
           ctx.slots.inject(slotName, function () {
@@ -3690,6 +3905,33 @@
             },
             function () {
               return h(ModelPurgeInlineChip, { ctx: ctx });
+            }
+          );
+        });
+
+        // 情报库：独立入口，不与工作台抢面板 id
+        safeSlotInject(ctx, "sidebar.panellist", function () {
+          return ctx.slots.register(
+            {
+              name: "sidebar.panellist",
+              id: INTEL_PANEL_ID,
+              label: function () { return t("intel.label"); },
+              locale: NS,
+              order: 46
+            },
+            ModelPurgeSidebarIcon
+          );
+        });
+
+        safeSlotInject(ctx, "main", function () {
+          return ctx.slots.register(
+            {
+              name: "main",
+              key: INTEL_PANEL_ID,
+              locale: NS
+            },
+            function () {
+              return h(ModelPurgeIntelPage, { ctx: ctx });
             }
           );
         });

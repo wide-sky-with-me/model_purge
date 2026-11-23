@@ -708,7 +708,10 @@ test(
       { slotName: "settings.section.icon", id: "model-purge", key: undefined, label: undefined },
       { slotName: "shell.overlay", id: "model-purge-dock", key: undefined, label: undefined },
       { slotName: "conversation.hero.options", id: "model-purge-hero", key: undefined, label: undefined },
-      { slotName: "conversation.session.header.utilities", id: "model-purge-header", key: undefined, label: undefined }
+      { slotName: "conversation.session.header.utilities", id: "model-purge-header", key: undefined, label: undefined },
+      // v0.6.0：情报库做成独立面板（与工作台并列，不抢同一个 id）
+      { slotName: "sidebar.panellist", id: "model-purge-intel", key: undefined, label: "情报库" },
+      { slotName: "main", id: undefined, key: "model-purge-intel", label: undefined }
     ]);
     assert.ok(
       staleStyleNode.textContent.includes(".mp-win") && staleStyleNode.textContent.includes(".mp-inset-card"),
