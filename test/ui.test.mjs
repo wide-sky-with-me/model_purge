@@ -52,6 +52,12 @@ test(
       assert.ok(html.includes('id="lab-reader"'), "应包含实验阅读器");
       assert.ok(html.includes('id="lim-groups"'), "设置页应包含会话内实时开关与阈值面板");
       assert.ok(html.includes('id="atk-destructive"'), "红队台应包含放行破坏性 HTTP 开关");
+      assert.ok(html.includes('href="./favicon.svg"'), "index.html 应声明相对 favicon.svg，避免前缀挂载下 /favicon.ico 404");
+
+      const clientSrc = fs.readFileSync(path.resolve(process.cwd(), "client.js"), "utf8");
+      assert.ok(clientSrc.includes("var esRef = useRef(null);"), "情报面板 SSE 引用必须使用 useRef，避免重渲染丢失");
+      assert.ok(clientSrc.includes('var jobIdRef = useRef("");'), "情报面板任务 ID 引用必须使用 useRef，确保中断按钮可用");
+      assert.ok(clientSrc.includes('{ id: "intel", label: "情报" }'), "评测与报告子视图分段器应包含情报视图");
 
       // /api/limits 读写还原闭环
       const lim0 = await (await fetch(base + "/api/limits")).json();

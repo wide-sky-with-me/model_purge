@@ -2884,7 +2884,7 @@
           {
             id: "eval",
             label: "评测与报告",
-            badge: "7 视图",
+            badge: "8 视图",
             grad: "linear-gradient(180deg, #56DC77 0%, #28B84C 100%)",
             icon: "M3 12.5V8m5 4.5V3.5m5 9V6"
           }
@@ -3283,6 +3283,7 @@
                         { id: "reports", label: "报告" },
                         { id: "redteam", label: "红队台" },
                         { id: "lab", label: "实验" },
+                        { id: "intel", label: "情报" },
                         { id: "settings", label: "设置" }
                       ].map(function (sv) {
                         return h(
@@ -3667,8 +3668,8 @@
         var m2 = useState(""), maintLog = m2[0], setMaintLog = m2[1];
         var m3 = useState(""), maintBusy = m3[0], setMaintBusy = m3[1];
 
-        var esRef = { current: null };
-        var jobIdRef = { current: "" };
+        var esRef = useRef(null);
+        var jobIdRef = useRef("");
 
         function loadStatus() {
           mpIntelGet("/api/intel/status", function (r) {

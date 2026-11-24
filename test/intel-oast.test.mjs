@@ -134,8 +134,8 @@ test("runScan：dry-run 只规划，展示命令里 token 被遮掉", async () =
   );
 
   if (!out.ok) {
-    // 没有 local 库时跳过（CI 里 intel/cve.db 不进仓库）
-    assert.ok(["template-files-missing", "no-templates-matched"].includes(out.reason), "unexpected: " + out.reason);
+    // 没有 local 库或未安装 nuclei-templates 时跳过（CI 里 intel/cve.db 与模板库不进仓库）
+    assert.ok(["no-templates", "template-files-missing", "no-templates-matched"].includes(out.reason), "unexpected: " + out.reason);
     return;
   }
   assert.equal(out.dryRun, true);

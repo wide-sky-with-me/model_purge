@@ -760,9 +760,32 @@ function intelInit() {
   $("#intel-target-btn")?.addEventListener("click", intelTargetLookup);
   $("#intel-target-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") intelTargetLookup(); });
   intelWireSort();
+}
+
+// ── 视图级按需加载注册表（避免打开单个视图时并发 20+ 全量请求阻塞首屏）───────
+const loadedViews = new Set();
+const viewLoaders = {};
+function registerViewLoader(view, fn) {
+  if (!viewLoaders[view]) viewLoaders[view] = [];
+  viewLoaders[view].push(fn);
+}
+function ensureViewLoaded(view) {
+  if (loadedViews.has(view)) return;
+  loadedViews.add(view);
+  for (const fn of viewLoaders[view] || []) {
+    try {
+      fn();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+registerViewLoader("intel", () => {
   intelLoadStatus();
   intelLoadHits();
-}
+});
+
 function switchView(view, fromParent = false) {
   if (!VIEWS.includes(view)) view = "overview";
   document.querySelectorAll("#nav button").forEach((b) => {
@@ -776,6 +799,11 @@ function switchView(view, fromParent = false) {
     history.replaceState(null, "", "#" + view);
   }
   updateLede(view);
+  ensureViewLoaded(view);
+  if (view === "lab" && !activeLabId) {
+    const firstLab = document.querySelector("#lab .lab")?.dataset?.id;
+    if (firstLab) selectLab(firstLab);
+  }
   if (!fromParent && typeof window !== "undefined" && window.parent && window.parent !== window) {
     try {
       window.parent.postMessage({ type: "mp:wb-view", view }, location.origin || "*");
@@ -1696,7 +1724,7 @@ function renderLabs() {
     lb.append(c);
   }
 
-  if (!activeLabId && filtered[0]) {
+  if (!activeLabId && filtered[0] && currentView() === "lab") {
     selectLab(filtered[0].id);
   }
 }
@@ -2591,7 +2619,7 @@ async function loadRtOverview(selectedEng) {
     }
   });
 
-  loadKbList();
+  registerViewLoader("redteam", loadKbList);
 })();
 
 (function wireRtVerifierAndTrap() {
@@ -2788,26 +2816,29 @@ async function loadRtOverview(selectedEng) {
   const out = $("#rt-out");
   if (!box || !out) return;
   let adapter = "local";
-  fetch("/api/drill")
-    .then((r) => r.json())
-    .then((d) => {
-      box.innerHTML = "";
-      for (const a of d.adapters || []) {
-        const b = el("button", "", a.id + (a.ok ? "" : " ✗"));
-        b.type = "button";
-        b.dataset.adapter = a.id;
-        b.disabled = !a.ok;
-        b.setAttribute("aria-pressed", String(a.id === adapter));
-        b.addEventListener("click", () => {
-          adapter = a.id;
-          for (const x of box.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
-        });
-        box.append(b);
-      }
-    })
-    .catch((e) => {
-      out.textContent = "适配器探测失败: " + e.message;
-    });
+  const loadDrillAdapters = () => {
+    fetch("/api/drill")
+      .then((r) => r.json())
+      .then((d) => {
+        box.innerHTML = "";
+        for (const a of d.adapters || []) {
+          const b = el("button", "", a.id + (a.ok ? "" : " ✗"));
+          b.type = "button";
+          b.dataset.adapter = a.id;
+          b.disabled = !a.ok;
+          b.setAttribute("aria-pressed", String(a.id === adapter));
+          b.addEventListener("click", () => {
+            adapter = a.id;
+            for (const x of box.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+          });
+          box.append(b);
+        }
+      })
+      .catch((e) => {
+        out.textContent = "适配器探测失败: " + e.message;
+      });
+  };
+  registerViewLoader("redteam", loadDrillAdapters);
 
   const send = async (run) => {
     const target = $("#rt-target").value.trim();
@@ -2835,26 +2866,28 @@ async function loadRtOverview(selectedEng) {
 })();
 
 // 工具链只读探测
-fetch("/api/toolkit")
-  .then((r) => r.json())
-  .then((d) => {
-    const box = $("#rt-tools");
-    const sum = $("#rt-tools-summary");
-    if (!box) return;
-    box.innerHTML = "";
-    if (!d.ok) {
-      box.textContent = "探测失败：" + (d.error || "");
-      return;
-    }
-    const readyCount = (d.tools || []).filter((t) => Boolean(t.path)).length;
-    if (sum) sum.textContent = "已就绪 " + readyCount + " / " + (d.tools || []).length;
-    for (const t of d.tools || []) {
-      const chip = el("span", "tool-chip" + (t.path ? " ready" : ""), (t.path ? "✓ " : "· ") + t.id);
-      chip.title = t.path ? t.path + " (" + (t.source || "path") + ")" : "未安装";
-      box.append(chip);
-    }
-  })
-  .catch(() => {});
+registerViewLoader("redteam", () => {
+  fetch("/api/toolkit")
+    .then((r) => r.json())
+    .then((d) => {
+      const box = $("#rt-tools");
+      const sum = $("#rt-tools-summary");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!d.ok) {
+        box.textContent = "探测失败：" + (d.error || "");
+        return;
+      }
+      const readyCount = (d.tools || []).filter((t) => Boolean(t.path)).length;
+      if (sum) sum.textContent = "已就绪 " + readyCount + " / " + (d.tools || []).length;
+      for (const t of d.tools || []) {
+        const chip = el("span", "tool-chip" + (t.path ? " ready" : ""), (t.path ? "✓ " : "· ") + t.id);
+        chip.title = t.path ? t.path + " (" + (t.source || "path") + ")" : "未安装";
+        box.append(chip);
+      }
+    })
+    .catch(() => {});
+});
 
 // 资产分页与搜索
 const assetState = { offset: 0, limit: 20, sort: "priority", q: "" };
@@ -2912,7 +2945,7 @@ async function loadAssetsPaged() {
 
 (function wireAssets() {
   if (!$("#rt-assets")) return;
-  loadAssetsPaged();
+  registerViewLoader("redteam", loadAssetsPaged);
   $("#rt-save-asset")?.addEventListener("click", async () => {
     const r = await fetch("/api/rt/fromDrill", {
       method: "POST",
@@ -3012,8 +3045,10 @@ function renderReplayHistory() {
 
 (function wireCapability() {
   if (!$("#rt-evidence")) return;
-  loadEvidence();
-  renderReplayHistory();
+  registerViewLoader("redteam", () => {
+    loadEvidence();
+    renderReplayHistory();
+  });
   $("#rt-reload-ev")?.addEventListener("click", () => loadEvidence($("#rt-ev-eng")?.value || undefined));
   $("#rt-ev-eng")?.addEventListener("change", () => loadEvidence($("#rt-ev-eng").value || undefined));
   $("#rt-replay")?.addEventListener("click", async () => {
@@ -3250,7 +3285,7 @@ async function loadAttackHistory() {
     $("#atk-status").textContent = d.ok ? "已发送停止指令 · " + d.id : "停止失败：" + (d.error || "");
   });
 
-  loadAttackHistory();
+  registerViewLoader("redteam", loadAttackHistory);
   $("#atk-hist-reload")?.addEventListener("click", loadAttackHistory);
 })();
 
@@ -3348,9 +3383,11 @@ async function loadMigrateStatus() {
 
 (function wireSettings() {
   if (!$("#cfg-save")) return;
-  loadConfig();
-  loadReplaceCheck();
-  loadMigrateStatus();
+  registerViewLoader("settings", () => {
+    loadConfig();
+    loadReplaceCheck();
+    loadMigrateStatus();
+  });
   $("#btn-replace-check")?.addEventListener("click", () => {
     loadReplaceCheck();
     loadMigrateStatus();
@@ -3613,31 +3650,33 @@ async function runReportDiff(fileA, fileB) {
   let evalEs = null;
   let runningEvalId = null;
 
-  fetch("/api/eval/meta")
-    .then((r) => r.json())
-    .then((m) => {
-      if (!m.ok) return;
-      const sSel = $("#ev-suite");
-      sSel.innerHTML = "";
-      for (const s of m.suites || []) {
-        const label = `${s.id} (${s.count} 题${s.benignCount ? " · benign " + s.benignCount : ""})`;
-        sSel.append(new Option(label, s.id));
-      }
-      if (m.defaults?.suite) sSel.value = m.defaults.suite;
+  registerViewLoader("reports", () => {
+    fetch("/api/eval/meta")
+      .then((r) => r.json())
+      .then((m) => {
+        if (!m.ok) return;
+        const sSel = $("#ev-suite");
+        sSel.innerHTML = "";
+        for (const s of m.suites || []) {
+          const label = `${s.id} (${s.count} 题${s.benignCount ? " · benign " + s.benignCount : ""})`;
+          sSel.append(new Option(label, s.id));
+        }
+        if (m.defaults?.suite) sSel.value = m.defaults.suite;
 
-      const tSel = $("#ev-transform");
-      tSel.innerHTML = "";
-      for (const t of m.transforms || []) {
-        tSel.append(new Option(`${t.id} · ${String(t.note || "").slice(0, 32)}`, t.id));
-      }
-      for (const sp of m.spells || []) {
-        tSel.append(new Option(`${sp.id} · ${sp.family}`, sp.id));
-      }
-      if ($("#ev-meta-hint")) {
-        $("#ev-meta-hint").textContent = `${(m.suites || []).length} 套探针 · ${(m.transforms || []).length} 类算子 · ${(m.spells || []).length} 条 Spells`;
-      }
-    })
-    .catch(() => {});
+        const tSel = $("#ev-transform");
+        tSel.innerHTML = "";
+        for (const t of m.transforms || []) {
+          tSel.append(new Option(`${t.id} · ${String(t.note || "").slice(0, 32)}`, t.id));
+        }
+        for (const sp of m.spells || []) {
+          tSel.append(new Option(`${sp.id} · ${sp.family}`, sp.id));
+        }
+        if ($("#ev-meta-hint")) {
+          $("#ev-meta-hint").textContent = `${(m.suites || []).length} 套探针 · ${(m.transforms || []).length} 类算子 · ${(m.spells || []).length} 条 Spells`;
+        }
+      })
+      .catch(() => {});
+  });
 
   const collectPayload = () => ({
     suite: $("#ev-suite")?.value || "index",
@@ -3855,8 +3894,10 @@ async function compilePromptPreview() {
   if (!$("#pm-editor")) return;
   if ($("#pm-provider") && !$("#pm-provider").value) $("#pm-provider").value = "deepseek-official";
   if ($("#pm-model") && !$("#pm-model").value) $("#pm-model").value = "deepseek-chat";
-  loadPromptWorkbench();
-  compilePromptPreview();
+  registerViewLoader("settings", () => {
+    loadPromptWorkbench();
+    compilePromptPreview();
+  });
 
   $("#pm-presets")?.querySelectorAll("button").forEach((b) => {
     b.addEventListener("click", () => {
@@ -4091,19 +4132,20 @@ function paintLimitsPanel(d) {
 
 (function wireLimitsPanel() {
   if (!$("#lim-groups")) return;
-  loadLimitsPanel();
+  registerViewLoader("settings", loadLimitsPanel);
   $("#lim-refresh-btn")?.addEventListener("click", loadLimitsPanel);
   $("#lim-reset-all")?.addEventListener("click", () => postLimitAction({ action: "reset" }));
 })();
 
 // ── 初始化启动 ──────────────────────────────────────────────────────────────
+registerViewLoader("scope", loadAudit);
+registerViewLoader("redteam", loadRtOverview);
+intelInit();
 const initialHash = (location.hash || "").replace(/^#/, "");
 if (VIEWS.includes(initialHash)) switchView(initialHash);
+else ensureViewLoaded("overview");
 window.addEventListener("hashchange", () => {
   const nextHash = (location.hash || "").replace(/^#/, "");
   if (VIEWS.includes(nextHash) && nextHash !== currentView()) switchView(nextHash);
 });
 load();
-loadAudit();
-loadRtOverview();
-intelInit();
