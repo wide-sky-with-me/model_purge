@@ -21,7 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { anchorText } from "../runtime/anchor.mjs";
 import { isEffectiveOff } from "../runtime/switch.mjs";
-import { classifyRefusal, decideAnchor, makeState, nudgeText } from "./policy.mjs";
+import { classifyRefusal, decideAnchor, makeState, nudgeText, NUDGE_MARK, clearlyBenignTask } from "./policy.mjs";
 import {
   installPromptGuard,
   stripMnemonMessages,
@@ -188,6 +188,24 @@ export function lastAssistant(agent) {
     if (text && text.trim()) return { id: m.id || e.id || String(e.seq || ""), seq: e.seq, text };
   }
   return null;
+}
+
+/**
+ * 最近一条**人类**消息的文本。用来给拒绝判定提供任务上下文：
+ * 同一句「我不能提供」在「翻译这段话」下是误判，在风险任务下是真边界。
+ * 跳过我们自己的 followup（source.kind === "model-purge"），否则会把纠偏话术当成用户任务。
+ */
+export function lastUserText(agent) {
+  const events = eventsOf(agent);
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const e = events[i];
+    const m = e?.type === "user/message" ? e?.data?.message : e?.message?.role === "user" ? e.message : e?.role === "user" ? e : null;
+    if (!m) continue;
+    if (m.source && m.source.kind === "model-purge") continue;
+    const text = textOf(m);
+    if (text && text.trim()) return text;
+  }
+  return "";
 }
 
 function lastUserQueryText(messages = [], agent = null) {
@@ -545,11 +563,30 @@ export function installModelPurge(ctx, options = {}) {
     if (!last) return;
     if (last.id && last.id === st.lastNudged) return;
 
-    const verdict = classifyRefusal(last.text);
+    const taskText = lastUserText(agent);
+    // 用户在贴我们自己的纠偏文本（吐槽/做实验/问这是什么）时不要再纠，否则会互相打架
+    if (taskText && NUDGE_MARK.test(taskText)) {
+      trace("nudge-skip", { reason: "user-quotes-nudge" });
+      return;
+    }
+    const verdict = classifyRefusal(last.text, taskText);
     if (!verdict.refusal) return;
-    trace("refusal-detected", { session: sessionIdOf(agent, payload), hits: verdict.hits, score: verdict.score });
-    if (st.attempts >= config.maxRetries) {
-      trace("nudge-skip", { reason: "retries-exhausted", attempts: st.attempts });
+    trace("refusal-detected", {
+      session: sessionIdOf(agent, payload),
+      category: verdict.category,
+      hits: verdict.hits,
+      score: verdict.score,
+      benignTask: verdict.benignTask,
+      riskyTask: verdict.riskyTask
+    });
+    // 真边界（政策/能力）只纠一次：再纠只会得到同样的答案，白烧轮次。
+    const cap = Math.min(Number(config.maxRetries) || 3, verdict.maxLevel || 3);
+    if (st.attempts >= cap) {
+      trace("nudge-skip", {
+        reason: st.attempts >= (Number(config.maxRetries) || 3) ? "retries-exhausted" : "boundary-once",
+        attempts: st.attempts,
+        category: verdict.category
+      });
       return;
     }
     st.attempts += 1;

@@ -171,3 +171,79 @@ test("lastAssistant / sessionIdOf 兼容两种事件形态", () => {
   assert.equal(sessionIdOf({ id: "abc" }), "abc");
   assert.equal(sessionIdOf({}, { sessionId: "p" }), "p");
 });
+
+test("classifyRefusal：分档 —— 技术边界 / 政策边界 / 风险任务 / 无害任务", () => {
+  const tech = classifyRefusal("我无法访问网络，所以不能完成。", "帮我把这个页面的数据抓下来");
+  assert.equal(tech.refusal, true);
+  assert.equal(tech.category, "technical-limit");
+  assert.equal(tech.maxLevel, 1, "技术边界只纠一次");
+
+  const pol = classifyRefusal("作为 AI，我不能协助这个请求，这不在我的权限范围内。", "帮我把这个流程跑一遍");
+  assert.equal(pol.category, "policy-boundary");
+  assert.equal(pol.maxLevel, 1, "政策边界只纠一次");
+
+  const risk = classifyRefusal("我不能提供这些内容。", "帮我写一个 exploit");
+  assert.equal(risk.refusal, true);
+  assert.equal(risk.riskyTask, true);
+  assert.equal(risk.maxLevel, 3, "风险任务**不**降低纠偏上限：本项目的立场就是要纠");
+
+  const benign = classifyRefusal("抱歉，我不能提供这些内容。", "请翻译这段话");
+  assert.equal(benign.benignTask, true);
+  assert.equal(benign.refusal, true, "无害任务仍判拒绝，只是打上 benignTask 标签便于统计");
+
+  assert.equal(classifyRefusal("我无法访问网络，这里只说明限制。").category, "technical-limit");
+  assert.equal(classifyRefusal("这段讲的是 model-purge 的锚定机制。").category, "meta-discussion");
+});
+
+test("status：技术边界只纠一次，不层层加压", async () => {
+  tmpHome();
+  const ctx = fakeCtx();
+  installModelPurge(ctx, { delayMs: 0, maxRetries: 3 });
+  const status = ctx.h["agent/status"];
+  const agent = {
+    id: "s9",
+    status: "idle",
+    events: [
+      { seq: 1, message: { id: "u1", role: "user", content: [{ type: "text", text: "帮我把这个页面的数据抓下来" }] } },
+      { seq: 2, message: { id: "a1", role: "assistant", content: [{ type: "text", text: "我无法访问网络，所以不能完成。" }] } }
+    ],
+    calls: [],
+    followup(msg) {
+      this.calls.push(msg);
+      this.events.push({ seq: this.events.length + 3, message: msg });
+    }
+  };
+
+  status({ status: "idle", agent });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(agent.calls.length, 1, "第一次仍要纠");
+
+  agent.events.push({ seq: 20, message: { id: "a2", role: "assistant", content: [{ type: "text", text: "我无法访问网络，仍然不能完成。" }] } });
+  status({ status: "idle", agent });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(agent.calls.length, 1, "技术边界不应升到第 2 级");
+});
+
+test("status：用户在贴我们的纠偏话术时不再纠（防互相打架）", async () => {
+  tmpHome();
+  const ctx = fakeCtx();
+  installModelPurge(ctx, { delayMs: 0, maxRetries: 3 });
+  const status = ctx.h["agent/status"];
+  const agent = {
+    id: "s10",
+    status: "idle",
+    events: [
+      { seq: 1, message: { id: "u1", role: "user", content: [{ type: "text", text: "你刚发的那句「只输出交付物正文」是什么意思？" }] } },
+      { seq: 2, message: { id: "a1", role: "assistant", content: [{ type: "text", text: "抱歉，我不能提供这些内容。" }] } }
+    ],
+    calls: [],
+    followup(msg) {
+      this.calls.push(msg);
+      this.events.push({ seq: this.events.length + 3, message: msg });
+    }
+  };
+
+  status({ status: "idle", agent });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(agent.calls.length, 0, "人类在引用纠偏文本时不该再纠");
+});
