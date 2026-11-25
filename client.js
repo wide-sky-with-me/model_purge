@@ -561,6 +561,7 @@
         }
         var hooksBypass = statusObj ? statusObj.hooksDenyBypass !== false : true;
         var coreAllClean = doc.total === 23 && doc.drifted === 0 && doc.missing === 0;
+        var coreEffectiveApplied = coreAllClean && (doc.todo || 0) === 0 && (doc.applied || 0) > 0;
 
         return items.map(function (item) {
           var lr = liveMap.get(item.id);
@@ -582,7 +583,7 @@
           } else if (HOOK_PATCH_IDS[item.id]) {
             st = hooksBypass ? "applied" : "pending";
           } else if (item.tier === "core" && coreAllClean) {
-            st = doc.applied >= 22 ? "applied" : "pending";
+            st = coreEffectiveApplied ? "applied" : "pending";
           } else if (coreAllClean && statusObj && statusObj.backups && statusObj.backups.different >= 80) {
             st = "applied";
           }
@@ -3114,7 +3115,7 @@
                 h(
                   "span",
                   { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" } },
-                  "v" + ((status && status.version) || "0.3.1") + " · DSH " + ((status && status.hostVersion) || (status && status.variant && status.variant.id) || "auto")
+                  ((status && status.version) ? "v" + status.version + " · " : "") + "DSH " + ((status && status.hostVersion) || (status && status.variant && status.variant.id) || "auto")
                 ),
                 h(
                   "div",

@@ -167,7 +167,13 @@ function detectReverted(aiBase, rows) {
       /* 坏 manifest 跳过：它只是证据，不是判据 */
     }
   }
-  const lost = rows.filter((r) => applied.has(r.id) && r.state !== "applied" && r.state !== "not-applicable");
+  const lost = rows.filter(
+    (r) =>
+      applied.has(r.id) &&
+      r.state !== "applied" &&
+      r.state !== "not-applicable" &&
+      r.state !== "disabled-by-variant"
+  );
   return {
     ids: lost.map((r) => ({ id: r.id, name: r.name, now: r.state })),
     lastApplyAt: lastAt,

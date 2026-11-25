@@ -115,9 +115,11 @@ test("doctor 能区分「被回退」与「还没打」", async () => {
     assert.ok(Array.isArray(doc.reverted.ids), "reverted.ids 必须是数组");
     for (const x of doc.reverted.ids) {
       assert.ok(x.id && x.name && x.now, "每条被回退记录都要能定位到补丁");
-      // 被回退的项绝不能再算作 applied，否则这个检测没有意义
+      // 被回退的项绝不能再算作 applied，也不能把变体主动关闭或不适用的项误报为回退
       const row = doc.rows.find((r) => r.id === x.id);
       assert.notEqual(row.state, "applied");
+      assert.notEqual(row.state, "disabled-by-variant");
+      assert.notEqual(row.state, "not-applicable");
     }
     assert.equal(doc.summary.reverted, doc.reverted.ids.length);
   }
