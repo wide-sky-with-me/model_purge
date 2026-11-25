@@ -1,3 +1,38 @@
+# 0.9.4 — 2026-11-25
+
+接上 NVD CPE，产品覆盖 30.0% → 51.1%。
+
+## 做了什么
+
+```bash
+mp intel cpe                              # recent feed，dry-run
+mp intel cpe --feed 2021 --apply          # 单年写入
+mp intel cpe --feed 2015,...,2026 --apply # 全量
+```
+
+- `ops/intel-cpe.mjs`：`parseCpe23` / `extractCpeTargets` / `applyItems` / `iterateVulnerabilities`
+- 选取规则：只看 `vulnerable === true`；part 优先 a > o > h；同优先级取 product 名最长；通配符丢弃
+- 优先级 kev > tpl > cpe > desc：cpe 只覆盖「空」与「desc 推断」两类，权威值不动
+
+## 数字
+
+| 项 | 之前 | 之后 |
+|---|---|---|
+| product 覆盖 | 11,554（30.0%） | 19,682（51.1%） |
+| 来源 cpe | 0 | 10,998 |
+| 来源 desc | 6,046 | 3,176 |
+
+CPE 顶掉 2,870 条词表猜测。12 年 feed 每年解析约 4s；db 24M → 25M，gz 6.5M → 6.8M。
+
+## 踩到的
+
+2026 feed 解压后超过 V8 单字符串上限（约 512MB），`toString()` 直接抛错。
+改成字节级扫描（Buffer 上数括号 + 区分字符串内括号），逐条 `JSON.parse`。
+
+全量 341 通过 / 0 失败。
+
+---
+
 # 0.9.3 — 2026-11-25
 
 两条线：知识层吸收 + vendor 快照升级到 1.1.92-wxcvm.9。

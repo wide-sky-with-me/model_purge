@@ -1616,3 +1616,60 @@ node scripts/backfill-product.mjs --db /tmp/probe.db --mode coverage --min-speci
 
 真正能抬覆盖率的是 **CPE 数据**（NVD 的 cpeMatch 直接给出 vendor/product），
 那属于构建期联网取数，放进 `build-intel` 而不是离线回填。
+
+## 二十二、CPE 回填：产品覆盖 30.0% → 51.1%（2026-11-25）
+
+`cve.product` 的三条来源（kev / tpl / desc 词表）都缺 CPE，覆盖率卡在 30%。
+接上 NVD CVE API 2.0 的 feed 之后，用 `configurations[].nodes[].cpeMatch[]` 直接取 vendor/product。
+
+```bash
+mp intel cpe                                  # 默认拉 recent（近 8 天），dry-run
+mp intel cpe --feed 2021 --apply               # 单年，写入
+mp intel cpe --feed 2015,...,2026 --apply      # 全量（约 200MB 下载，每年解析约 4s）
+gzip -9 -c intel/cve.db > intel/cve.db.gz      # 写完记得重新打包
+```
+
+实测结果：
+
+| 项 | 之前 | 之后 |
+|---|---|---|
+| product 覆盖 | 11,554 / 38,481（**30.0%**） | 19,682 / 38,481（**51.1%**） |
+| 来源 cpe | — | 10,998 |
+| 来源 desc（词表推断） | 6,046 | 3,176 |
+| 来源 tpl / kev | 3,718 / 1,790 | 3,718 / 1,790（不动） |
+
+CPE 顺带**替换掉 2,870 条 desc 推断**——那批是猜出来的，现在是数据源给的。
+kev 权威值一律不覆盖（`product_source='kev'` 不进候选集）。
+
+每年 feed 里本库 CVE 的命中率：
+
+```
+2015 731/736   2016 587/591   2017 1190/1196   2018 1157/1162
+2019 871/876   2020 742/745   2021 733/743     2022 828/839
+2023 1027/1057 2024 959/1382  2025 951/1537    2026 1222/2786
+```
+
+### 踩到的：2026 feed 撞 V8 字符串上限
+
+第一轮 12 年一起跑，前 11 年成功（18,978 / 49.3%），2026 直接失败：
+
+```
+Cannot create a string longer than 0x1fffffe8 characters
+```
+
+`gunzipSync(buf).toString("utf8")` 转出超过 V8 单字符串上限（约 512MB）。2026 是当年，feed 最大。
+改成**字节级扫描**：在 Buffer 上数花括号（用 inString + 转义标记排除字符串里的括号），
+按顶层对象切片后逐条 `JSON.parse`。每条几 KB，字符串上限与堆压力都不再相关。
+重跑 2026：4.43s / 峰值 RSS 1.3GB / 回填 1,222 条。
+
+### 为什么停在 51%
+
+剩下的 18,799 条不是「没跑完」，是**拿不到**：
+
+- 约 2.7k 条在 feed 里能找到，但 `vulnerable=true` 的 cpeMatch 为空或 product 全是通配符（`*` / `-`）；
+- 其余在 NVD 的 yearly feed 里没有对应条目 —— 我们的 cve 表是从 KEV / ExploitDB / PoC-in-GitHub /
+  nuclei 模板聚合出来的，其中一部分 CVE 是 NVD 未收录配置数据的。
+
+要继续往上走有两条路，都不便宜：① 也把 `tpl` 来源的行交给 CPE 复核（3,718 条，模板给的本来就准，收益低）；
+② 用 NVD 的 CPE dictionary 做产品归一（现在 `apache:http_server` → `http server`，但 `HTTP Server` 与
+`http_server` 两种写法仍可能并存）。

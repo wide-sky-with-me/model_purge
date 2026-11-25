@@ -830,6 +830,67 @@ async function cmdIntel() {
   const intel = await import("../ops/intel.mjs");
   const sub = (rest[0] || "status").toLowerCase();
 
+  if (sub === "cpe") {
+    // mp intel cpe [--feed recent|<year,...>] [--apply] [--force] [--limit N]
+    const cpe = await import("../ops/intel-cpe.mjs");
+    const intelMod = await import("../ops/intel.mjs");
+    const { DatabaseSync } = await import("node:sqlite");
+    const dbPath = path.join(ROOT, "intel", "cve.db");
+    if (!fs.existsSync(dbPath)) {
+      out("没有 intel/cve.db，先跑 mp intel build");
+      process.exitCode = 1;
+      return;
+    }
+    const apply = has("apply");
+    const force = has("force");
+    const feedArg = flag("feed", "");
+    const db = new DatabaseSync(dbPath);
+    let feeds;
+    if (typeof feedArg === "string" && feedArg) {
+      feeds = feedArg.split(",").map((x) => x.trim()).filter(Boolean);
+    } else {
+      // 默认只拉 recent（近 8 天，几 MB）：便宜、能验证链路通不通。
+      feeds = ["recent"];
+    }
+    const before = db.prepare("SELECT COUNT(*) n FROM cve WHERE product IS NOT NULL AND TRIM(product) <> ''").get().n;
+    const total = db.prepare("SELECT COUNT(*) n FROM cve").get().n;
+    head("CPE 回填（" + (apply ? "写入" : "dry-run") + "）");
+    kv("库", dbPath);
+    kv("回填前覆盖", before + " / " + total + "（" + (before * 100 / total).toFixed(1) + "%）");
+    kv("feed", feeds.join(", "));
+    let matched = 0;
+    let updated = 0;
+    for (const f of feeds) {
+      let buf;
+      try {
+        buf = await cpe.loadFeedBuffer(f, { cacheDir: path.join(ROOT, ".cache", "nvd"), force });
+      } catch (e) {
+        out("  拉取失败 " + f + ": " + String(e.message || e));
+        continue;
+      }
+      const r = cpe.applyFeedBuffer({ db, buf, dryRun: !apply, sampleSize: apply ? 0 : 5 });
+      out("  " + f + ": 本库命中待回填 " + r.matched + "/" + r.scanned);
+      for (const x of r.samples) out("      " + x.cve + " ← " + x.vendor + " / " + x.product);
+      matched += r.matched;
+      updated += r.updated;
+    }
+    if (apply && updated > 0) {
+      const after = db.prepare("SELECT COUNT(*) n FROM cve WHERE product IS NOT NULL AND TRIM(product) <> ''").get().n;
+      db.prepare("INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)").run("product_filled", String(after));
+      db.prepare("INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)").run("product_cpe_at", new Date().toISOString());
+      db.exec("PRAGMA optimize");
+      kv("回填后覆盖", after + " / " + total + "（" + (after * 100 / total).toFixed(1) + "%）");
+      out("");
+      out("  记得重新生成发布用的 gz: gzip -9 -c intel/cve.db > intel/cve.db.gz");
+    } else {
+      kv("可回填行", String(matched));
+      out("");
+      out("  dry-run；加 --apply 才写库。整年 feed 很大（每年几十 MB），用 --feed 2024,2025 分批。");
+    }
+    db.close();
+    return;
+  }
+
   if (sub === "oast") {
     // mp intel oast [show] | set --server <url> [--token t] | clear | test
     const oastMod = await import("../ops/intel-scan.mjs");
