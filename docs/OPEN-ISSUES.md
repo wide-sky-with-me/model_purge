@@ -129,6 +129,42 @@ interactsh 的 token（谁能轮询回连记录），**不能进包**。加白�
 这是有意的：token 是凭证，不该在浏览器里出现第二次。要在面板里改配置，
 应当做成「只显示来源，不显示值」的只读状态，而不是输入框。
 
+### I-16 complete 段会截掉我们的注入（当前不可达）
+
+0.2.3 的 system-prompt 在 presentation 层有一句：`if (completeSection !== void 0) presentation.sections = [completeSection]`。
+也就是只要有任意一个 section 声明 `complete: true`，我们的 `dsh-purge` 注入段会被整段丢弃。
+
+**当前不可达**：全仓 `complete: true` 只出现在 session-query 的祖先分析（不是 prompt section）与测试夹具里；
+没有任何发布版 preset/插件注册 complete 的 prompt section。所以 #40 退役是安全的。
+
+**风险**：哪天引入一个写 complete 的 preset，注入会静默消失（模型回答仍然正常，只是破甲失效）。
+**下一步**：若要彻底关掉这个口子，可在 `plugin/assemble.mjs` 的 waterfall 里把我们的 section 也标 `complete: true`——
+但那会连带丢掉其它插件（如 redteam-bridge）的 section；更稳的是等宿主提供「complete 之外仍保留指定 section」的接缝。
+
+
+### I-17 `mp rollback` 会还原 3 个 pre-0.2.3 的 preset 备份
+
+宿主里 6 个 `.dshpurge.bak` 的时间戳是 11-05（早于本次升级），其中 3 个的**内容也不等于 0.2.3 发版内容**：
+
+```
+bundle/web-app/presets/standard.patch.yml    bak != HEAD
+bundle/web-app/presets/ptc.patch.yml         bak != HEAD
+bundle/web-app/presets/cordis.patch.yml      bak != HEAD
+bundle/web-app/presets/minimal.patch.yml     bak == HEAD
+bundle/acp-app/cordis.patch.yml              bak == HEAD
+bundle/headless/cordis.patch.yml             bak == HEAD
+```
+
+`mp rollback --yes` 会按这些 bak 还原 48 个文件，于是那 3 个 preset 会被**降级到旧版本**
+（例如丢掉 `readLimit/readMaxBytes/readMaxLineLength`、丢掉 0.2.3 的 skill 目录配置）。
+不是「起不来」，是静默回到旧预设行为。
+
+已做的兜底：升级后把宿主工作区被改动的 74 个文件打成快照
+（`.state/host-snapshot-0.2.3-alpha.2/`：`files.tar.gz` + `working-tree.patch` + `manifest.txt`）。
+**要回滚时优先用快照，不要直接用 `mp rollback`。**
+
+**下一步**：让 apply 在检测到「bak 早于宿主版本」时刷新 bak（现在只在内容签名不匹配时刷新，
+YAML 类目标没有签名，所以漏了）。
 ---
 
 ## 四、复核清单（每次发布前跑一遍）
