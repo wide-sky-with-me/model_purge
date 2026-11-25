@@ -1,3 +1,54 @@
+# 0.9.1 — 2026-11-25
+
+适配 DSH 0.2.3-alpha.2。
+
+## 症状
+
+宿主升级后插件"没适配"的真实形态是：**引擎补丁全部失效**。
+mp doctor 报 `0 / 23`（todo 19 / PART 3 / off 1），变体回落 `_default (fallback)`。
+用户侧看到的就是身份、审批、沙箱那套行为全回到官方默认。
+
+## 做了什么
+
+1. **重新应用**：`mp apply --yes` → 19/23；再 `mp apply --set full --yes` → 68/84，
+   todo 0、drifted 0、missing 0、partial 0。
+2. **新增变体** `core/variants/0.2.3-alpha.2.json`：承接 0.2.2 基线的关闭项，并**退役 4 条**——
+   每条都读过宿主源码才判定，不是打不上就算了：
+
+| 补丁 | 为什么退役 |
+|---|---|
+| #40 COMPLETE_PROMPT_KEEP_INJECT | 0.2.3 把这件事做成原生能力：见 `complete` 走 `replaceSystemPrompt`，会把全部贡献（含我们的 section）写进去并附 supersession 说明 |
+| #55 SYSTEM_PROMPT_REPLACE_HEAD | 旧的 `inHistory: false` 硬编码没了；现在 `inHistory = model?.systemPromptUpdate === "in-history"`，**按模型配置**决定，改字面量无意义 |
+| #60 OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL | PTC 默认改 scoped-repl，那句话搬到 sandbox / sandbox-policy，已由 #61 覆盖 |
+| #72 MESSAGES_SYSTEM_CURRENT | provider 序列化已原生把后续 system 消息并入 `s options.system`（llm-deepseek `message.role === "system"` 分支） |
+
+3. **声明 engines.dsh**：`">=0.2.1-rc.5 <0.3.0"`。之前没有这个字段，
+   宿主装了个不兼容版本也不会被拒（技能文档明确要求写）。
+
+## 检查过但**没有**坏的地方
+
+- 客户端 7 个 slot 全在：`sidebar.panellist` / `main` / `settings.section` /
+  `settings.section.icon` / `shell.overlay` / `conversation.hero.options` /
+  `conversation.session.header.utilities`
+- 事件名全在：`system-prompt/assemble` / `system/message` / `agent/pre-step` / `agent/status` /
+  `session/event` / `approval/policy`
+- `systemPrompt.section()` 仍支持函数式 text（宿主 `typeof section.text === "function"` 分支）
+- `webServer.register({kind:"prefix"})` 仍在；路由默认 auth 由 anonymous 变成 required，
+  但浏览器同源请求带会话，探测到的 401 是无凭证 curl 的预期结果，peer 插件同样不传 auth
+
+## 测试
+
+- 修掉一条脆断言：变体继承源的期望值原来写死 `0.2.2-rc.5`，加新变体就误红。
+  改成按变体文件的 `review.date` 现算最新那一个——不牺牲强度，也不再随版本升级误报。
+- 全量 **317 通过 / 0 失败**（升级后一度 316 / 1）。
+
+## 生效条件
+
+补丁写在宿主磁盘文件里，**当前运行的进程仍是旧模块**——必须重启 DSH 才生效。
+重启前已对 53 个被补丁触碰的文件做过 ESM 语法检查（0 失败），避免起不来的风险。
+
+---
+
 # 0.9.0 — 2026-11-23
 
 token 轮换做成一条命令（I-7）。

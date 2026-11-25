@@ -1,6 +1,6 @@
 {
   "name": "model-purge",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "模型破甲与攻击评测综合控制台：dsh-purge 作引擎基座，注入层自持，载荷/评测/实验三库分离。",
   "type": "module",
@@ -27,7 +27,8 @@
     "ci": "node scripts/ci.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.2.1-rc.5 <0.3.0"
   },
   "license": "Apache-2.0",
   "main": "./plugin/index.mjs",

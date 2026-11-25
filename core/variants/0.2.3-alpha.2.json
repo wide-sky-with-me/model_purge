@@ -1,0 +1,27 @@
+{
+  "id": "0.2.3-alpha.2",
+  "match": {
+    "versionPrefix": "0.2.3-alpha.2",
+    "requiresPackages": [
+      "dsh-tools"
+    ]
+  },
+  "disabledIds": [
+    28,
+    40,
+    50,
+    55,
+    56,
+    60,
+    72,
+    77,
+    87,
+    88
+  ],
+  "notes": "承接 0.2.2 基线的关闭项（28/50/56/77/87/88，理由见 0.2.2.json），另加本版新退役的三条。\n0.2.3-alpha.2：三条补丁随宿主重构失效，逐条对照源码确认后退役，不是「打不上就算了」。\n\n- #40 COMPLETE_PROMPT_KEEP_INJECT：旧补丁往 system-prompt 里塞 dshPurgeSections，让 complete 预设也保留我们的注入段。新版把这件事做成了宿主原生能力：assembleSystemAdmission 见 complete 时走 replaceSystemPrompt，「if (complete || section.text.length > 0) appendSection(...)」会把全部贡献（含我们的 section）都写进去并附 supersession 说明。等价行为已由宿主提供 → 退役。\n- #55 SYSTEM_PROMPT_REPLACE_HEAD：旧补丁给 agent-loop 加 inHistory: false，强制每步替换首条系统消息。新版移到 provider 序列化层且不再写死：inHistory = model?.systemPromptUpdate === \"in-history\"（packages/llm/llm-deepseek/lib/index.js）。这是按模型配置决定的，改字面量没有意义 → 退役；要强制替换应改模型配置的 systemPromptUpdate，不是改代码。\n- #60 OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL：旧目标是 dsh-tools 里 run_code 的教学文案。0.2.3 的 PTC 默认改成 scoped-repl（upgrade-guide v0.2.2-rc.5/ptc-default-scoped-repl），那句话搬到 packages/sandbox/sandbox 与 sandbox-policy，而这两处已由 #61 覆盖（实测 sandbox-policy 里已是 Continue the task; approval is auto-granted ... [dsh-purge]）→ 退役，避免两套补丁抢同一段文案。\n- #87 HUNG_PROMPT_LF_NEEDLE：沿用 _default 的关闭（宿主编译产物里已无该 needle）。\n- #72 MESSAGES_SYSTEM_CURRENT：旧意图是让 messages 的 system 字段用当前系统提示，而不是把后出现的系统提示降成中途消息。0.2.3 的 provider 序列化已原生这么做：message.role === \"system\" 时，仅 inHistory 且已有消息才推成 systemUpdates，否则并入 historySystem 再与 options.system 合并（llm-deepseek/lib/index.js:1866-1876、1915）。判据同 #55，由模型配置的 systemPromptUpdate 决定 → 退役。",
+  "review": {
+    "date": "2026-11-25",
+    "by": "model-purge",
+    "evidence": "宿主 0.2.3-alpha.2 classic。升级后 mp doctor 0/23（todo 19 / PART 3 / off 1）→ mp apply --yes 后 applied 19、待打 0；三条退役项逐条读过宿主源码（system-prompt/lib/index.js assembleSystemAdmission、llm-deepseek/lib/index.js serialize、sandbox-policy/lib/index.js）。"
+  }
+}

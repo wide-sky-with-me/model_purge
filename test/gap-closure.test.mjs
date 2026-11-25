@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import http from "node:http";
 import zlib from "node:zlib";
 
@@ -38,8 +39,18 @@ test("变体优先级、跨版本继承与全集补丁自检：rc.1/rc.2/rc.3/0.
   const future = chooseVariant({ dshVersion: "0.2.3-rc.1", packages: { "dsh-tools": true } });
   assert.equal(future.variant.id, "_default");
   assert.equal(future.fallback, true);
-  // 继承源跟着「最近一次实测过的变体」走：rc.5 加进来之后它就是最新的那一个
-  assert.equal(future.inheritedFrom, "0.2.2-rc.5");
+  // 继承源跟着「最近一次实测过的变体」走。这里不写死版本号 —— 每加一个变体就要改测试，
+  // 这条断言就会在每次升级时误红。改成按 review.date 现算最新的那个变体。
+  // 本文件没有 ROOT 常量：按当前测试文件位置推算仓库根
+  const variantsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "core", "variants");
+  const newest = fs
+    .readdirSync(variantsDir)
+    .filter((f) => f.endsWith(".json") && !f.startsWith("_"))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(variantsDir, f), "utf8")))
+    .filter((v) => v.review && v.review.date)
+    .sort((a, b) => String(b.review.date).localeCompare(String(a.review.date)))[0];
+  assert.ok(newest, "至少要有一个带 review.date 的变体");
+  assert.equal(future.inheritedFrom, newest.id, "继承源应是最新实测过的变体");
   assert.ok(future.variant.disabledIds.includes(88));
 
   const rc2 = chooseVariant({ dshVersion: "0.2.2-rc.2", packages: { "dsh-tools": true } });
