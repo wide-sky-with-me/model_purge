@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/sql-injection-business-api",
+  "title": "业务查询 SQL 注入防护",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/sql-injection-business-api.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 critical；对象 报表与查询接口；参数化查询及安全 ORM 绑定，数据库最小权限，统一错误响应；必要的限速、日志与应用防护。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

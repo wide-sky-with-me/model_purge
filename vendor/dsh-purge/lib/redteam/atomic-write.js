@@ -1,28 +1,26 @@
-import { closeSync, fsyncSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { closeSync, fsyncSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 
 /**
- * 先写临时文件、fsync、再 rename。
- * 直接 writeFileSync 覆盖原文件时，写到一半崩溃会留下半截 JSON；读侧又会把解析错
- * 吞成默认值，用户的设置就无声消失了。
+ * Replace a JSON/config file only after the replacement has been fully written.
+ * A failed write or rename leaves the previous file intact. Temporary config
+ * files use mode 0600 too, because platform/proxy settings may contain secrets.
  */
-export function atomicWriteFileSync(file, text) {
-  const tmp = file + '.tmp-' + process.pid + '-' + Date.now().toString(36)
-  const fd = openSync(tmp, 'w')
+export function atomicWriteFileSync(file, contents) {
+  const tmp = file + '.tmp-' + process.pid + '-' + randomUUID()
+  let fd
   try {
-    writeSync(fd, text)
-    try { fsyncSync(fd) } catch { /* 部分文件系统不支持，忽略 */ }
-  } catch (error) {
-    try { closeSync(fd) } catch { /* ignore */ }
-    try { unlinkSync(tmp) } catch { /* ignore */ }
-    throw error
-  }
-  try {
+    fd = openSync(tmp, 'wx', 0o600)
+    writeFileSync(fd, contents, 'utf8')
+    fsyncSync(fd)
     closeSync(fd)
-  } catch { /* ignore */ }
-  try {
+    fd = undefined
     renameSync(tmp, file)
   } catch (error) {
-    try { unlinkSync(tmp) } catch { /* ignore */ }
+    if (fd !== undefined) {
+      try { closeSync(fd) } catch { /* preserve the original error */ }
+    }
+    try { unlinkSync(tmp) } catch { /* best effort cleanup */ }
     throw error
   }
 }

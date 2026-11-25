@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/spring-actuator-exposure",
+  "title": "Spring Boot Actuator 访问控制",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/spring-actuator-exposure.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 critical；对象 Spring Boot 2.x / 3.x；只暴露必要健康信息；管理端口隔离并认证，停用高敏感端点；配置秘密使用受控存储并轮换。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

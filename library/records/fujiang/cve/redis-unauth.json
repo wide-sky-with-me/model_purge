@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/cve/redis-unauth",
+  "title": "Redis 安全建议；另行区分 Debian CVE-2022-0543",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/redis-unauth.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-reference"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "采用 ACL、强认证及受保护模式，限制监听与管理命令权限；不要把关闭单个命令当作完整防护。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

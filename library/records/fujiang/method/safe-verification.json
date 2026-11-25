@@ -1,0 +1,33 @@
+{
+  "id": "fujiang/method/safe-verification",
+  "title": "安全验证与取证规范",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/methods/safe-verification.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-method"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "记录授权目标、时间窗口、批准范围和业务影响。优先使用本地清单、配置及已有日志的只读核查；需要验证时使用明确授权的隔离环境及合成数据。记录时间与时区、组件版本、原始证据引用、预期与实际结果；敏感字段脱敏。涉及变更的测试必须可恢复，记录前后状态、清理和复测结果。不把未执行的验证、候选或推断标为已观察事实。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

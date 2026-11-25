@@ -33,8 +33,7 @@ const REDTEAM_ENTRIES = [
   "lib/redteam/client.js",
   "lib/redteam/evidence-ledger.mjs",
   "lib/redteam/platform-config.js",
-  "lib/redteam/platform-scanner.js",
-  "lib/redteam/platform-scanner-worker.js",
+  "lib/redteam/capability-service.js",
   "lib/redteam/preset-composition.js",
   "lib/redteam/report-replay.js",
   "lib/redteam/role-section.js",
@@ -46,7 +45,17 @@ const REDTEAM_ENTRIES = [
   "lib/redteam/ui.js"
 ];
 
-const EXTRA = ["LICENSE", "NOTICE", "MIRROR-NOTICE.md", "package.json", "README.md"];
+// 运行期用 fs 读取的数据文件（不在 ES import 闭包里，必须显式带过去）。
+// 目录会递归展开：cve-catalog 是 readdirSync 读的 JSON 目录。
+const EXTRA = [
+  "LICENSE",
+  "NOTICE",
+  "MIRROR-NOTICE.md",
+  "package.json",
+  "README.md",
+  "lib/redteam/fujiang-reference-data.json",
+  "lib/redteam/cve-catalog"
+];
 const PROMPTS = ["lib/default-prompt-inject.zh.md", "lib/default-prompt-inject.en.md"];
 
 function read(fp) {
@@ -97,7 +106,19 @@ function git(args) {
 }
 
 const { files, missing } = closure([...ENTRIES, ...REDTEAM_ENTRIES, ...PROMPTS]);
-const extraFiles = EXTRA.map((e) => path.join(SRC, e)).filter((p) => fs.existsSync(p));
+function expand(p) {
+  if (!fs.existsSync(p)) return [];
+  if (fs.statSync(p).isDirectory()) {
+    const out = [];
+    for (const e of fs.readdirSync(p, { withFileTypes: true })) {
+      const child = path.join(p, e.name);
+      out.push(...(e.isDirectory() ? expand(child) : [child]));
+    }
+    return out;
+  }
+  return [p];
+}
+const extraFiles = EXTRA.flatMap((e) => expand(path.join(SRC, e)));
 const all = [...new Set([...files, ...extraFiles])].sort();
 
 fs.rmSync(DEST, { recursive: true, force: true });

@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/race-condition-balance",
+  "title": "余额并发与金额校验",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/race-condition-balance.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 critical；对象 钱包及交易接口；业务唯一键与数据库事务，按需采用锁或乐观并发控制；扣减和建单原子提交；服务端校验金额类型、正负、精度及范围。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

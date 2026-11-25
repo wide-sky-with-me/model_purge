@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/cve/xxe-file-read",
+  "title": "OWASP XXE 防护；CWE-611",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/xxe-file-read.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-reference"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "禁用 XML DTD 和外部实体，使用安全解析器处理 XML、文档与 SVG，设置输入体积限制。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

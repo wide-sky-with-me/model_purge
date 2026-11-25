@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/cve/adcs-esc1-esc8",
+  "title": "SpecterOps Certified Pre-Owned 研究",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/adcs-esc1-esc8.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-reference"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "审查证书模板注册和修改权限，限制申请者指定主体，启用 CA 的扩展保护，关闭不必要的 NTLM Web 注册，监控证书请求事件。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/export-file-read",
+  "title": "导出下载的文件路径安全",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/export-file-read.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 high；对象 对账单与凭证下载；使用文件 ID 映射，规范化路径并校验仍在授权目录；短期授权链接、最小文件权限与独立非 Web 根目录。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/agent-hierarchy-privilege",
+  "title": "代理层级与佣金权限",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/agent-hierarchy-privilege.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 critical；对象 代理分销系统；从服务端会话确定身份与上下级关系；查询实行行级授权；佣金及返水变更审批、双人复核和审计，比例限制由服务端执行。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

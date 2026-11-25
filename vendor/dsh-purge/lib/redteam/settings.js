@@ -8,43 +8,69 @@
  * 生效顺序：settings.json → 环境变量 `REDTEAM_MAX_AGENTS` → 默认 3。
  * 工具侧（redteam_agent_slot 闸门）与面板侧（「智能体」页）读的是同一份，避免两处口径漂移。
  */
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWriteFileSync } from './atomic-write.js'
 
 /** 默认并发上限（用户口径：整个项目默认 3 个执行智能体）。 */
 export const DEFAULT_MAX_AGENTS = 3
 
-/** 硬上限：再多也不会更快 —— 同一个 API Key 的并发/速率限制会先到，反而扰动测试。 */
-export const MAX_AGENTS_LIMIT = 10
+/**
+ * 【内部限制已解除】并发硬上限取消（原为 10，超出部分会被 clamp 静默压回）。
+ * 现在只保留下限 1：填多少就用多少，由用户自己对 API Key 的并发/速率负责。
+ */
+export const MAX_AGENTS_LIMIT = Number.MAX_SAFE_INTEGER
 
 /** 设置文件路径（跟事实库同一个根，随事实库一起备份/迁移）。 */
 export function settingsPathOf(root) {
   return join(String(root || '.'), 'settings.json')
 }
 
+const isSettingsObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
 /** 读全部设置（读不到/坏了都当空对象，绝不抛）。 */
 export function readSettings(root) {
   try {
     if (!existsSync(settingsPathOf(root))) return {}
     const parsed = JSON.parse(readFileSync(settingsPathOf(root), 'utf8'))
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    return isSettingsObject(parsed) ? parsed : {}
   } catch { return {} }
 }
 
 /** 合并写入若干项设置，返回写入后的完整设置。 */
 export function writeSettings(root, patch) {
-  const next = Object.assign({}, readSettings(root), patch)
+  if (!isSettingsObject(patch)) throw new TypeError('settings patch: expected an object')
   mkdirSync(String(root || '.'), { recursive: true })
-  atomicWriteFileSync(settingsPathOf(root), JSON.stringify(next, null, 2) + '\n')
-  return next
+  const file = settingsPathOf(root)
+  const lock = file + '.lock'
+  const lockFd = openSync(lock, 'wx', 0o600)
+  try {
+    let current = {}
+    if (existsSync(file)) {
+      const stat = lstatSync(file)
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new TypeError('settings path must be a regular file')
+      }
+      current = JSON.parse(readFileSync(file, 'utf8'))
+      if (!isSettingsObject(current)) {
+        throw new TypeError('existing settings: expected a JSON object')
+      }
+    }
+    // Spread preserves own "__proto__" keys without changing the result prototype.
+    const next = { ...current, ...patch }
+    const serialized = JSON.stringify(next, null, 2) + '\n'
+    atomicWriteFileSync(file, serialized)
+    return next
+  } finally {
+    try { closeSync(lockFd) } finally { unlinkSync(lock) }
+  }
 }
 
-/** 把任意输入收敛到 [1, MAX_AGENTS_LIMIT] 的整数。 */
+/** 把任意输入收敛到 ≥1 的整数（【内部限制已解除】不再有上封顶）。 */
 export function clampMaxAgents(value) {
   const n = Math.floor(Number(value))
   if (!Number.isFinite(n)) return DEFAULT_MAX_AGENTS
-  return Math.min(Math.max(n, 1), MAX_AGENTS_LIMIT)
+  return Math.max(n, 1)
 }
 
 /**

@@ -1,0 +1,33 @@
+{
+  "id": "fujiang/method/report-template",
+  "title": "漏洞报告模板",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/methods/report-template.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-method"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "标题：资产、组件、问题标识和影响。摘要：影响、暴露面、版本、条件、验证状态及未知项。资产：组件版本、来源、范围和已有防护。证据：时间、证据引用、预期与实际结果、影响边界。修复：厂商更新、临时缓解、最小权限及日志告警；列出适用分支和责任人。复测：记录修复前后观察及已修复/部分修复/未修复状态。附录：时间线、清理记录、参考公告。报告共享前脱敏，不附真实凭据或利用载荷。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

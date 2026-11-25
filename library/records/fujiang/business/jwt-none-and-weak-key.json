@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/jwt-none-and-weak-key",
+  "title": "JWT 算法、密钥与令牌校验",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/jwt-none-and-weak-key.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 high；对象 Web / App 后端；使用高熵密钥或可靠非对称签名，固定允许算法并校验 issuer、audience、时效；kid 使用受控键映射，轮换密钥并强化敏感操作认证。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

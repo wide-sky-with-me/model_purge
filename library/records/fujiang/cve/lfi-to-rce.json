@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/cve/lfi-to-rce",
+  "title": "OWASP LFI/RFI",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/lfi-to-rce.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-reference"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "采用固定文件标识映射而非用户路径；限制文件访问范围，关闭不需要的远程包含。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

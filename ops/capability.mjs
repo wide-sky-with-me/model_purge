@@ -2,7 +2,7 @@
  * capability — 把 vendor 的三件能力层接上：
  *   1. EvidenceLedger（证据账本）：每次操作记一条可复算的 evidence；
  *   2. report-replay（请求重放）：curl → 结构化请求 → 实际发送；
- *   3. PlatformScanner（环境扫描，worker 线程）：工具可用性，不阻塞主线程。
+ *   3. capability-service（只读能力清单）：工具是否定位到、能不能 probe，不执行任务。
  *
  * 边界与 store 一致：数据落 .state/redteam，vendor 只读。
  */
@@ -14,9 +14,9 @@ async function lib() {
     const [ledgerMod, replayMod, scannerMod] = await Promise.all([
       import("../vendor/dsh-purge/lib/redteam/evidence-ledger.mjs"),
       import("../vendor/dsh-purge/lib/redteam/report-replay.js"),
-      import("../vendor/dsh-purge/lib/redteam/platform-scanner.js")
+      import("../vendor/dsh-purge/lib/redteam/capability-service.js")
     ]);
-    mods = { ...ledgerMod, ...replayMod, PlatformScanner: scannerMod.PlatformScanner };
+    mods = { ...ledgerMod, ...replayMod, ...scannerMod };
   }
   return mods;
 }
@@ -105,16 +105,19 @@ export async function replayCurl(curl, { engagement, record = true, timeoutMs = 
   }
 }
 
-/** 环境/工具探测：用 vendor 的 worker，避免同步探测阻塞事件循环。 */
+/**
+ * 环境/工具探测：只读清单（定位到没有 / 能不能 probe），不执行任何目标命令。
+ *
+ * 上游 1.1.92-wxcvm.9 移除了 PlatformScanner（worker 线程版），换成同步的
+ * capability-service：inventoryLocalCapabilities / probeLocalCapability /
+ * diagnoseLocalEnvironment。这里用 diagnose，语义最接近原来的 platformConfigGet。
+ */
 export async function envStatus() {
-  const { PlatformScanner } = await lib();
-  const scanner = new PlatformScanner(process.env.MP_REDTEAM_ROOT || undefined, { timeoutMs: 15000, maxPending: 8 });
+  const m = await lib();
   try {
-    const summary = await scanner.run({ op: "platformConfigGet" });
+    const summary = m.diagnoseLocalEnvironment({ root: process.env.MP_REDTEAM_ROOT || undefined });
     return { ok: true, summary };
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
-  } finally {
-    try { await scanner.close?.(); } catch { /* 已关 */ }
   }
 }

@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/ssrf-to-internal",
+  "title": "服务端 URL 访问与出站安全",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/ssrf-to-internal.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 high；对象 抓图、URL 预览、回调模块；允许域名和端口清单，解析后检查 IP 及最终连接地址；限制重定向与出站网络，云环境采用适用的元数据防护。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

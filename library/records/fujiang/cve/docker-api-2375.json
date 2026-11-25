@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/cve/docker-api-2375",
+  "title": "Docker 官方 Protect the Docker daemon socket",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/docker-api-2375.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-reference"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "禁止未认证的公网 Docker API；本地管理接口限制到可信网络或本机，远程管理使用双向 TLS，审计特权容器创建。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

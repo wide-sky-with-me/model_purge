@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/scheduled-task-injection",
+  "title": "Quartz / XXL-JOB 定时任务安全",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/scheduled-task-injection.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 critical；对象 若依 / XXL-JOB / Quartz；管理后台强认证与 MFA；任务配置仅允许登记的方法和必要功能，管理端限制可信网络，关闭不需要的动态脚本模式。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

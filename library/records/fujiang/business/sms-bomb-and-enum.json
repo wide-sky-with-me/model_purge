@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/sms-bomb-and-enum",
+  "title": "短信验证码频控与账户存在性",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/sms-bomb-and-enum.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 medium；对象 注册 / 登录 / 找回；行为验证和多维频控；短时一次性验证码及失败计数；统一响应避免暴露账号存在性，短信渠道费用与异常告警。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

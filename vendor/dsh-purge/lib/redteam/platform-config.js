@@ -9,10 +9,15 @@
  *
  * 借鉴 Z3r0：系统配置集中、可在 UI 里改（FOFA / 路径类），而不是只靠 shell 引导。
  */
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs"
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
 import { homedir, platform as osPlatform } from 'node:os'
 import { delimiter, isAbsolute, join, resolve, sep } from 'node:path'
 import { atomicWriteFileSync } from './atomic-write.js'
+import { INTEL_SOURCES, normalizeIntelSources } from './intel-sources.js'
+import { findArtexTool } from '../artex-integration.js'
+import { normalizeKaliVm, validateKaliVm } from './ssh-kali-config.js'
+import { normalizeVpsConfig, validateVpsConfig, vpsLegacyEnvironment } from './vps-config.js'
+import { normalizeAdminRoute, validateAdminRoute } from './vps-admin-config.js'
 
 /** 配置文件路径。 */
 export function configPathOf(root) {
@@ -34,26 +39,134 @@ export function defaultToolkitDir(root) {
  * 用户可在 config.tools[id] 填绝对路径覆盖；也可在 binDirs 里放整包工具目录。
  */
 export const TOOL_CATALOG = [
-  { id: 'nmap', label: 'Nmap', names: ['nmap.exe', 'nmap'] },
-  { id: 'nuclei', label: 'Nuclei', names: ['nuclei.exe', 'nuclei'] },
-  { id: 'masscan', label: 'Masscan', names: ['masscan.exe', 'masscan'] },
-  { id: 'fscan', label: 'fscan', names: ['fscan.exe', 'fscan'] },
-  { id: 'gogo', label: 'gogo', names: ['gogo.exe', 'gogo'] },
-  { id: 'suo5', label: 'suo5', names: ['suo5.exe', 'suo5-windows-amd64.exe', 'suo5-linux-amd64', 'suo5'] },
-  { id: 'frpc', label: "frp 客户端", names: ['frpc.exe', 'frpc'] },
-  { id: 'frps', label: "frp 服务端", names: ['frps.exe', 'frps'] },
-  { id: 'chisel', label: 'chisel', names: ['chisel.exe', 'chisel'] },
-  { id: 'ffuf', label: 'ffuf', names: ['ffuf.exe', 'ffuf'] },
-  /* names 是候选文件名，不是某台机器的绝对路径。adapt 是发行版常见别名，目录里碰见才用。 */
-  { id: 'httpx', label: 'httpx', names: ['httpx-toolkit', 'pd-httpx', 'httpx.exe', 'httpx'], rejectPython: true, adapt: [/^httpx-toolkit$/, /^pd-httpx$/, /^httpx$/] },
-  { id: 'dnsx', label: 'dnsx', names: ['dnsx.exe', 'dnsx'] },
-  { id: 'subfinder', label: 'subfinder', names: ['subfinder.exe', 'subfinder'] },
-  { id: 'ksubdomain', label: 'ksubdomain', names: ['ksubdomain.exe', 'ksubdomain'] },
-  { id: 'impacket', label: "impacket (folder or entrypoint)", names: ['impacket-secretsdump', 'impacket-secretsdump.exe', 'secretsdump.py', 'impacket'], adapt: [/^impacket-secretsdump$/, /^secretsdump\.py$/] },
+  { id: 'nmap', label: 'Nmap', group: 'scan', probeArgs: ['--version'], names: ['nmap.exe', 'nmap'] },
+  { id: 'nuclei', label: 'Nuclei', group: 'scan', probeArgs: ['-version'], names: ['nuclei.exe', 'nuclei'] },
+  { id: 'masscan', label: 'Masscan', group: 'scan', names: ['masscan.exe', 'masscan'] },
+  { id: 'fscan', label: 'fscan', group: 'internal', names: ['fscan.exe', 'fscan'] },
+  { id: 'gogo', label: 'gogo', group: 'internal', names: ['gogo.exe', 'gogo'] },
+  { id: 'suo5', label: 'suo5', group: 'tunnel', names: ['suo5.exe', 'suo5-windows-amd64.exe', 'suo5-linux-amd64', 'suo5'] },
+  { id: 'frpc', label: 'frp client', group: 'tunnel', names: ['frpc.exe', 'frpc'] },
+  { id: 'frps', label: 'frp server', group: 'tunnel', names: ['frps.exe', 'frps'] },
+  { id: 'chisel', label: 'chisel', group: 'tunnel', names: ['chisel.exe', 'chisel'] },
+  { id: 'ffuf', label: 'ffuf', group: 'web', probeArgs: ['-V'], names: ['ffuf.exe', 'ffuf'] },
+  /* names 是候选文件名，不是某台机器的绝对路径；Python httpx 不等于 ProjectDiscovery httpx。 */
+  { id: 'httpx', label: 'httpx', group: 'recon', probeArgs: ['-version'],
+    names: ['httpx-toolkit', 'pd-httpx', 'httpx.exe', 'httpx'], rejectPython: true,
+    adapt: [/^httpx-toolkit$/, /^pd-httpx$/, /^httpx$/] },
+  { id: 'dnsx', label: 'dnsx', group: 'recon', probeArgs: ['-version'], names: ['dnsx.exe', 'dnsx'] },
+  { id: 'subfinder', label: 'subfinder', group: 'recon', probeArgs: ['-version'], names: ['subfinder.exe', 'subfinder'] },
+  { id: 'ksubdomain', label: 'ksubdomain', group: 'recon', names: ['ksubdomain.exe', 'ksubdomain'] },
+  { id: 'naabu', label: 'naabu', group: 'recon', probeArgs: ['-version'], names: ['naabu.exe', 'naabu'] },
+  { id: 'katana', label: 'katana', group: 'web', probeArgs: ['-version'], names: ['katana.exe', 'katana'] },
+  // Version-only probes: no target arguments or network scanning.
+  // Some tools (notably testssl.sh and smbclient) need Linux/WSL/SSH/Docker runtimes.
+  { id: 'feroxbuster', label: 'Feroxbuster', group: 'web',
+    probeArgs: ['--version'], names: ['feroxbuster.exe', 'feroxbuster'],
+    dependencyNotes: '需要可运行的本机二进制；该版本检查不测试 Web 目标。' },
+  { id: 'testssl', label: 'testssl.sh', group: 'scan',
+    probeArgs: ['--version'], names: ['testssl.sh'],
+    dependencyNotes: 'Bash 脚本；需要 Bash、OpenSSL 与 Unix 基础工具，Windows 可用 WSL/Kali/Docker。' },
+  { id: 'smbclient', label: 'Samba smbclient', group: 'internal',
+    probeArgs: ['--version'], names: ['smbclient'],
+    dependencyNotes: '依赖 Samba 客户端和系统配置；版本命令不建立 SMB 连接。' },
+  { id: 'gowitness', label: 'Gowitness', group: 'web',
+    probeArgs: ['version'], names: ['gowitness.exe', 'gowitness'],
+    dependencyNotes: '网页截图任务还需要浏览器/Chromium；仅版本检测不验证浏览器。' },
+  { id: 'netexec', label: 'NetExec (nxc)', group: 'identity',
+    probeArgs: ['--version'], names: ['nxc.exe', 'nxc'],
+    dependencyNotes: '需要 Python/NetExec 依赖；版本命令不验证协议插件或身份凭据。' },
+  { id: 'amass', label: 'OWASP Amass', group: 'recon',
+    probeArgs: ['-version'], names: ['amass.exe', 'amass'],
+    dependencyNotes: '版本命令不校验外部数据源、API Key 或 DNS 解析能力。' },
+  { id: 'impacket', label: 'Impacket', group: 'identity',
+    names: ['impacket-secretsdump', 'impacket-secretsdump.exe', 'secretsdump.py', 'impacket'],
+    adapt: [/^impacket-secretsdump$/, /^secretsdump\.py$/] },
 ]
 
+export const DEFAULT_SCAN_PREFERENCES = Object.freeze({
+  mode: 'standard',
+  timeoutSeconds: 180,
+  captureDiagnostics: true,
+  maskHistory: false,
+  noReverseDns: false,
+  maskAssetResults: false,
+})
+
+export function normalizeScanPreferences(input) {
+  const value = input && typeof input === 'object' ? input : {}
+  const allowedTimeouts = [30, 60, 120, 180, 300]
+  const requested = Number(value.timeoutSeconds)
+  return {
+    mode: value.mode === 'low-impact' ? 'low-impact' : 'standard',
+    timeoutSeconds: allowedTimeouts.includes(requested) ? requested : 180,
+    captureDiagnostics: value.captureDiagnostics !== false,
+    maskHistory: value.maskHistory === true,
+    noReverseDns: value.noReverseDns === true,
+    maskAssetResults: value.maskAssetResults === true,
+  }
+}
+
+// Automatic management is deliberately limited to local display privacy.
+const PRIVACY_DISPLAY_KEYS = ['maskHistory', 'maskAssetResults']
+export function normalizePrivacyManagement(input) {
+  const value = input && typeof input === 'object' ? input : {}
+  return {
+    mode: value.mode === 'automatic' ? 'automatic' : 'manual',
+    locked: PRIVACY_DISPLAY_KEYS.filter(key => Array.isArray(value.locked) && value.locked.includes(key)),
+  }
+}
+export function resolvePrivacyPreferences(preferences, management) {
+  const result = normalizeScanPreferences(preferences)
+  const policy = normalizePrivacyManagement(management)
+  if (policy.mode === 'automatic') {
+    for (const key of PRIVACY_DISPLAY_KEYS) if (!policy.locked.includes(key)) result[key] = true
+  }
+  return result
+}
+
+// Store only changed preference names and timestamps, never configuration secrets.
+const PRIVACY_CHANGE_KEYS = ['mode', 'locked', ...Object.keys(DEFAULT_SCAN_PREFERENCES).map(key => 'scan.' + key)]
+function normalizePrivacyChanges(input) {
+  if (!Array.isArray(input)) return []
+  return input.filter(item => item && typeof item.at === 'string' && Number.isFinite(Date.parse(item.at))
+      && Array.isArray(item.keys))
+    .map(item => ({ at: new Date(item.at).toISOString(), keys: PRIVACY_CHANGE_KEYS.filter(key => item.keys.includes(key)) }))
+    .filter(item => item.keys.length).slice(0, 5)
+}
+function privacyChanges(prev, next) {
+  const keys = []
+  if (prev.privacyManagement.mode !== next.privacyManagement.mode) keys.push('mode')
+  if (JSON.stringify(prev.privacyManagement.locked) !== JSON.stringify(next.privacyManagement.locked)) keys.push('locked')
+  for (const key of Object.keys(DEFAULT_SCAN_PREFERENCES)) {
+    if (prev.scanPreferences[key] !== next.scanPreferences[key]) keys.push('scan.' + key)
+  }
+  return normalizePrivacyChanges(keys.length
+    ? [{ at: next.updated_at, keys }, ...prev.privacyChanges] : prev.privacyChanges)
+}
+
+/**
+ * Planning preferences are read-only hints for recommendations; choosing a tool
+ * does not authorize or run it. Older v1 configs have no planning field.
+ */
+const PLAN_TASKS = new Set(['domains', 'services', 'web', 'vulns', 'internal', 'identity', 'connectivity'])
+export function normalizePlanning(input) {
+  const value = input && typeof input === 'object' && !Array.isArray(input) ? input : {}
+  const requested = value.preferredToolByTask
+  const preferences = requested && typeof requested === 'object' && !Array.isArray(requested)
+    ? requested : {}
+  const knownTools = new Set(TOOL_CATALOG.map((tool) => tool.id))
+  const preferredToolByTask = {}
+  for (const [task, id] of Object.entries(preferences)) {
+    if (PLAN_TASKS.has(task) && typeof id === 'string' && knownTools.has(id)) {
+      preferredToolByTask[task] = id
+    }
+  }
+  return { preferredToolByTask }
+}
+
 const EMPTY = () => ({
-  version: 1,
+  version: 2,
+  planning: normalizePlanning(),
   /* auto | windows | linux —— auto 跟 Node process.platform */
   platform: 'auto',
   toolkitDir: '',
@@ -62,9 +175,21 @@ const EMPTY = () => ({
   binDirs: [],
   /* id → 绝对路径；空字符串表示未指定 */
   tools: Object.fromEntries(TOOL_CATALOG.map((t) => [t.id, ''])),
+  /* Extra tools entered by the user are displayed but never auto-executed. */
+  customTools: [],
+  /* Optional SSH Kali VM: connection metadata only, never a password or private key. */
+  kaliVm: normalizeKaliVm(),
+  /* VPS connection profile: host/address family separate from SSH identity. */
+  vps: normalizeVpsConfig(),
+  vpsAdminRoute: normalizeAdminRoute(),
+  scanPreferences: normalizeScanPreferences(),
+  privacyManagement: normalizePrivacyManagement(),
+  privacyChanges: [],
+  intelSources: normalizeIntelSources(),
   env: {
     FOFA_KEY: '',
     REDTEAM_VPS_HOST: '',
+    REDTEAM_VPS_USER: '',
     REDTEAM_VPS_KEY: '',
   },
   notes: '',
@@ -95,12 +220,24 @@ export function loadPlatformConfig(root) {
       : []
     return {
       version: Number(raw.version) || 1,
+      planning: normalizePlanning(raw.planning),
       platform: ['auto', 'windows', 'linux'].includes(raw.platform) ? raw.platform : 'auto',
       toolkitDir: typeof raw.toolkitDir === 'string' ? raw.toolkitDir.trim() : '',
       nucleiTemplatesDir: typeof raw.nucleiTemplatesDir === 'string' ? raw.nucleiTemplatesDir.trim() : '',
       binDirs,
       tools,
+      customTools: Array.isArray(raw.customTools) ? raw.customTools
+        .filter((item) => item && typeof item === 'object')
+        .map((item) => ({ name: String(item.name || '').trim(), path: String(item.path || '').trim() }))
+        .filter((item) => item.name || item.path) : [],
+      kaliVm: normalizeKaliVm(raw.kaliVm),
+      vps: normalizeVpsConfig(raw.vps, env),
+      vpsAdminRoute: normalizeAdminRoute(raw.vpsAdminRoute),
       env,
+      scanPreferences: resolvePrivacyPreferences(raw.scanPreferences, raw.privacyManagement),
+      privacyManagement: normalizePrivacyManagement(raw.privacyManagement),
+      privacyChanges: normalizePrivacyChanges(raw.privacyChanges),
+      intelSources: normalizeIntelSources(raw.intelSources),
       notes: typeof raw.notes === 'string' ? raw.notes : '',
       envAdaptSkip: !!raw.envAdaptSkip,
       envAdaptConfigured: !!raw.envAdaptConfigured,
@@ -117,12 +254,42 @@ export function loadPlatformConfig(root) {
   }
 }
 
+// Minimal projection for other workbench surfaces; no env, paths or keys.
+export function privacyDisplayStatus(root) {
+  const cfg = loadPlatformConfig(root)
+  if (cfg.error) return { ok: false, error: 'privacy_config_unavailable' }
+  return { ok: true, mode: cfg.privacyManagement.mode,
+    maskHistory: cfg.scanPreferences.maskHistory, maskAssetResults: cfg.scanPreferences.maskAssetResults }
+}
+
 export function savePlatformConfig(patch, root) {
+  if (patch.kaliVm !== undefined) {
+    const validation = validateKaliVm(patch.kaliVm)
+    if (validation) throw new Error(validation)
+  }
+  if (patch.vps !== undefined) {
+    const validation = validateVpsConfig(patch.vps)
+    if (validation) throw new Error(validation)
+  }
+  if (patch.vpsAdminRoute !== undefined) {
+    const validation = validateAdminRoute(patch.vpsAdminRoute)
+    if (validation) throw new Error(validation)
+  }
   const dir = root || redteamRoot()
   mkdirSync(dir, { recursive: true })
   const prev = loadPlatformConfig(dir)
+  const privacyManagement = normalizePrivacyManagement(patch.privacyManagement ?? prev.privacyManagement)
+  // Existing clients can still explicitly change a display preference. Treat
+  // such changes as manual overrides rather than silently undoing them.
+  if (patch.privacyManagement === undefined && privacyManagement.mode === 'automatic') {
+    for (const key of PRIVACY_DISPLAY_KEYS) {
+      if (typeof patch.scanPreferences?.[key] === 'boolean' && patch.scanPreferences[key] !== prev.scanPreferences[key]
+          && !privacyManagement.locked.includes(key)) privacyManagement.locked.push(key)
+    }
+  }
   const next = {
-    version: 1,
+    version: 2,
+    planning: normalizePlanning(patch.planning !== undefined ? patch.planning : prev.planning),
     platform: ['auto', 'windows', 'linux'].includes(patch.platform) ? patch.platform : (prev.platform || 'auto'),
     toolkitDir: typeof patch.toolkitDir === 'string' ? patch.toolkitDir.trim() : (prev.toolkitDir || ''),
     nucleiTemplatesDir: typeof patch.nucleiTemplatesDir === 'string'
@@ -132,7 +299,18 @@ export function savePlatformConfig(patch, root) {
       ? patch.binDirs.map((x) => String(x || '').trim()).filter(Boolean)
       : (prev.binDirs || []),
     tools: Object.assign({}, prev.tools || {}, patch.tools && typeof patch.tools === 'object' ? patch.tools : {}),
+    customTools: Array.isArray(patch.customTools) ? patch.customTools
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({ name: String(item.name || '').trim(), path: String(item.path || '').trim() }))
+      .filter((item) => item.name || item.path) : (prev.customTools || []),
+    kaliVm: patch.kaliVm !== undefined ? normalizeKaliVm(patch.kaliVm) : normalizeKaliVm(prev.kaliVm),
+    vpsAdminRoute: normalizeAdminRoute(patch.vpsAdminRoute !== undefined ? patch.vpsAdminRoute : prev.vpsAdminRoute),
     env: Object.assign({}, prev.env || {}, patch.env && typeof patch.env === 'object' ? patch.env : {}),
+    privacyManagement: normalizePrivacyManagement(privacyManagement),
+    scanPreferences: resolvePrivacyPreferences(patch.scanPreferences !== undefined
+      ? { ...prev.scanPreferences, ...patch.scanPreferences } : prev.scanPreferences, privacyManagement),
+    intelSources: normalizeIntelSources(patch.intelSources !== undefined
+      ? patch.intelSources : prev.intelSources),
     notes: typeof patch.notes === 'string' ? patch.notes : (prev.notes || ''),
     envAdaptSkip: patch.envAdaptSkip !== undefined ? !!patch.envAdaptSkip : !!prev.envAdaptSkip,
     envAdaptConfigured: patch.envAdaptConfigured !== undefined
@@ -140,11 +318,25 @@ export function savePlatformConfig(patch, root) {
       : !!prev.envAdaptConfigured,
     updated_at: new Date().toISOString(),
   }
+  // New form: store structured addresses, and expose host-only legacy env
+  // values. Existing scripted consumers use REDTEAM_VPS_HOST as a network host.
+  // Old clients that update only env continue to work without vps migration.
+  const legacyVpsUpdated = patch.env && typeof patch.env === 'object' &&
+    ['REDTEAM_VPS_HOST', 'REDTEAM_VPS_USER', 'REDTEAM_VPS_KEY']
+      .some((key) => Object.prototype.hasOwnProperty.call(patch.env, key))
+  next.vps = patch.vps !== undefined
+    ? normalizeVpsConfig(patch.vps, next.env)
+    : legacyVpsUpdated ? normalizeVpsConfig(null, next.env)
+      : normalizeVpsConfig(prev.vps, next.env)
+  if (patch.vps !== undefined) {
+    Object.assign(next.env, vpsLegacyEnvironment(next.vps))
+  }
   /* 空 tools 键保留 catalog 全量，方便面板编辑 */
   for (const t of TOOL_CATALOG) {
     if (next.tools[t.id] === undefined || next.tools[t.id] === null) next.tools[t.id] = ''
     else next.tools[t.id] = String(next.tools[t.id]).trim()
   }
+  next.privacyChanges = privacyChanges(prev, next)
   const file = configPathOf(dir)
   atomicWriteFileSync(file, JSON.stringify(next, null, 2))
   return loadPlatformConfig(dir)
@@ -184,33 +376,40 @@ function looksLikePythonCli(file) {
   }
 }
 
-/** One directory listing per scan; inaccessible listings retain direct-name lookup. */
-function directoryEntries(dir, cache) {
-  if (cache.has(dir)) return cache.get(dir)
-  let entries
-  try {
-    const names = readdirSync(dir)
-    entries = { names, lowerNames: new Set(names.map((name) => name.toLowerCase())) }
-  } catch (error) {
-    entries = error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-      ? { names: [], lowerNames: new Set() } : undefined
+// One discovery sweep shares directory listings, including missing directories.
+// Never retain this snapshot across separate environment reads.
+function directorySnapshot(dir, options) {
+  const cache = options.directoryCache
+  if (!cache) return null
+  if (!cache.has(dir)) {
+    let names = null
+    const exists = existsSync(dir)
+    if (exists) {
+      try { names = readdirSync(dir) } catch { /* retain direct path lookup */ }
+    }
+    cache.set(dir, { exists, names, folded: names && new Set(names.map(name => name.toLowerCase())) })
   }
-  cache.set(dir, entries)
-  return entries
+  return cache.get(dir)
 }
 
 function findInDir(dir, names, options = {}) {
-  if (!dir) return null
+  if (!dir || !(directorySnapshot(dir, options)?.exists ?? existsSync(dir))) return null
   const tryOne = (base) => {
-    const entries = directoryEntries(base, options.directories)
+    const snapshot = directorySnapshot(base, options)
+    if (snapshot && !snapshot.exists) return null
     for (const name of names) {
-      if (entries && !entries.lowerNames.has(name.toLowerCase())) continue
+      // Fold case only for the negative lookup; the original stat still
+      // decides whether the candidate exists on the actual filesystem.
+      if (snapshot?.folded && !snapshot.folded.has(name.toLowerCase())) continue
       const p = join(base, name)
-      try {
-        if (!statSync(p).isFile()) continue
-        if (options.rejectPython && looksLikePythonCli(p)) continue
-        return p
-      } catch { /* Missing or inaccessible candidates do not identify a tool. */ }
+      if (existsSync(p)) {
+        try {
+          const st = statSync(p)
+          if (!st.isFile()) continue
+          if (options.rejectPython && looksLikePythonCli(p)) continue
+          return p
+        } catch { /* continue */ }
+      }
     }
     return null
   }
@@ -223,21 +422,25 @@ function findInDir(dir, names, options = {}) {
   return null
 }
 
-/** Exact filenames precede distribution aliases, in their directory order. */
+/** 精确文件名没有时，用发行版别名在这一层目录里对。对上才算找到。 */
 function adaptInDir(dir, options) {
   const patterns = options.adapt
   if (!dir || !Array.isArray(patterns) || patterns.length === 0) return null
-  const entries = directoryEntries(dir, options.directories)
-  if (!entries) return null
+  const snapshot = directorySnapshot(dir, options)
+  if (!(snapshot?.exists ?? existsSync(dir))) return null
+  let names = snapshot?.names
+  if (!names) {
+    try { names = readdirSync(dir) } catch { return null }
+  }
   for (const pattern of patterns) {
-    for (const name of entries.names) {
-      if (!pattern.test(name.toLowerCase())) continue
+    for (const name of names) {
+      if (!pattern.test(String(name).toLowerCase())) continue
       const file = join(dir, name)
       try {
         if (!statSync(file).isFile()) continue
         if (options.rejectPython && looksLikePythonCli(file)) continue
         return file
-      } catch { /* Missing or inaccessible aliases do not identify a tool. */ }
+      } catch { /* continue */ }
     }
   }
   return null
@@ -272,23 +475,37 @@ function linuxFallbackDirs(env = process.env) {
  * 解析单个工具：用户指定路径 → toolkit → binDirs → PATH。
  * @returns `{ id, label, path, source: 'config'|'toolkit'|'binDir'|'path'|'missing', names }`
  */
+function isToolFile(path) {
+  try { return statSync(path).isFile() } catch { return false }
+}
+
 export function resolveTool(id, options = {}) {
   const root = options.root || redteamRoot()
   const cfg = options.config || loadPlatformConfig(root)
   const env = options.env || process.env
   const def = TOOL_CATALOG.find((t) => t.id === id)
   if (!def) {
+    const index = /^custom:(0|[1-9]\d*)$/.exec(String(id))
+    const entry = index ? cfg.customTools?.[Number(index[1])] : null
+    if (entry) {
+      const file = String(entry.path || '').trim()
+      const absolute = file ? (isAbsolute(file) ? file : resolve(file)) : ''
+      const found = absolute && isToolFile(absolute)
+      return { id, label: entry.name || '自定义工具', path: found ? absolute : null,
+        source: found ? 'config' : 'missing', names: [],
+        group: 'other', canProbe: false, configured: absolute || null }
+    }
     return { id, label: id, path: null, source: 'missing', names: [] }
   }
   const configured = cfg.tools && typeof cfg.tools[id] === 'string' ? cfg.tools[id].trim() : ''
   if (configured) {
     const abs = isAbsolute(configured) ? configured : resolve(configured)
-    if (existsSync(abs)) {
+    if (isToolFile(abs)) {
       return { id, label: def.label, path: abs, source: 'config', names: def.names }
     }
-    return { id, label: def.label, path: null, source: 'missing', names: def.names, configured: abs, note: "已配置的路径不存在： " + abs }
+    return { id, label: def.label, path: null, source: 'missing', names: def.names, configured: abs, note: "Configured tool file not found or not a file: " + abs }
   }
-  const findOpts = { rejectPython: !!def.rejectPython, adapt: def.adapt, directories: options.directories || new Map() }
+  const findOpts = { rejectPython: !!def.rejectPython, adapt: def.adapt, directoryCache: options.directoryCache }
   const toolkit = toolkitDirOf(cfg, root)
   const fromToolkit = findInDir(toolkit, def.names, findOpts)
   if (fromToolkit) return { id, label: def.label, path: fromToolkit, source: 'toolkit', names: def.names }
@@ -308,12 +525,20 @@ export function resolveTool(id, options = {}) {
     }
   }
 
+  // Preserve DSH's existing resolution precedence; ARTEX is the last local
+  // fallback when no explicit path, DSH toolkit, binDir or PATH tool exists.
+  const fromArtex = findArtexTool(id, { env: artexLocalEnv(cfg, env), platform: isWinLike(cfg) ? 'win32' : 'linux' })
+  if (fromArtex) return { id, label: def.label, path: fromArtex, source: 'artex', names: def.names }
+
   return { id, label: def.label, path: null, source: 'missing', names: def.names }
 }
 
 export function resolveAllTools(options = {}) {
-  const directories = new Map()
-  return TOOL_CATALOG.map((t) => resolveTool(t.id, { ...options, directories }))
+  const cfg = options.config || loadPlatformConfig(options.root)
+  const scope = { ...options, config: cfg, directoryCache: new Map() }
+  const builtin = TOOL_CATALOG.map((tool) => resolveTool(tool.id, scope))
+  const custom = (cfg.customTools || []).map((_entry, index) => resolveTool('custom:' + index, scope))
+  return builtin.concat(custom)
 }
 
 /**
@@ -331,6 +556,19 @@ export function mergeConfigEnv(effectiveEnv, cfg) {
   return out
 }
 
+// Only local ARTEX paths are inherited here; credentials stay separate.
+export const ARTEX_LOCAL_PATH_KEYS = ['ARTEX_HOME', 'ARTEX_TOOL_DIRS', 'ARTEX_KB_DIR']
+export function artexLocalPaths(cfg) {
+  return Object.fromEntries(ARTEX_LOCAL_PATH_KEYS.map(key => [key, String(cfg?.env?.[key] || '').trim()]))
+}
+export function artexLocalEnv(cfg, env = process.env) {
+  const out = { ...env }
+  for (const [key, value] of Object.entries(artexLocalPaths(cfg))) {
+    if (!out[key] && value) out[key] = value
+  }
+  return out
+}
+
 /**
  * 平台摘要：给面板与 preflight 用。
  */
@@ -343,10 +581,11 @@ export function platformSummary(root) {
   const toolkit = toolkitDirOf(cfg, root)
   const nuclei = nucleiTemplatesDirOf(cfg, root)
     || (existsSync(join(toolkit, 'nuclei-templates')) ? join(toolkit, 'nuclei-templates') : null)
-  const adapt = envAdaptStatus(root, tools)
+  const adapt = describeEnvAdapt(cfg, tools, detectKali())
   return {
     ok: true,
     config: cfg,
+    intelSources: INTEL_SOURCES,
     runtime: {
       nodePlatform: osPlatform(),
       effective: win ? 'windows' : 'linux',
@@ -360,20 +599,23 @@ export function platformSummary(root) {
       total: tools.length,
       found: found.length,
       missing: missing.length,
-      items: tools,
+      items: tools.map((tool) => {
+        const entry = TOOL_CATALOG.find((x) => x.id === tool.id)
+        return { ...tool, group: entry?.group || 'other', canProbe: !!entry?.probeArgs }
+      }),
     },
     adapt,
     hint: adapt.kali
-      ? "已检测到 Kali。系统包按发行版文件名认：impacket-secretsdump、httpx-toolkit（不把 Python 的 /usr/bin/httpx 当成扫描器）。fscan、gogo、suo5、frp、chisel、dnsx、subfinder、ksubdomain 不是 Kali 自带命令，没放进 /usr/bin 或 ~/go/bin 就会显示未找到。"
+      ? "Kali detected. System packages are recognized by their distro filenames: impacket-secretsdump, httpx-toolkit (the Python /usr/bin/httpx is not treated as a scanner). fscan, gogo, suo5, frp, chisel, dnsx, subfinder and ksubdomain are not shipped with Kali, so they show as not found unless they are in /usr/bin or ~/go/bin."
       : (win
-        ? "当前按 Windows 适配：在 Kali 虚拟机里跑，或在本页手填工具路径 / 选整包文件夹自动分配。出网代理见下方「出网状态」。"
-        : "当前按 Linux 适配：用 setup.sh 安装工具包，或在本页手填路径 / 选整包文件夹自动分配。出网代理见下方「出网状态」。"),
+        ? "Currently adapted for Windows: run in a Kali VM, or fill in tool paths / auto-assign a whole-folder toolkit on this page. For the egress proxy see \"Egress status\" below."
+        : "Currently adapted for Linux: use setup.sh to install the toolkit, or fill paths in manually / auto-assign a whole-folder toolkit on this page. For the egress proxy see \"Egress status\" below."),
     egress: {
       http_proxy: process.env.HTTP_PROXY || process.env.http_proxy || '',
       https_proxy: process.env.HTTPS_PROXY || process.env.https_proxy || '',
       all_proxy: process.env.ALL_PROXY || process.env.all_proxy || '',
       no_proxy: process.env.NO_PROXY || process.env.no_proxy || '',
-      note: "只读进程环境；改系统/终端代理后需重启宿主。命令级代理请用技能 cn-proxy-pool，不改本机网络配置。",
+      note: "Read-only view of the process environment; changing the system/terminal proxy requires a host restart. For per-command proxies use the cn-proxy-pool skill — it does not change this machine's network config.",
     },
   }
 }
@@ -381,12 +623,12 @@ export function platformSummary(root) {
 /** 探测本机是否 Kali / 同系演练发行版。 */
 export function detectKali() {
   if (osPlatform() !== 'linux') {
-    return { kali: false, source: null, detail: "非 Linux 宿主" }
+    return { kali: false, source: null, detail: "Not a Linux host" }
   }
   try {
     const text = readFileSync('/etc/os-release', 'utf8')
     if (/ID\s*=\s*"?kali"?/i.test(text) || /ID_LIKE\s*=[^\n]*kali/i.test(text) || /NAME\s*=\s*".*Kali/i.test(text)) {
-      return { kali: true, source: 'os-release', detail: "os-release 标明 Kali" }
+      return { kali: true, source: 'os-release', detail: "os-release identifies Kali" }
     }
   } catch { /* ignore */ }
   const markers = [
@@ -422,11 +664,11 @@ export function scanFolderForTools(dir, options = {}) {
   const assigned = {}
   const hits = []
   if (!root || !existsSync(root)) {
-    return { ok: false, error: "文件夹不存在： " + root, assigned, hits }
+    return { ok: false, error: "Folder not found: " + root, assigned, hits }
   }
   let st
   try { st = statSync(root) } catch {
-    return { ok: false, error: "无法读取文件夹： " + root, assigned, hits }
+    return { ok: false, error: "Cannot read folder: " + root, assigned, hits }
   }
   if (!st.isDirectory()) {
     return { ok: false, error: "Not a folder: " + root, assigned, hits }
@@ -545,10 +787,12 @@ export function assignToolkitFolder(dir, root) {
  * 红队发送前环境门禁状态。
  * Kali → 直接就绪；否则需配置/已分配工具，或用户确认跳过。
  */
-export function envAdaptStatus(root, resolvedTools) {
+export function envAdaptStatus(root) {
   const cfg = loadPlatformConfig(root)
-  const kaliInfo = detectKali()
-  const tools = resolvedTools || resolveAllTools({ root, config: cfg })
+  return describeEnvAdapt(cfg, resolveAllTools({ root, config: cfg }), detectKali())
+}
+
+function describeEnvAdapt(cfg, tools, kaliInfo) {
   const foundItems = tools.filter((t) => t.path)
   const missingItems = tools.filter((t) => !t.path)
   const found = foundItems.length
@@ -557,6 +801,7 @@ export function envAdaptStatus(root, resolvedTools) {
   const savedPaths = !!(cfg.toolkitDir && String(cfg.toolkitDir).trim())
     || (cfg.binDirs && cfg.binDirs.length > 0)
     || TOOL_CATALOG.some((t) => cfg.tools && cfg.tools[t.id] && String(cfg.tools[t.id]).trim())
+    || (cfg.customTools || []).some((t) => String(t.path || '').trim())
 
   let reason = 'need-config'
   let ready = false
@@ -565,23 +810,23 @@ export function envAdaptStatus(root, resolvedTools) {
   if (kaliInfo.kali) {
     ready = true
     reason = 'kali'
-    message = "已检测到 Kali，默认直接使用本机工具（PATH / 默认查找）。"
+    message = "Kali detected; by default the local tools are used directly (PATH / default lookup)."
   } else if (skipped) {
     ready = true
     reason = 'skipped'
-    message = "已选择暂时跳过工具配置，可以正常对话（扫描类技能可能不可用）。"
+    message = "You chose to skip tool setup for now; chat works normally (scanning skills may be unavailable)."
   } else if (savedPaths) {
     ready = true
     reason = 'configured'
-    message = "已保存的工具路径仍然有效，更新插件不会要求重新配置。当前找到 " + found + '/' + tools.length + " 个工具。"
+    message = "Saved tool paths are still in place; updating the plugin will not ask you to reconfigure. Found " + found + '/' + tools.length + " tools so far."
   } else if (found >= 2) {
     ready = true
     reason = 'tools-found'
-    message = "本机已能找到 " + found + " 个工具，视为就绪。"
+    message = "This machine already finds " + found + " tools, so it counts as ready."
   } else {
     ready = false
     reason = 'need-config'
-    message = "未检测到 Kali，且工具尚未配置。打开 dsh-purge → 环境适配，填写路径或选整包文件夹自动分配；也可以确认「暂时跳过」，继续对话。"
+    message = "Kali not detected and tools are not configured. Open dsh-purge → Environment setup and fill in paths or pick a whole-folder toolkit to auto-assign; you can also confirm skip-setup for now and keep chatting."
   }
 
   return {

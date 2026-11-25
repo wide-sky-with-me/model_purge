@@ -1,0 +1,33 @@
+{
+  "id": "fujiang/method/fingerprint-workflow",
+  "title": "指纹到漏洞的匹配流程",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/methods/fingerprint-workflow.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-method"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "先按真实资产记录识别组件及分类，再核对版本。优先可信软件清单和应用自报信息，静态资源与错误信息作为辅助，协议 banner 仅作线索。区分反向代理与实际应用版本、容器镜像与组件版本、缓存旧版本及网关响应。对照厂商公告的产品、版本、配置前置与暴露面，不能只凭端口或主机名判定。保持候选与已验证结果分离。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber",
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

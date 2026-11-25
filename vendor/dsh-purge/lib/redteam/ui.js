@@ -18,16 +18,59 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, realpa
 import { homedir } from 'node:os'
 import { spawn, execFileSync } from 'node:child_process'
 import { request as httpsRequest } from 'node:https'
-import { dispatchAsync } from './store-core.js'
-import { assertPathWithin } from './validate.js'
-import { validSkillName } from '../skills.js'
+import { compareInstalledSources, sourceReference } from './source-status.js'
+import { allowedBridgeOrigin } from './bridge-origin.js'
+import { authorizeBridgeRequest, bridgePrivacyPosture } from './bridge-auth.js'
+import { authorizeAdminProbe, probeSavedAdminRoute } from './vps-admin-probe.js'
+import { probeLocalArtex, probeLocalArtexPrivacy, probeLocalArtexOverview } from '../artex-integration.js'
+import { inspectStorageAcl } from './storage-audit.js'
+import { collectNetworkPrivacy } from './network-privacy.js'
+import { auditProxyProfile } from './proxy-profile-audit.js'
+import { compareServiceConfig } from './service-config-review.js'
+import { probeEnvironmentNetwork } from './environment-network.js'
+import { versionLess } from './version-compare.js'
+import { dispatch, dispatchAsync } from './store-core.js'
+import { targetBindingOptions } from './session-bindings.js'
+import { knowledgeRequest } from './knowledge-center.js'
+import { semanticKnowledgeRequest } from './knowledge-semantic.js'
+import { unifiedKnowledgeRequest } from './knowledge-unified.js'
 /* 技能可用性判定与 redteam_preflight 共用同一份实现（环境变量 / 本机路径 / 占位符） */
 import { checkSkill, officialSkillSummaries, skillLibraryOf, summarizeSkills } from './skill-availability.js'
-import { maxAgentsOf, maxAgentsSourceOf, saveMaxAgents, DEFAULT_MAX_AGENTS, MAX_AGENTS_LIMIT } from './settings.js'
+import { markLocalSkillCatalog, markNativeSkillCatalog, presetScopeApi } from './skill-registry-state.js'
+import { listLocalSkills, readLocalSkill } from './skill-catalog.js'
+import { aboutSecurityStatus, startAboutSecurity, removeAboutSecurity } from './aboutsecurity-manager.js'
+import { connectNativeAboutSecurity, nativeAboutSecurityName } from './aboutsecurity-provider.js'
+import { probeInstalledTool } from './tool-health.js'
+import { listEnvironments } from './environment-registry.js'
+import { diagnoseEnvironmentTopology } from './environment-diagnostics.js'
+import { planObservedEnvironmentTask, rememberEnvironmentProbe } from './environment-planner.js'
+import { probeWslTool } from './adapters/wsl.js'
+import { inspectKaliVm, probeKaliVmTool } from './adapters/ssh-kali.js'
+import { probeDockerTool } from './adapters/docker.js'
+import { diagnoseLocalEnvironment, probeLocalCapability } from './capability-service.js'
+import { environmentCapabilityMatrix } from './capability-matrix.js'
+import { listTaskToolProfiles, planTaskTools } from './task-tool-plan.js'
+import { saveMaxAgents, MAX_AGENTS_LIMIT } from './settings.js'
+import { bindAgentStatus, collectAgentStatus } from './agent-status.js'
+import { withReservationUsage } from './agent-reservations.js'
 import {
-  loadPlatformConfig, mergeConfigEnv, redteamRoot,
+  loadPlatformConfig, mergeConfigEnv, redteamRoot, envAdaptStatus, markEnvAdaptSkip,
+  platformSummary, savePlatformConfig, assignToolkitFolder, privacyDisplayStatus,
 } from './platform-config.js'
-import { PlatformScanner } from './platform-scanner.js'
+import { handleProxyOp } from './proxy-api.js'
+import { disposeProxyPool, proxyPoolAutoConnect, requestWithProxyPool } from './proxy-pool.js'
+
+function readBundledGuide(doc) {
+  const names = { operations: 'OPERATIONS_GUIDE.zh-CN.md', cleaning: 'CLEANING_GUIDE.zh-CN.md', networkPrivacy: 'NETWORK_PRIVACY_GUIDE.zh-CN.md' }
+  const name = names[String(doc || '')]
+  if (!name) return { ok: false, error: 'unknown guide' }
+  try {
+    const file = fileURLToPath(new URL('../../docs/' + name, import.meta.url))
+    return { ok: true, doc, content: readFileSync(file, 'utf8') }
+  } catch (error) {
+    return { ok: false, error: '无法读取随包指南：' + String((error && error.message) || error) }
+  }
+}
 
 /** DSH_HOME：显式环境变量优先；Windows 上 HOME 常空，回退 homedir()。 */
 function dshHomeOf() {
@@ -82,9 +125,9 @@ function resolvePluginSkillsDir() {
 const PLUGIN_SKILLS_DIR = resolvePluginSkillsDir()
 
 function readOfficialSkill(name) {
-  if (typeof name !== 'string' || name.length === 0) return { ok: false, error: '缺少 name 参数' }
+  if (typeof name !== 'string' || name.length === 0) return { ok: false, error: 'name required' }
   const found = officialSkillSummaries().find((skill) => skill.name === name)
-  if (!found) return { ok: false, error: '技能不存在: ' + name }
+  if (!found) return { ok: false, error: 'skill not found: ' + name }
   return {
     ok: true,
     name: found.name,
@@ -120,16 +163,31 @@ function officialCatalogItems() {
 function withBothLibraries(payload) {
   if (!payload || payload.ok === false || !Array.isArray(payload.items)) return payload
   const redteam = payload.items.map((item) => Object.assign({ library: 'redteam' }, item, {
-    library: item.library === 'official' ? 'official' : 'redteam',
+    library: item.library === 'official' || item.library === 'aboutsecurity' ? item.library : 'redteam',
   }))
+  // Optional external skill bodies are read from the same directory as model tools.
+  const externalSeen = new Set(redteam.filter((item) => item.library === 'aboutsecurity').map((item) => item.name))
+  const external = listLocalSkills().filter((entry) => entry.source === 'aboutsecurity')
+    .filter((entry) => !externalSeen.has(entry.key.slice('aboutsecurity:'.length))
+      && !externalSeen.has(nativeAboutSecurityName(entry.key)))
+    .map((entry) => ({
+      name: entry.key.slice('aboutsecurity:'.length),
+      description: entry.description,
+      whenToUse: '',
+      provider: 'AboutSecurity', source: 'wgpsec/AboutSecurity', dir: entry.file,
+      library: 'aboutsecurity', fromPlugin: false,
+      modelInvocable: true, userInvocable: true, hostListed: false,
+      availability: 'available', problems: [], needs_user: [],
+    }))
   const seen = new Set(redteam.filter((item) => item.library === 'official').map((item) => item.name))
   const official = officialCatalogItems().filter((item) => !seen.has(item.name))
-  const items = redteam.concat(official)
+  const items = redteam.concat(external, official)
   return Object.assign({}, payload, {
     items,
     total: items.length,
     libraries: {
-      redteam: items.filter((item) => item.library !== 'official').length,
+      redteam: items.filter((item) => item.library === 'redteam').length,
+      aboutsecurity: items.filter((item) => item.library === 'aboutsecurity').length,
       official: items.filter((item) => item.library === 'official').length,
     },
   })
@@ -275,19 +333,57 @@ function profileDirOf(ctx) {
  * 环境适配 op：面板 EnvTab 读写 `$DSH_HOME/redteam/config.json`。
  * @returns JSON 结果，或 undefined 表示不是这个 op。
  */
-function handlePlatformOp(scanner, request) {
+async function handlePlatformOp(store, request) {
   const op = request && request.op
   if (op !== 'platformConfigGet' && op !== 'platformConfigSave' && op !== 'platformAssignToolkit'
-    && op !== 'platformEnvAdaptStatus' && op !== 'platformEnvAdaptSkip') return undefined
-  return scanner.run(request)
-}
-
-function positiveInteger(config, key, fallback) {
-  const value = config[key] === undefined ? fallback : config[key]
-  if (!Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) {
-    throw new Error('dsh-purge/redteam/ui: ' + key + ' 必须是正整数')
+    && op !== 'platformEnvAdaptStatus' && op !== 'platformEnvAdaptSkip'
+    && op !== 'platformToolProbe' && op !== 'platformTaskPlan' && op !== 'environmentTaskPlan'
+    && op !== 'environmentList' && op !== 'environmentDiagnose' && op !== 'capabilityProbe'
+    && op !== 'environmentDiscover' && op !== 'wslToolProbe'
+    && op !== 'kaliVmInspect' && op !== 'kaliVmToolProbe'
+    && op !== 'dockerToolProbe' && op !== 'environmentCapabilityMatrix' && op !== 'environmentNetworkProbe') {
+    return undefined
   }
-  return value
+  const root = (store && store.root) || redteamRoot()
+  // EnvAdaptSendGate 轮询就绪 / 「暂不配置」；缺分支时前端永远拿不到 ready。
+  if (op === 'platformEnvAdaptStatus') return Object.assign({ ok: true }, envAdaptStatus(root))
+  if (op === 'platformEnvAdaptSkip') {
+    return Object.assign({ ok: true }, markEnvAdaptSkip(root, request.skip === undefined ? true : !!request.skip))
+  }
+  if (op === 'environmentList') return listEnvironments()
+  if (op === 'environmentDiscover') return diagnoseEnvironmentTopology({ root })
+  if (op === 'environmentCapabilityMatrix') return environmentCapabilityMatrix({ root })
+  if (op === 'environmentNetworkProbe') return probeEnvironmentNetwork(request.kind)
+  if (op === 'kaliVmInspect') return inspectKaliVm({ root })
+  const observedProbe = async (promise, override) => {
+    const result = await promise
+    rememberEnvironmentProbe(root, override ? { ...result, ...override } : result)
+    return result
+  }
+  if (op === 'kaliVmToolProbe') return observedProbe(probeKaliVmTool(request.id, { root }))
+  if (op === 'wslToolProbe') return observedProbe(probeWslTool(request.distro, request.id))
+  if (op === 'dockerToolProbe') return observedProbe(probeDockerTool(request.containerId, request.id))
+  if (op === 'environmentDiagnose') return diagnoseLocalEnvironment({ root })
+  if (op === 'capabilityProbe') return observedProbe(probeLocalCapability(request.id, { root }))
+  if (op === 'platformToolProbe') {
+    const result = await probeInstalledTool(request.id, { root })
+    rememberEnvironmentProbe(root, {
+      ...result, toolId: request.id, environmentId: 'local',
+      status: result.status === 'runnable' ? 'probe_verified' : result.status,
+    })
+    return result
+  }
+  if (op === 'platformTaskPlan') return planTaskTools(String(request.task || ''), { root })
+  if (op === 'environmentTaskPlan') return planObservedEnvironmentTask(String(request.task || ''), {
+    root, preferredEnvironmentId: request.preferredEnvironmentId,
+  })
+  const withProfiles = (result) => ({ ...result, taskProfiles: listTaskToolProfiles() })
+  if (op === 'platformConfigGet') return withProfiles(platformSummary(root))
+  if (op === 'platformConfigSave') {
+    savePlatformConfig(request.config || {}, root)
+    return withProfiles(platformSummary(root))
+  }
+  return withProfiles(assignToolkitFolder(request.dir, root))
 }
 
 /** 读 profile 的 package.json（依赖声明 + dsh.profile.bundles）。 */
@@ -307,7 +403,7 @@ function packageManagerOf(dir) {
  * 更新前置检查：装的是不是发布版（profile 里能不能解析到这个包名）、
  * 有没有智能体正在跑（更新要重启 dsh web，会把它们打断）。
  */
-async function updatePreflight(ctx) {
+async function updatePreflight(ctx, readStatus) {
   const dir = profileDirOf(ctx)
   const pkg = pluginIdentity(ctx)
   const profilePkg = readProfilePackage(dir)
@@ -320,32 +416,21 @@ async function updatePreflight(ctx) {
   /* ① 开发态（源码软链）：profile 里没有这个包名 → 不能用包管理器更新 */
   const devLinked = declared === null && !existsSync(join(installedDir, 'package.json'))
   if (devLinked) {
-    blockers.push("这是**开发态安装**（profile 依赖里没有 " + pkg.name + "，且是源码软链或手动挂载），包管理器更新不适用。")
-    notes.push("开发态安装请在仓库内升级：`git pull && npm run build:client`，然后重启 DeepSeek Harness。")
+    blockers.push("This is a **development install** (the profile dependencies do not list " + pkg.name + " and it is source-symlinked or mounted manually), so package-manager updates do not apply.")
+    notes.push("For a development install, upgrade in this repository: `git pull && npm run build:client`, then restart DeepSeek Harness.")
   }
 
-  /* ② 有智能体在跑：重启会打断它们 */
+  /* ② 与智能体页面共用只读状态；升级重启会打断已确认的运行任务。 */
   let running = []
   try {
-    const subagents = ctx.get('subagents')
-    const sessions = ctx.get('sessions')
-    if (subagents !== undefined && subagents !== null && sessions !== undefined && sessions !== null && typeof sessions.list === 'function') {
-      const roots = sessions.list().filter((s) => {
-        const header = s && s.header
-        return header && (header.parentSession === undefined || header.parentSession === null)
-      })
-      for (const root of roots) {
-        try {
-          const kids = await subagents.listChildren(root.id)
-          for (const k of Array.isArray(kids) ? kids : []) {
-            if (k && k.kind === 'child' && k.activity === 'running') running.push({ session: String(root.id), label: k.label || String(k.id) })
-          }
-        } catch { /* 单个会话读不到不影响其它 */ }
-      }
+    const status = await readStatus()
+    running = status.running.map(row => ({ session: row.parent, label: row.label }))
+    if (status.used > 0) {
+      blockers.push("There are " + status.used + " agent(s) running (" + running.map(r => r.label).join(', ') + "): updating restarts the current host and will interrupt them. Wait for them to finish.")
     }
-  } catch { /* 注册表不可用就不挡（只是少了一层保护） */ }
-  if (running.length > 0) {
-    blockers.push("当前有 " + running.length + " 个智能体在跑（" + running.map((r) => r.label).join(', ') + "）：更新会重启当前宿主并打断它们，等它们跑完再更新。")
+    if (!status.available) notes.push("Agent activity could not be fully verified; check active sessions before restarting.")
+  } catch {
+    notes.push("Agent activity could not be read; check active sessions before restarting.")
   }
   return { dir, declared, packageManager: packageManagerOf(dir), devLinked, running, blockers, notes }
 }
@@ -354,11 +439,11 @@ async function updatePreflight(ctx) {
 function githubRepoOf(homepage) {
   const m = String(homepage || '').match(/github\.com[/:]+([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/#?].*)?$/i)
   if (m) return `${m[1]}/${m[2]}`
-  return 'HunYiSage/dsh-purge'
+  return 'YuJunZhiXue/dsh-purge'
 }
 
-/** 简陋 JSON 抓取（10 秒超时，30xx 不自动跳转——api.github.com 不会跳）。 */
-function fetchJsonFromGithub(url) {
+/** 直连实现：简陋 JSON 抓取（10 秒超时，30xx 不自动跳转——api.github.com 不会跳）。 */
+function fetchJsonDirect(url) {
   return new Promise((resolveP) => {
     try {
       const req = httpsRequest(url, {
@@ -380,14 +465,14 @@ function fetchJsonFromGithub(url) {
         res.on('data', (chunk) => {
           if (body.length + chunk.length > BODY_CAP) {
             try { res.destroy(new Error('body too large')) } catch { /* 忽略 */ }
-            resolveP({ ok: false, error: '响应体过大' })
+            resolveP({ ok: false, error: 'response body too large' })
             return
           }
           body += chunk
         })
         res.on('end', () => {
           try { resolveP({ ok: true, data: JSON.parse(body) }) }
-          catch { resolveP({ ok: false, error: 'JSON 解析失败' }) }
+          catch { resolveP({ ok: false, error: 'JSON parse error' }) }
         })
       })
       // req.setTimeout 要 socket 分配后才生效,DNS 查询阶段卡死不触发。外加 setTimeout 兜底。
@@ -405,16 +490,62 @@ function fetchJsonFromGithub(url) {
   })
 }
 
+/** 走代理由的 JSON 抓取：池里没有可用出口时退回直连，行为与旧版一致。 */
+async function fetchJsonFromGithub(url, proxyRoot = redteamRoot()) {
+  try {
+    const response = await requestWithProxyPool(proxyRoot, url, {
+      method: 'GET',
+      timeout: 10000,
+      headers: {
+        'user-agent': 'dsh-purge-updater',
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+      },
+    })
+    if (response && response.statusCode !== 200) return { ok: false, error: 'HTTP ' + response.statusCode }
+    try { return { ok: true, data: JSON.parse(response && response.body ? response.body : '') } }
+    catch { return { ok: false, error: 'JSON parse error' } }
+  } catch {
+    return fetchJsonDirect(url)
+  }
+}
+
+/** Compare the running installation with its declared release tag, not moving master.
+ * Untagged builds fall back to master only when the requested tag is absent (HTTP 404).
+ * This checks selected key files, not every file in the package. */
+async function installedSourceStatus(pkg, proxyRoot) {
+  const repo = githubRepoOf(pkg.homepage)
+  const installedAt = fileURLToPath(new URL('../../', import.meta.url))
+  const getTree = (ref) => fetchJsonFromGithub(
+    'https://api.github.com/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1', proxyRoot)
+  let reference = sourceReference(pkg.version)
+  let response = await getTree(reference)
+  let fallbackFrom = null
+  if (reference !== 'master' && !response.ok && response.error === 'HTTP 404') {
+    fallbackFrom = reference
+    reference = 'master'
+    response = await getTree(reference)
+  }
+  if (!response.ok || !Array.isArray(response.data?.tree)) {
+    return { state: 'unknown', installedAt, repo, reference, ...(fallbackFrom ? { fallbackFrom } : {}),
+      error: response.error || 'GitHub tree unavailable' }
+  }
+  return {
+    ...compareInstalledSources(installedAt, response.data.tree),
+    installedAt, repo, reference, ...(fallbackFrom ? { fallbackFrom } : {}),
+  }
+}
+
 /** 预发布版本名识别：`-beta`/`-rc`/`-pre` 之类不算 stable。 */
 function isPrereleaseName(name) {
   return /[-._](?:alpha|beta|rc|pre|preview|dev|snapshot|test)(?:[-._\d]|$)/i.test(String(name || ''))
 }
 
 /** GitHub Tags 兜底：dsh-purge 不发到 npm，`npm view` 必定 404。只回落稳定 tag。 */
-async function checkLatestFromGithub(homepage) {
+async function checkLatestFromGithub(homepage, proxyRoot = redteamRoot()) {
   const repo = githubRepoOf(homepage)
-  const r = await fetchJsonFromGithub(`https://api.github.com/repos/${repo}/tags?per_page=50`)
-  if (!r.ok || !Array.isArray(r.data)) return { ok: false, error: r.error || "GitHub 标签获取失败" }
+  const r = await fetchJsonFromGithub(`https://api.github.com/repos/${repo}/tags?per_page=50`, proxyRoot)
+  if (!r.ok || !Array.isArray(r.data)) return { ok: false, error: r.error || "GitHub tags unavailable" }
   let latest = null
   for (const row of r.data) {
     const name = String(row && row.name || '').trim()
@@ -426,12 +557,12 @@ async function checkLatestFromGithub(homepage) {
     if (isPrereleaseName(ver)) continue
     if (!latest || versionLess(latest, ver)) latest = ver
   }
-  if (!latest) return { ok: false, error: "GitHub 上没有可用的稳定版标签" }
+  if (!latest) return { ok: false, error: "No recognizable stable release tag on GitHub" }
   return { ok: true, latest, registry: 'github' }
 }
 
 /** 到 npm registry 查最新版本（走包管理器，避免自带网络栈）。dsh-purge 不在 npm → 直接走 GitHub。 */
-async function checkLatest(ctx, dir, name) {
+async function checkLatest(ctx, dir, name, proxyRoot = redteamRoot()) {
   const pkg = pluginIdentity(ctx)
   const pm = packageManagerOf(dir)
   const args = ['view', name, 'version', '--json']
@@ -443,22 +574,12 @@ async function checkLatest(ctx, dir, name) {
   }
   /* npm 兜底失败（最常见是 404——dsh-purge 根本没发到 npmjs，上游 issue #93）或 Windows
      未配 PATH 的 ENOENT，都走 GitHub Tags：这是本仓库的权威版本源。 */
-  const gh = await checkLatestFromGithub(pkg.homepage)
+  const gh = await checkLatestFromGithub(pkg.homepage, proxyRoot)
   if (gh.ok) return gh
   const stderr = String(r.stderr || r.stdout || '').trim().slice(0, 400)
   return { ok: false, error: `Failed to query the latest version (${pm} view: ${stderr || 'code ' + r.code}; github: ${gh.error})` }
 }
 
-/** `a < b`（只比较数字段，够用；预发布后缀按"更旧"处理）。 */
-function versionLess(a, b) {
-  const parse = (v) => String(v || '').split('-')[0].split('.').map((x) => Number(x) || 0)
-  const [x, y] = [parse(a), parse(b)]
-  for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
-    if ((x[i] || 0) < (y[i] || 0)) return true
-    if ((x[i] || 0) > (y[i] || 0)) return false
-  }
-  return false
-}
 
 /**
  * 重启脚本：等旧进程退出 + 端口释放，再按同样的参数把 dsh web 拉起来。
@@ -636,6 +757,31 @@ function softService(ctx, name) {
   return undefined
 }
 
+/* Inject optional Cordis services separately: they may come up after UI. */
+const injectedSkillServices = new WeakMap()
+function connectSkillServices(ctx) {
+  if (!ctx || typeof ctx.inject !== 'function') return
+  for (const name of ['skills', 'agentPresets']) {
+    try {
+      ctx.inject([name], (scope) => {
+        const service = scope && scope[name]
+        if (!service) return
+        let state = injectedSkillServices.get(ctx)
+        if (!state) { state = {}; injectedSkillServices.set(ctx, state) }
+        state[name] = service
+        if (typeof scope.effect === 'function') scope.effect(() => () => {
+          if (state[name] === service) delete state[name]
+        })
+      })
+    } catch (error) {
+      ctx.logger?.debug?.('Skill service %s unavailable: %s', name, error?.message || String(error))
+    }
+  }
+}
+function hostSkillService(ctx, name) {
+  return injectedSkillServices.get(ctx)?.[name] || softService(ctx, name)
+}
+
 /**
  * 逐个技能的可用性（读正文 → 共享判定模块）。
  * @param skillsSvc - 已取得的 skills 服务（可为 null）。
@@ -684,12 +830,21 @@ async function skillAvailabilityOf(skillsSvc, list, scope, force) {
  * 技能目录：桌面端默认读本包 `skills/redteam/*.md`；
  * 仅当 skills + agentPresets 都可用时才走原生注册表。
  */
-async function handleSkillOp(ctx, request) {
+export async function handleSkillOp(ctx, request) {
   if (request.op !== 'skillCatalog' && request.op !== 'skillRead') return undefined
+  if (request.op === 'skillRead' && request.library === 'aboutsecurity') {
+    const name = String(request.name || '')
+    const entry = listLocalSkills().find((skill) => skill.source === 'aboutsecurity'
+      && (skill.key === 'aboutsecurity:' + name || nativeAboutSecurityName(skill.key) === name))
+    if (!entry) return { ok: false, error: 'AboutSecurity skill not found: ' + name }
+    const item = readLocalSkill(entry.key, { maxChars: 100000 })
+    return { ok: true, ...item, description: '', whenToUse: '', provider: 'AboutSecurity',
+      source: 'wgpsec/AboutSecurity', library: 'aboutsecurity', path: null }
+  }
 
   /* 桌面端绝不能让 "without inject" 冒泡：一律 softService + 文件兜底。 */
-  const skillsSvc = softService(ctx, 'skills')
-  const presetsSvc = softService(ctx, 'agentPresets')
+  const skillsSvc = hostSkillService(ctx, 'skills')
+  const presetsSvc = hostSkillService(ctx, 'agentPresets')
 
   let scope = null
   let registryReady = false
@@ -706,7 +861,15 @@ async function handleSkillOp(ctx, request) {
   }
 
   if (!registryReady) {
-    return withBothLibraries(handleSkillOpFromPluginDir(request))
+    /* 分清"服务没来"和"服务来了但不提供 standingKeyFor"：DSH 0.2.2 的 agentPresets 属于后者，
+       以前一律报成"尚未获取服务"，把面板误导成配置问题。 */
+    const api = presetScopeApi(presetsSvc)
+    const state = !skillsSvc || typeof skillsSvc.list !== 'function' ? 'service-unavailable'
+      : api === 'missing' ? 'preset-unavailable'
+        : api === 'agent-scope' ? 'panel-no-agent'
+          : api === 'unknown-api' ? 'preset-scope-api-missing'
+            : 'scope-unavailable'
+    return markLocalSkillCatalog(withBothLibraries(handleSkillOpFromPluginDir(request)), state)
   }
 
   if (request.op === 'skillCatalog') {
@@ -714,12 +877,26 @@ async function handleSkillOp(ctx, request) {
     try {
       list = await skillsSvc.list({ scope })
     } catch {
-      list = []
+      return markLocalSkillCatalog(withBothLibraries(handleSkillOpFromPluginDir(request)), 'list-failed')
     }
     if (!Array.isArray(list) || list.length === 0) {
-      return withBothLibraries(handleSkillOpFromPluginDir(request))
+      return markLocalSkillCatalog(withBothLibraries(handleSkillOpFromPluginDir(request)), 'empty')
     }
     const redteamList = list.filter((s) => skillLibraryOf(s) !== 'official')
+    if (redteamList.length === 0) {
+      const local = handleSkillOpFromPluginDir(request)
+      if (!local || local.ok === false) return local
+      const official = list.map((s) => ({
+        name: s.name, description: s.description, whenToUse: s.whenToUse || '',
+        provider: s.provider, source: s.source,
+        dir: s.resourceBase?.kind === 'directory' ? s.resourceBase.path : null,
+        modelInvocable: s.invocation ? s.invocation.modelInvocable !== false : true,
+        userInvocable: s.invocation ? s.invocation.userInvocable !== false : true,
+        fromPlugin: false, library: 'official', hostListed: true, availability: 'listed',
+        problems: [], needs_user: [],
+      }))
+      return markLocalSkillCatalog(withBothLibraries({ ...local, items: local.items.concat(official) }), 'no-redteam')
+    }
     const availability = await skillAvailabilityOf(skillsSvc, redteamList, scope, request.refresh === true)
     const pluginDir = resolvePluginSkillsDir()
     const bySource = new Map()
@@ -729,7 +906,7 @@ async function handleSkillOp(ctx, request) {
       const name = dir === null ? "(not filesystem-sourced)" : dir
       byDir.set(name, (byDir.get(name) || 0) + 1)
       bySource.set(s.source, (bySource.get(s.source) || 0) + 1)
-      const library = skillLibraryOf(s) === 'official' ? 'official' : 'redteam'
+      const library = skillLibraryOf(s) || 'redteam'
       const avail = availability.byName.get(s.name)
       return {
         name: s.name,
@@ -747,8 +924,18 @@ async function handleSkillOp(ctx, request) {
         needs_user: library === 'official' ? [] : (avail ? avail.needs_user : []),
       }
     })
+    // Keep bundled skills visible if only an external native provider is listed.
+    const local = handleSkillOpFromPluginDir({ op: 'skillCatalog' })
+    if (local && local.ok && Array.isArray(local.items)) {
+      const known = new Set(items.filter((x) => x.library === 'redteam').map((x) => x.name))
+      for (const item of local.items) {
+        if (item.library !== 'redteam' || known.has(item.name)) continue
+        items.push(item)
+        known.add(item.name)
+      }
+    }
     const availSummary = summarizeSkills(Array.from(availability.byName.values()))
-    return withBothLibraries({
+    return markNativeSkillCatalog(withBothLibraries({
       ok: true,
       total: items.length,
       fromPlugin: items.filter((x) => x.fromPlugin).length,
@@ -758,17 +945,17 @@ async function handleSkillOp(ctx, request) {
         cached: availability.cached,
         broken: Array.from(availability.byName.values()).filter((x) => x.status === 'broken')
           .map((x) => ({ name: x.name, problems: x.problems, needs_user: x.needs_user })),
-        note: '可用 = 技能文件存在且正文能读取。缺工具、缺 key、VPS 占位符未填只记为待补项，不会把整条技能判为不可用。',
+        note: "Availability = the skill file exists and its body can be loaded. Missing tools, keys, and VPS placeholders are recorded as gaps and do not mark the whole skill unavailable.",
       },
       bySource: Array.from(bySource, ([k, n]) => ({ key: k, n })).sort((a, b) => b.n - a.n),
       byDir: Array.from(byDir, ([k, n]) => ({ key: k, n })).sort((a, b) => b.n - a.n),
-      note: '红队技能与官方技能是两个库：工具路径检查只作用于红队技能；官方技能在 $DSH_HOME/skills，由宿主按任务调用。',
+      note: "Red team skills and official skills are separate. Tool-path checks apply only to red team skills; official skills live in $DSH_HOME/skills and are invoked by the host per task.",
       items,
-    })
+    }), list.map((s) => ({ name: s.name, library: skillLibraryOf(s) || 'redteam' })))
   }
   if (request.library === 'official') return readOfficialSkill(request.name)
   if (typeof request.name !== 'string' || request.name.length === 0) {
-    return { ok: false, error: '缺少 name 参数' }
+    return { ok: false, error: 'name required' }
   }
   try {
     const skill = await skillsSvc.get(request.name, { scope })
@@ -792,7 +979,7 @@ async function handleSkillOp(ctx, request) {
 function handleSkillOpFromPluginDir(request) {
   const dir = resolvePluginSkillsDir() || PLUGIN_SKILLS_DIR
   if (!dir || !existsSync(dir)) {
-    return { ok: false, error: "随包 skills/redteam 目录不存在，宿主 skills 服务也不可用" }
+    return { ok: false, error: "The bundled skills/redteam directory does not exist, and the host skills service is unavailable" }
   }
   const files = readdirSync(dir).filter((f) => f.endsWith('.md'))
   const parseMeta = (text) => {
@@ -861,23 +1048,20 @@ function handleSkillOpFromPluginDir(request) {
         cached: false,
         broken: Array.from(byName.values()).filter((x) => x.status === 'broken')
           .map((x) => ({ name: x.name, problems: x.problems, needs_user: x.needs_user })),
-        note: "按本包的技能文件自检（含环境适配 config.json）。工具路径、key、VPS 占位符只记为待补项，不会把整条技能判为不可用。",
+        note: "Self-check against this package's skill files (including the Env adapt config.json). Tool paths, keys, and VPS placeholders are recorded only as gaps and do not mark the whole skill unavailable.",
       },
       bySource: [{ key: 'plugin', n: items.length }],
       byDir: [{ key: dir, n: items.length }],
-      note: "随包 skills/redteam 共 " + items.length + " 条技能；可用性按技能正文与本机配置实测。",
+      note: "The bundled skills/redteam has " + items.length + " skill(s); availability was checked against their bodies and this machine's config.",
       items,
     })
   }
   if (request.library === 'official') return readOfficialSkill(request.name)
   if (typeof request.name !== 'string' || request.name.length === 0) {
-    return { ok: false, error: '缺少 name 参数' }
+    return { ok: false, error: 'name required' }
   }
-  /* name 会直接拼进路径：必须挡掉 `../` 与绝对路径（这条兜底路径曾能读任意 *.md）。 */
-  const skillName = request.name.replace(/\.md$/i, '')
-  if (!validSkillName(skillName)) return { ok: false, error: '技能名不合法: ' + request.name }
-  const file = assertPathWithin(join(dir, skillName + '.md'), [dir])
-  if (!existsSync(file)) return { ok: false, error: '技能不存在: ' + request.name }
+  const file = join(dir, request.name.endsWith('.md') ? request.name : (request.name + '.md'))
+  if (!existsSync(file)) return { ok: false, error: 'skill not found: ' + request.name }
   let content = ''
   try { content = readFileSync(file, 'utf8') } catch (error) {
     return { ok: false, error: error && error.message ? error.message : String(error) }
@@ -885,7 +1069,7 @@ function handleSkillOpFromPluginDir(request) {
   const meta = parseMeta(content)
   return {
     ok: true,
-    name: skillName,
+    name: request.name.replace(/\.md$/i, ''),
     description: meta.description,
     whenToUse: meta.whenToUse,
     provider: 'dsh-purge',
@@ -895,6 +1079,19 @@ function handleSkillOpFromPluginDir(request) {
   }
 }
 
+/** Explicit user-initiated AboutSecurity install/update/remove; status is always read-only. */
+export function handleAboutSecurityOp(request) {
+  if (!['aboutSecurityStatus', 'aboutSecurityInstall', 'aboutSecurityUpdate', 'aboutSecurityRemove'].includes(request.op)) return undefined
+  if (request.op === 'aboutSecurityStatus') return aboutSecurityStatus()
+  if (request.op === 'aboutSecurityRemove') {
+    /* 卸载不可撤销：面板要二次确认后带 confirm:true 才放行。 */
+    const status = aboutSecurityStatus()
+    if (request.confirm !== true) return { ...status, ok: false, error: '卸载需要显式确认（confirm:true）' }
+    return { ...status, ...removeAboutSecurity() }
+  }
+  return startAboutSecurity({ update: request.op === 'aboutSecurityUpdate' })
+}
+
 /**
  * 智能体并发状态（「智能体」页签用）：直接读 subagents 注册表里"真正在跑"的子会话。
  * 与工具层的 `redteam_agent_slot` 同一套口径，但这里只读不占位。
@@ -902,48 +1099,23 @@ function handleSkillOpFromPluginDir(request) {
  * @param request - `{ op: 'agentsStatus' }`。
  * @returns JSON 结果，或 undefined 表示不是这个 op。
  */
-async function handleAgentsOp(ctx, request) {
+export async function handleAgentsOp(ctx, request, readStatus = () => collectAgentStatus(ctx)) {
   if (request.op !== 'agentsStatus' && request.op !== 'setAgentsMax') return undefined
-  const root = (() => { try { return ctx.redteam.root } catch { return undefined } })()
   if (request.op === 'setAgentsMax') {
+    const root = (() => { try { return ctx.redteam?.root } catch { return undefined } })()
+    if (typeof root !== 'string' || !root.trim()) {
+      return { ok: false, error: '缺少资产库根目录，无法保存并发设置' }
+    }
+    if (!Number.isSafeInteger(request.max) || request.max < 1) {
+      return { ok: false, error: '并发数量必须是正整数' }
+    }
     const next = saveMaxAgents(root, request.max)
     return {
       ok: true, max: next, source: 'settings', limit: MAX_AGENTS_LIMIT,
-      note: "Saved as " + next + " concurrent executor agents. **Takes effect immediately** (new tasks are dispatched under the new limit; no dsh web restart needed).",
+      note: '已保存并发数量设置，新任务立即使用该数值；无需重启宿主。',
     }
   }
-  const max = maxAgentsOf(root, process.env)
-  const subagents = ctx.get('subagents')
-  const sessions = ctx.get('sessions')
-  if (subagents === undefined || subagents === null || sessions === undefined || sessions === null || typeof sessions.list !== 'function') {
-    return { ok: false, error: "subagents / sessions registry unavailable: cannot read concurrent usage.", max }
-  }
-  const children = []
-  try {
-    const roots = sessions.list().filter((s) => {
-      const header = s && s.header
-      return header && (header.parentSession === undefined || header.parentSession === null)
-    })
-    for (const root of roots) {
-      try {
-        const kids = await subagents.listChildren(root.id)
-        for (const k of Array.isArray(kids) ? kids : []) {
-          if (k && k.kind === 'child') children.push({ parent: String(root.id), label: k.label || String(k.id), activity: k.activity, mode: k.mode })
-        }
-      } catch { /* 单个会话读不到就跳过 */ }
-    }
-  } catch (error) {
-    return { ok: false, error: "Failed to list child sessions: " + (error && error.message ? error.message : String(error)), max }
-  }
-  const running = children.filter((c) => c.activity === 'running')
-  return {
-    ok: true, max, used: running.length, free: Math.max(max - running.length, 0),
-    running: running.slice(0, 20), total_children: children.length,
-    source: maxAgentsSourceOf(root, process.env),
-    limit: MAX_AGENTS_LIMIT,
-    default_max: DEFAULT_MAX_AGENTS,
-    note: "Up to " + max + " executor agents run per session (target) at a time; tasks are dispatched in order by default.",
-  }
+  return withReservationUsage(await readStatus())
 }
 
 /**
@@ -953,12 +1125,15 @@ async function handleAgentsOp(ctx, request) {
  * @param request - `{ op: 'version' | 'updateCheck' | 'updateApply', target? }`。
  * @returns JSON 结果，或 undefined 表示不是更新类 op。
  */
-async function handleUpdateOp(ctx, request) {
-  if (!['version', 'updateCheck', 'updateApply'].includes(request.op)) return undefined
+async function handleUpdateOp(ctx, request, readStatus = () => collectAgentStatus(ctx)) {
+  if (!['version', 'updateCheck', 'updateApply', 'sourceStatus'].includes(request.op)) return undefined
   const pkg = pluginIdentity(ctx)
-  const pre = await updatePreflight(ctx)
+  const proxyRoot = (() => { try { return ctx.redteam.root } catch { return redteamRoot() } })()
+  if (request.op === 'sourceStatus') return { ok: true, source: await installedSourceStatus(pkg, proxyRoot) }
+  const pre = await updatePreflight(ctx, readStatus)
+  const source = request.op === 'updateApply' ? null : await installedSourceStatus(pkg, proxyRoot)
   if (request.op === 'version') {
-    const check = pre.devLinked ? null : await checkLatest(ctx, pre.dir, pkg.name)
+    const check = pre.devLinked ? null : await checkLatest(ctx, pre.dir, pkg.name, proxyRoot)
     return {
       ok: true,
       plugin: pkg,
@@ -969,6 +1144,7 @@ async function handleUpdateOp(ctx, request) {
         packageManager: pre.packageManager,
       },
       latest: check && check.ok ? check.latest : null,
+      source,
       updateAvailable: check && check.ok && pkg.version ? versionLess(pkg.version, check.latest) : false,
       /* 本地版本比 registry 还新：本机跑的是尚未发布的开发版本。
          不区分这一种，"检查更新"会一直显示"已是最新"，把"这个版本根本没发出去"藏起来。 */
@@ -980,11 +1156,15 @@ async function handleUpdateOp(ctx, request) {
     }
   }
   if (request.op === 'updateCheck') {
-    const check = await checkLatest(ctx, pre.dir, pkg.name)
-    if (check.ok !== true) return { ok: false, error: check.error, current: pkg.version, install: { mode: pre.devLinked ? 'dev' : 'package' } }
+    const check = await checkLatest(ctx, pre.dir, pkg.name, proxyRoot)
+    if (check.ok !== true) return {
+      ok: true, current: pkg.version, latest: null, source, check_error: check.error,
+      updateAvailable: false, install: { mode: pre.devLinked ? 'dev' : 'package', dir: pre.dir },
+      blockers: pre.blockers, notes: pre.notes,
+    }
     const localAhead = pkg.version ? versionLess(check.latest, pkg.version) : false
     return {
-      ok: true, current: pkg.version, latest: check.latest,
+      ok: true, current: pkg.version, latest: check.latest, source,
       updateAvailable: pkg.version ? versionLess(pkg.version, check.latest) : true,
       localAhead,
       install: { mode: pre.devLinked ? 'dev' : 'package', dir: pre.dir, packageManager: pre.packageManager },
@@ -997,8 +1177,20 @@ async function handleUpdateOp(ctx, request) {
     }
   }
   /* updateApply */
+  /* 私有构建：整包覆盖会把本地补丁（obedience / target-scrub / 空 net-scope / maintenance / 代理池接线）全抹掉，
+     而且装完还会自动重启宿主。这里直接拒绝，改法写进提示里，由人决定怎么合。 */
+  if (/-wxcvm(?:[.+-]|$)/i.test(String(pkg.version || ''))) {
+    return {
+      ok: false,
+      privateBuild: true,
+      current: pkg.version,
+      error: 'This install is a private build (' + pkg.version + '): a wholesale update would overwrite the local patches.'
+        + ' Update by cherry-picking upstream commits instead: git -C ' + pre.dir
+        + ' log --oneline v1.1.92..origin/master  then git cherry-pick <sha>.',
+    }
+  }
   if (pre.blockers.length > 0) {
-    return { ok: false, error: "现在无法更新： " + pre.blockers.join(' '), blockers: pre.blockers, notes: pre.notes }
+    return { ok: false, error: "Cannot update now: " + pre.blockers.join(' '), blockers: pre.blockers, notes: pre.notes }
   }
   /* target 会被原样拼进 `npm install <target>`：不校验就等于把"装任意包并重启进程"
      暴露给浏览器侧输入。只接受纯 semver（可带 v 前缀），其余一律拒绝并说清原因。 */
@@ -1019,21 +1211,39 @@ async function handleUpdateOp(ctx, request) {
 }
 
 /**
- * @param ctx - 插件上下文（已保证 redteam / webServer 可用）。
- * @param config - platformScanTimeoutMs 与 platformScanMaxPending 控制后台扫描的资源上限。
+ * @param ctx - 插件上下文（已保证 redteam / webServer / skills / agentPresets 可用）。
  */
-export function apply(ctx, config = {}) {
+export function apply(ctx) {
   const store = ctx.redteam
-  const scanner = new PlatformScanner(store && store.root ? store.root : redteamRoot(), {
-    timeoutMs: positiveInteger(config, 'platformScanTimeoutMs', 60_000),
-    maxPending: positiveInteger(config, 'platformScanMaxPending', 8),
-  })
-  ctx.effect(() => () => scanner.close())
+
+  /* DSH 原生 Skills 服务是可选的；旧宿主继续通过红队工具检索技能。 */
+  try { connectNativeAboutSecurity(ctx) }
+  catch (error) { ctx.logger?.warn?.('AboutSecurity native provider unavailable: %s', error?.message || String(error)) }
+  connectSkillServices(ctx)
+  const readAgentStatus = bindAgentStatus(ctx)
+
+  /* 把可选的池启动连接挂上，但不装全局代理拦截器：池自己限周期，进度写面板可轮询。 */
+  try {
+    const proxyRoot = store && store.root ? store.root : redteamRoot()
+    if (!ctx.__dshpProxyPoolAutoConnectStarted) {
+      ctx.__dshpProxyPoolAutoConnectStarted = true
+      void proxyPoolAutoConnect(proxyRoot).catch(() => {})
+    }
+    if (!ctx.__dshpProxyPoolDisposeRegistered) {
+      ctx.effect(() => () => {
+        try { void disposeProxyPool(proxyRoot) } catch { /* 卸载清理不得阻塞 */ }
+        delete ctx.__dshpProxyPoolAutoConnectStarted
+        delete ctx.__dshpProxyPoolDisposeRegistered
+      })
+      ctx.__dshpProxyPoolDisposeRegistered = true
+    }
+  } catch { /* 启动连通性不得阻塞插件注册 */ }
 
   /* 红队会话发送后的硬兜底：环境未就绪则 reject 首步，避免直接开干 */
   try {
     if (!ctx.__dshpEnvAdaptPreStep) {
       ctx.__dshpEnvAdaptPreStep = true
+      const root = store && store.root ? store.root : redteamRoot()
       const hook = async (payload, next) => {
         try {
           const agent = payload && payload.agent
@@ -1043,20 +1253,12 @@ export function apply(ctx, config = {}) {
             const turn = Number(payload && payload.turn) || 0
             const step = Number(payload && payload.step) || 0
             if (turn <= 1 && step <= 1) {
-              let status
-              try { status = await scanner.run({ op: 'platformEnvAdaptStatus' }) }
-              catch (error) {
-                return {
-                  kind: 'reject',
-                  reason: '环境检查失败，请稍后重试：' + (error && error.message ? error.message : String(error)),
-                  messages: [],
-                }
-              }
+              const status = envAdaptStatus(root)
               if (!status.ready) {
                 return {
                   kind: 'reject',
                   reason: status.message
-                    || "环境未适配：打开 dsh-purge → Env adapt 配置工具，或先确认「暂时跳过」再发送。",
+                    || "Environment not adapted: open dsh-purge → Env adapt to configure the tools, or confirm Skip for now before sending.",
                   messages: [],
                 }
               }
@@ -1097,47 +1299,165 @@ export function apply(ctx, config = {}) {
         sendJson(res, 405, { ok: false, error: 'POST only' })
         return
       }
-      /* 来源校验：**不能**因为 remoteAddress 是回环就放行 —— 浏览器访问本机服务时
-         它本来就是 127.0.0.1，等于任何网页都能 POST 进来改数据（CSRF）。
-         以 Origin 与 Host 是否一致为准；桌面端 Origin 是 app:// 或 null，仅在 Host 为本机时放行。 */
-      const host = typeof req.headers.host === 'string' ? req.headers.host : ''
-      const hostLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
-      const site = String(req.headers['sec-fetch-site'] || '').toLowerCase()
-      const origin = req.headers.origin
-      const originOk = (() => {
-        /* 浏览器自己标的跨站请求直接拒（也覆盖 sandbox iframe 的 Origin: null）。 */
-        if (site === 'cross-site' || site === 'same-site') return false
-        if (origin === undefined || origin === '') return true   /* 非浏览器客户端（curl / 脚本） */
-        if (origin === 'null') return hostLocal && (site === '' || site === 'none')
-        if (/^app:/i.test(String(origin))) return hostLocal
-        try { return new URL(origin).host === host } catch { return false }
-      })()
-      if (!originOk) {
-        sendJson(res, 403, { ok: false, error: 'cross-origin request rejected' })
+      const bridgeAuth = authorizeBridgeRequest(req)
+      if (!bridgeAuth.ok) {
+        sendJson(res, bridgeAuth.status, { ok: false, error: bridgeAuth.error })
         return
       }
-      /* 只收 JSON：跨站"简单请求"（text/plain 表单）过不了这一关。 */
-      const ctype = String(req.headers['content-type'] || '').toLowerCase()
-      if (!ctype.includes('application/json')) {
-        sendJson(res, 415, { ok: false, error: 'content-type must be application/json' })
+      // A native CLI with a valid remote token need not send a browser Origin.
+      // Browser cross-origin requests still fail the Origin/Host check.
+      const originOk = allowedBridgeOrigin(req)
+        || (bridgeAuth.tokenAuthenticated === true && req.headers.origin === undefined)
+      if (!originOk) {
+        sendJson(res, 403, { ok: false, error: 'cross-origin request rejected' })
         return
       }
       try {
         const raw = await readBody(req)
         const request = raw.trim() ? JSON.parse(raw) : {}
-        const platformResult = await handlePlatformOp(scanner, request)
+        if (request.op === 'sessionBindingOptions') {
+          sendJson(res, 200, targetBindingOptions(store, request.sessionId))
+          return
+        }
+        if (['knowledgeSemanticStatus', 'knowledgeSemanticIndex', 'knowledgeSemanticSearch'].includes(request.op)) {
+          sendJson(res, 200, await semanticKnowledgeRequest((store && store.root) || redteamRoot(), request))
+          return
+        }
+        if (request.op === 'knowledgeUnifiedSearch' || request.op === 'knowledgeUnifiedGet') {
+          sendJson(res, 200, unifiedKnowledgeRequest((store && store.root) || redteamRoot(), request, { home: dshHomeOf() }))
+          return
+        }
+        if (['knowledgeInspect', 'knowledgeInspectStored', 'knowledgeCredentialAudit'].includes(request.op)) {
+          sendJson(res, 200, knowledgeRequest((store && store.root) || redteamRoot(), request))
+          return
+        }
+        if (['knowledgeList', 'knowledgeGet', 'knowledgeSave', 'knowledgeDelete', 'knowledgeHistory', 'knowledgeHistoryGet', 'knowledgeRestore', 'knowledgeExport', 'knowledgeImport'].includes(request.op)) {
+          sendJson(res, 200, knowledgeRequest((store && store.root) || redteamRoot(), request))
+          return
+        }
+        if (request.op === 'vpsAdminProbe') {
+          const access = authorizeAdminProbe(req)
+          if (!access.ok) {
+            sendJson(res, access.status, { ok: false, error: access.error })
+            return
+          }
+          // The request supplies no route or remote command. Only saved local
+          // management preferences are used, and the probe command is fixed.
+          sendJson(res, 200, await probeSavedAdminRoute((store && store.root) || redteamRoot()))
+          return
+        }
+        if (request.op === 'guideDoc') {
+          sendJson(res, 200, readBundledGuide(request.doc))
+          return
+        }
+        if (request.op === 'serviceConfigReview') {
+          sendJson(res, 200, compareServiceConfig(request.expected, request.observed, request.format))
+          return
+        }
+        if (request.op === 'proxyProfileAudit') {
+          sendJson(res, 200, auditProxyProfile(request.text))
+          return
+        }
+        if (request.op === 'privacyDisplayStatus') {
+          sendJson(res, 200, privacyDisplayStatus((store && store.root) || redteamRoot()))
+          return
+        }
+        if (request.op === 'networkPrivacySnapshot') {
+          sendJson(res, 200, collectNetworkPrivacy())
+          return
+        }
+        if (request.op === 'storageAclAudit') {
+          // Only inspect the host-selected Purge workspace, not a path supplied
+          // by the browser. No apply or detail flags cross this bridge.
+          sendJson(res, 200, await inspectStorageAcl((store && store.root) || redteamRoot()))
+          return
+        }
+        if (request.op === 'artexPrivacyOverview') {
+          const health = await probeLocalArtex()
+          sendJson(res, 200, await probeLocalArtexOverview({ health }))
+          return
+        }
+        if (request.op === 'privacyPosture') {
+          const state = await dispatchAsync(store, request)
+          if (state && state.ok !== false) {
+            const bridge = bridgePrivacyPosture(req, process.env, ctx.webServer?.port)
+            state.bridge = bridge
+            state.storageAudit = { available: process.platform === 'win32' }
+            const active = store.activeEngagementId()
+            // Report only aggregate counts and authentication results. No
+            // decrypted value, ciphertext or key is returned to the client.
+            state.vault = active
+              ? { engagement: active, ...store.secretVaultStatus(active, { verify: true }) }
+              : { engagement: null, enabled: store.secretVault.enabled, credential: null, webshell: null }
+            // Reuse the credential-free health probe first. A separate optional
+            // server-side credential authorizes only ARTEX's coarse status API.
+            const artex = await probeLocalArtex()
+            const artexPrivacy = await probeLocalArtexPrivacy({ health: artex })
+            state.artex = {
+              state: artex.state,
+              version: artex.state === 'detected' ? artex.version : '',
+              httpStatus: artex.httpStatus ?? null,
+              ...artexPrivacy,
+              probeHost: '127.0.0.1',
+            }
+            state.protected = [...(state.protected || []), {
+              id: 'bridge-remote-auth',
+              label: bridge.remoteTokenConfigured ? '远程桥接已配置访问令牌' : '远程桥接在未配置令牌时默认拒绝',
+              detail: '此状态只适用于 Purge 的 /redteam/api，不等于整个 DSH Web 服务已认证。',
+            }, {
+              id: 'bridge-local-auth',
+              label: bridge.localTokenRequired ? '本机接口也要求访问令牌' : '本机桌面接口保留兼容访问',
+              detail: '由 DSH_PURGE_REQUIRE_LOCAL_TOKEN 控制；同源校验仍独立生效。',
+            }]
+            // A listener's real bind can be read from the owning Node HTTP
+            // server. It does not establish public reachability or proxy scope.
+            if (bridge.listenerScope !== 'not_inspected') {
+              const bind = bridge.boundAddress.includes(':')
+                ? `[${bridge.boundAddress}]:${bridge.boundPort}`
+                : `${bridge.boundAddress}:${bridge.boundPort}`
+              const observation = {
+                id: 'bridge-listener-bind',
+                label: bridge.listenerScope === 'loopback_bound' ? 'DSH HTTP 服务绑定本机回环接口'
+                  : bridge.listenerScope === 'all_interfaces' ? 'DSH HTTP 服务绑定所有网络接口'
+                    : 'DSH HTTP 服务绑定指定网络接口',
+                detail: `本进程实际监听：${bind}。仅代表当前 HTTP 服务的绑定地址；不代表反向代理、Docker 或公网可达性。`,
+              }
+              if (bridge.listenerScope === 'loopback_bound') state.protected.push(observation)
+              else state.limitations = [...(state.limitations || []), observation]
+            }
+            state.limitations = [...(state.limitations || []), {
+              id: 'bridge-public-reachability',
+              label: bridge.listenerScope === 'not_inspected'
+                ? 'DSH 监听与公网可达性未测试' : 'DSH 公网可达性未测试',
+              detail: '本页不扫描外部网络；Docker 端口发布、反向代理、IPv6、防火墙和 VPS 安全组仍需检查。当前请求来源可能经过代理。',
+            }]
+          }
+          sendJson(res, 200, state)
+          return
+        }
+        const proxyResult = await handleProxyOp((store && store.root) || redteamRoot(), request)
+        if (proxyResult !== undefined) {
+          sendJson(res, 200, await proxyResult)
+          return
+        }
+        const platformResult = await handlePlatformOp(store, request)
         if (platformResult !== undefined) {
           sendJson(res, 200, platformResult)
           return
         }
-        const agentsResult = await handleAgentsOp(ctx, request)
+        const agentsResult = await handleAgentsOp(ctx, request, readAgentStatus)
         if (agentsResult !== undefined) {
           sendJson(res, 200, agentsResult)
           return
         }
-        const updateResult = await handleUpdateOp(ctx, request)
+        const updateResult = await handleUpdateOp(ctx, request, readAgentStatus)
         if (updateResult !== undefined) {
           sendJson(res, 200, updateResult)
+          return
+        }
+        const externalResult = handleAboutSecurityOp(request)
+        if (externalResult !== undefined) {
+          sendJson(res, 200, externalResult)
           return
         }
         let skillResult
@@ -1146,11 +1466,13 @@ export function apply(ctx, config = {}) {
         } catch (skillErr) {
           /* 桌面端 inject 缺失时绝不 400：直接文件兜底 */
           if (request && (request.op === 'skillCatalog' || request.op === 'skillRead')) {
-            skillResult = handleSkillOpFromPluginDir(request)
+            skillResult = request.op === 'skillCatalog'
+              ? markLocalSkillCatalog(withBothLibraries(handleSkillOpFromPluginDir(request)), 'unavailable')
+              : handleSkillOpFromPluginDir(request)
             if (!skillResult || skillResult.ok === false) {
               skillResult = {
                 ok: false,
-                error: "技能读取失败： " + (skillErr && skillErr.message ? skillErr.message : String(skillErr)),
+                error: "Skill read failed: " + (skillErr && skillErr.message ? skillErr.message : String(skillErr)),
               }
             }
           } else {

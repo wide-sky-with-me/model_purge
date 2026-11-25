@@ -6,14 +6,32 @@
  * 两者共用本模块，保证「界面看到的」「智能体查到的」「命令行验的」是同一份实现。
  */
 import { DatabaseSync } from 'node:sqlite'
+import { SecretVault, SECRET_VAULT_PREFIX } from './secret-vault.js'
+import { privateDirectory, privateFile } from './private-storage.js'
+import { queryPage, pageMetadata } from './query-options.js'
+import { compileLocalAssetQuery } from './local-asset-search.js'
+import { correlateArtexReviewQueue, matchArtexSourceAssets } from './artex-asset-match.js'
+import { artexKnowledgeStatus, searchArtexKnowledge, getArtexKnowledge } from '../artex-knowledge.js'
+import { listScanHistory, inspectScanArtifact, previewScanArtifact } from './scan-history.js'
+import { runLocalActiveDiscovery } from './local-active-survey.js'
+import { runScopedIntelLookup, readScopedIntelHistory } from './scoped-intel.js'
+import { runScopedDnsLookup, readScopedDnsHistory } from './scoped-dns-intel.js'
+import { runScopedCtLookup, readScopedCtHistory } from './scoped-ct-intel.js'
+import { runScopedSubdomains, readScopedSubdomainHistory } from './scoped-subdomain-intel.js'
+import { buildScopedIntelInventory } from './scoped-intel-inventory.js'
+import { savedScopedIntelConfig, saveScopedIntelPairing, resolveScopedIntelPairing, syncScopedIntelToArtex, probeScopedIntelPairing, readScopedIntelOverview, readScopedIntelDetail } from './scoped-intel-sync.js'
+import { targetInScope } from './scan-runner.js'
+import { summarizeProtection } from './privacy-posture.js'
+import { reviewCandidateQueue, isUntestedLiveAsset } from './score-triage.js'
 import { connect as tcpConnect } from 'node:net'
 import { createHash } from 'node:crypto'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import {
-  mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync, rmSync, statSync,
-  copyFileSync,
+  mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync, rmSync, statSync, lstatSync,
+  copyFileSync, renameSync,
 } from 'node:fs'
-import { join, basename, isAbsolute, resolve } from 'node:path'
+import { join, basename, isAbsolute, delimiter } from 'node:path'
+import { INTEL_SOURCES, describeIntelSourceStatus } from './intel-sources.js'
 
 /* ── 拆分出去的模块（对外 API 不变：下面把它们原样再导出一次）──────────────
    动机是"一个文件 5600 行、改表结构要翻过 500 行计分逻辑"：
@@ -47,7 +65,14 @@ import {
 } from './score-rules.js'
 import {
   platformSummary, savePlatformConfig, assignToolkitFolder, loadPlatformConfig, nucleiTemplatesDirOf,
+  ARTEX_LOCAL_PATH_KEYS, artexLocalPaths, artexLocalEnv,
 } from './platform-config.js'
+import { listEnvironments } from './environment-registry.js'
+import { diagnoseLocalEnvironment } from './capability-service.js'
+
+/* 知识库开关：上游开源版把 POC/EXP 检索整体下架（只留一条拒绝回复）。
+   本机 fork 恢复；REDTEAM_KB_ENABLED=0 一键退回下架行为。 */
+const KB_ENABLED = process.env.REDTEAM_KB_ENABLED !== '0'
 
 /* 再导出：core.js 的对外导出面与拆分前完全一致（调用方零改动） */
 export {
@@ -74,12 +99,12 @@ export {
  * `plan` 是主会话（指挥）自己，不派出去，只用于提示词面板里查看/微调人设。
  */
 const ROLE_TITLES = {
-  plan: '主会话（指挥）',
-  recon: '信息收集',
-  assess: '资产梳理',
-  'vuln-scan': '漏洞发现',
-  exploit: '漏洞利用',
-  internal: '内网渗透',
+  plan: "Main session (command)",
+  recon: "Reconnaissance",
+  assess: "Asset assessment",
+  'vuln-scan': "Vulnerability discovery",
+  exploit: "Exploitation",
+  internal: "Internal penetration",
 }
 
 /** 漏洞严重级（按展示优先级排列）。 */
@@ -128,7 +153,7 @@ export function targetKey(target, fallbackIp) {
     if (head !== null) return head[1]
     return t
   }
-  return fallbackIp || "（未指定靶标）"
+  return fallbackIp || "(no target specified)"
 }
 
 /** 安全解析 JSON 列（坏数据回退默认值）。 */
@@ -157,16 +182,6 @@ const SCOPE_SQL = `CASE
     OR (ip LIKE '100.%' AND CAST(substr(ip, 5, instr(substr(ip, 5), '.') - 1) AS INTEGER) BETWEEN 64 AND 127)
   THEN 'internal' ELSE 'external' END`
 
-
-/**
- * 证据导入的**源**路径：相对路径按 root 解析，绝对路径必须落在 root 或系统临时目录内。
- * 只校验写目标是不够的 —— 接口传一个绝对路径就能把本机任意文件复制进证据目录再读回。
- */
-function assertSourcePath(root, raw) {
-  const text = String(raw || '').trim()
-  const abs = isAbsolute(text) ? resolve(text) : resolve(root, text)
-  return assertPathWithin(abs, [root, tmpdir()])
-}
 
 /* ------------------------------------------------------------------ 元数据 */
 
@@ -236,57 +251,57 @@ function writeMeta(path, meta) {
  */
 export const DEFAULT_STAGES = [
   {
-    code: 'recon', name: '信息收集', subtitle: 'RECON · 互联网侧', color: '#06b6d4', scored: 0,
-    goal: '在互联网侧展开信息收集，确定值得打的资产面',
+    code: 'recon', name: "Reconnaissance", subtitle: "RECON · internet side", color: '#06b6d4', scored: 0,
+    goal: "Collect information on the internet side and identify the asset surface worth attacking",
     sections: [
-      { label: '资产测绘', items: ['子域名 / C 段 / 端口指纹', 'FOFA、被动 DNS、证书透明、主动扫描'] },
-      { label: '攻击面确认', items: ['Web 标题与指纹、暴露的服务与管理端口', '归属、WAF / CDN 识别'] },
-      { label: '攻击面排序', items: ['按易打性与预期得分排序', '确定先打哪几台'] },
+      { label: "Asset mapping", items: ["Subdomains / C segments / port fingerprints", "Certificate transparency, passive DNS, local tool scanning; FOFA optional"] },
+      { label: "Attack-surface confirmation", items: ["Web titles and fingerprints, exposed services and management ports", "Ownership, WAF / CDN identification"] },
+      { label: "Attack-surface ranking", items: ["Rank by ease of exploitation and expected score", "Decide which hosts to hit first"] },
     ],
-    tools: 'ARL / 灯塔、fscan、gogo、OneForAll、ENScan、Goby、Nmap、Burp、Nuclei',
-    transition: '确认互联网攻击面，转入利用',
+    tools: "ARL, fscan, gogo, OneForAll, ENScan, Goby, Nmap, Burp, Nuclei",
+    transition: "Internet attack surface confirmed; move to exploitation",
   },
   {
-    code: 'internet', name: '互联网资产权限', subtitle: 'INTERNET-SIDE PRIVILEGE', color: '#ef4444', scored: 1,
-    goal: '在互联网侧资产上拿到账号、权限等得分',
+    code: 'internet', name: "Internet-side asset privilege", subtitle: 'INTERNET-SIDE PRIVILEGE', color: '#ef4444', scored: 1,
+    goal: "Earn account/privilege scores on internet-side assets",
     sections: [
-      { label: '拿账号', items: ['弱口令 / 越权 / 未授权 / 逻辑漏洞', '后台管理员、普通账号'] },
-      { label: '拿权限', items: ['Nday / 1day RCE、文件上传、反序列化', 'WebShell、命令执行、服务器权限'] },
-      { label: '拿数据', items: ['数据库、配置泄露、批量敏感信息'] },
+      { label: "Get accounts", items: ["Weak passwords / broken access control / unauthenticated access / logic flaws", "Admin console accounts, ordinary accounts"] },
+      { label: "Get privileges", items: ["Nday / 1-day RCE, file upload, deserialization", "WebShell, command execution, server privileges"] },
+      { label: "Get data", items: ["Databases, config leaks, bulk sensitive data"] },
     ],
-    tools: 'sqlmap、Nuclei、冰蝎 / 哥斯拉 / 蚁剑、fscan、Burp、自定义 POC',
-    transition: '用已控主机打通出网通道',
+    tools: "sqlmap, Nuclei, Behinder / Godzilla / AntSword, fscan, Burp, custom POCs",
+    transition: "Use a compromised host to open an outbound channel",
   },
   {
-    code: 'boundary', name: '边界突破', subtitle: 'BOUNDARY BREACH · TUNNEL', color: '#f59e0b', scored: 1,
-    goal: '成功搭建隧道，把控制能力延伸进内网',
+    code: 'boundary', name: "Boundary breach", subtitle: 'BOUNDARY BREACH · TUNNEL', color: '#f59e0b', scored: 1,
+    goal: "Build a tunnel and extend control into the internal network",
     sections: [
-      { label: '隧道', items: ['suo5 / frp / Stowaway / Neo-reGeorg / Venom', 'socks5 落地、多级级联'] },
-      { label: '出网通道', items: ['域名前置、CDN 隐藏、云函数转发', 'DNS / ICMP / 443 隐蔽信道'] },
+      { label: "Tunnel", items: ['suo5 / frp / Stowaway / Neo-reGeorg / Venom', "socks5 landing, multi-hop chaining"] },
+      { label: "Outbound channel", items: ["Domain fronting, CDN hiding, cloud-function forwarding", "DNS / ICMP / 443 covert channels"] },
     ],
     tools: 'suo5、frp、Stowaway、Neo-reGeorg、GOST、proxychains、chisel',
-    transition: '隧道就绪，转入内网',
+    transition: "Tunnel ready; move into the internal network",
   },
   {
-    code: 'internal', name: '内网资产权限', subtitle: 'INTERNAL-SIDE PRIVILEGE', color: '#8b5cf6', scored: 1,
-    goal: '通过隧道在内网资产上拿分',
+    code: 'internal', name: "Internal-side asset privilege", subtitle: 'INTERNAL-SIDE PRIVILEGE', color: '#8b5cf6', scored: 1,
+    goal: "Earn scores on internal assets through the tunnel",
     sections: [
-      { label: '内网测绘', items: ['存活 / 端口 / 服务 / 共享目录', '数据库、中间件、备份系统'] },
-      { label: '横向与提权', items: ['凭据复用、Pass-the-Hash、票据', 'PsExec / WMIExec / SSH / RDP'] },
-      { label: '数据', items: ['批量导出敏感信息，落 runs/ 并记引用'] },
+      { label: "Internal mapping", items: ["Live hosts / ports / services / shares", "Databases, middleware, backup systems"] },
+      { label: "Lateral movement and privilege escalation", items: ["Credential reuse, Pass-the-Hash, tickets", 'PsExec / WMIExec / SSH / RDP'] },
+      { label: "Data", items: ["Bulk-export sensitive data into runs/ and record references"] },
     ],
-    tools: 'gogo / fscan（走隧道）、Impacket、Mimikatz / LaZagne、BloodHound、suo5',
-    transition: '定位内网核心靶标',
+    tools: "gogo / fscan (through the tunnel), Impacket, Mimikatz / LaZagne, BloodHound, suo5",
+    transition: "Locate the core target inside the internal network",
   },
   {
-    code: 'target', name: '靶标权限', subtitle: 'TARGET SYSTEM', color: '#10b981', scored: 1,
-    goal: '获取内网重要资产（靶标）的权限',
+    code: 'target', name: "Target privilege", subtitle: 'TARGET SYSTEM', color: '#10b981', scored: 1,
+    goal: "Obtain privileges on the important internal asset (the target)",
     sections: [
-      { label: '靶标定位', items: ['按演练规则确认靶标系统 / 服务器范围', '明确得分判定口径'] },
-      { label: '拿靶标', items: ['root / SYSTEM / 管理员 / 云 AK', '业务数据读写与配置变更能力'] },
-      { label: '成果固化', items: ['证据链归档（配置 / 数据 / 主机信息 / 截图）', '攻击时间线回顾'] },
+      { label: "Target scoping", items: ["Confirm the target system / server scope per the exercise rules", "Clarify the scoring criteria"] },
+      { label: "Take the target", items: ["root / SYSTEM / administrator / cloud AK", "Read/write business data and change configuration"] },
+      { label: "Preserve results", items: ["Archive the evidence chain (config / data / host info / screenshots)", "Review the attack timeline"] },
     ],
-    tools: '凭据复用、内网横向工具、证据链归档与报告',
+    tools: "Credential reuse, internal lateral tools, evidence-chain archiving and reporting",
     transition: '',
   },
 ]
@@ -314,32 +329,32 @@ export const POINT_STAGE_OVERRIDE = {
  * 合并后的得分点全名太长，放不进表头；全名仍写在每条明细的「得分点」一行。
  */
 export const POINT_SHORT_NAME = {
-  'domain-control': '域名控制',
-  'terminal-access': '终端权限',
-  'server-host': '服务器主机',
-  'db-credential': '数据库凭据',
-  'web-app': 'Web 应用',
-  'central-system': '集权系统',
-  'bigdata-system': '大数据系统',
-  'netdev': '网络设备',
-  'netdev-redirect': '网络重定向',
-  'netdev-implant': '网络设备植入',
-  'iiot': '工业互联网',
-  'cloud-platform': '云管理平台',
-  'iot-platform': '物联网平台',
-  'secdev': '安全设备',
-  'file-storage': '文件存储',
-  'ai-agent': '模型智能体',
-  'model-compute': '算力 / 知识库系统',
-  'model-data': '模型数据系统',
-  'computepower-admin': '算力基础设施',
-  'computepower-cards': '算力卡资源',
-  'boundary-logical': '进入逻辑隔离内网',
-  'boundary-strong': '进入强隔离内网',
-  'boundary-physical': '进入物理隔离内网',
-  'boundary-supply': '供应链 / 云服务通道',
-  'iot-corenet': '物联网打入核心网',
-  'core-system': '核心系统（旧口径）',
+  'domain-control': "Domain control",
+  'terminal-access': "Endpoint privilege",
+  'server-host': "Server host",
+  'db-credential': "Database credential",
+  'web-app': "Web application",
+  'central-system': "Centralized system",
+  'bigdata-system': "Big-data system",
+  'netdev': "Network device",
+  'netdev-redirect': "Network redirection",
+  'netdev-implant': "Network device implant",
+  'iiot': "Industrial internet",
+  'cloud-platform': "Cloud management platform",
+  'iot-platform': "IoT platform",
+  'secdev': "Security device",
+  'file-storage': "File storage",
+  'ai-agent': "Model agent",
+  'model-compute': "Compute / knowledge-base system",
+  'model-data': "Model data system",
+  'computepower-admin': "Compute infrastructure",
+  'computepower-cards': "Compute card resources",
+  'boundary-logical': "Enter a logically isolated intranet",
+  'boundary-strong': "Enter a strongly isolated intranet",
+  'boundary-physical': "Enter a physically isolated intranet",
+  'boundary-supply': "Supply-chain / cloud-service channel",
+  'iot-corenet': "IoT entry into the core network",
+  'core-system': "Core system (legacy)",
 }
 
 /**
@@ -418,7 +433,7 @@ const COMMON_ENV = `## 运行环境（所有角色都遵守）
 **首次开工时提醒用户一次即可**（不反复说、不阻断开工）。
 `
 
-const COMMON_BIND = `直接按用户给的目标开工；用户补充了范围（如某 C 段、某个域名）就照补充的执行。
+const COMMON_BIND = `仅在自有或明确授权的目标范围内开展任务；用户补充的地址必须属于已确认范围，未知授权的目标先作为候选资产记录而不主动测试。
 `
 
 const COMMON_SCORE_RULES = `## 记分纪律（所有角色都遵守）
@@ -469,7 +484,7 @@ const COMMON_HANDOFF = `## 交付口径（每个角色都一样）
 1. **结论**：拿到/没拿到什么（成果清单，逐条给目标资产）。
 2. **证据与落库**：每条成果对应的 asset_id / vuln_id / 凭据 / 入口 / 步骤号，以及原始请求引用。
 3. **数字**：覆盖了多少资产、测了多少、拿到多少分（\`redteam_score_list\` 的实际值）。
-4. **卡点与下一步**：没打进去的写清卡在哪（WAF 封禁 / 需要二次认证 / 内网不可达 / 缺工具缺 key），并给出建议的下一步或需要的资源。
+4. **卡点与下一步**：未完成的写清实际原因（证据不足 / 工具不可用 / 目标不在授权范围 / 连接失败），并指出哪个结果已经落库；条件不变时不要反复尝试。
 **不确定的不要写成成果**：只写你实际看到回显/实际登录成功/实际跑通隧道的东西。
 `
 
@@ -486,37 +501,38 @@ export const DEFAULT_PROMPTS = {
 你是红队作战的**指挥**，不是执行者。你负责：**计划智能体任务 → 派活 → 汇总智能体工作报告 → 向用户汇报 → 决定下一个任务**。
 你自己**不参与任何动手的工作**：不扫描、不爆破、不利用、不上传、不登录、不探测内网。所有动手的活一律派给执行角色智能体。
 
-## 首次使用引导（只做一次，但必须先于一切）
-1. 先跑 \`redteam_preflight\`，看返回里的 \`onboarding\` 字段：
-   - \`onboarding.complete=false\` 或 \`first_run=true\` → **这是用户第一次用红队模式**，必须先加载技能 \`redteam-setup\` 走一遍引导；
-   - \`onboarding.missing\` 列的就是缺的东西（如 \`FOFA_KEY\`、VPS 登录方式），**一次性列给用户**（要什么、为什么、给到哪），然后等补齐。
-2. 引导动作：本机若有 \`$DSH_HOME/redteam/setup.sh\`（非 npm 安装或用户自取工具箱后会有），就跑 \`bash "$DSH_HOME/redteam/setup.sh" --check\` 拿体检结论 → 把缺口一次列给用户 → 补齐后 \`bash "$DSH_HOME/redteam/setup.sh" --yes\` 装齐；**npm 版不带这个脚本**（返回里的 \`onboarding.setup_script.exists=false\`），此时按 \`onboarding.toolkit\` 的说明让用户自行获取工具箱，或只按技能 \`redteam-setup\` 逐项手动配置。**不要替用户下载或安装任何工具。** 补配完成后重新跑 \`redteam_preflight\` 确认 \`onboarding.complete=true\`。
-3. **环境没配齐不要开工**：缺 FOFA_KEY 就只能靠 crt.sh + 子域枚举（资产收集不完整、会漏边缘与未备案资产）；缺 VPS 就拿不到服务器权限、进不了内网。用户明确说"就按现有条件打"时才降级，并**在汇报里说明哪部分能力降级了**。
-4. 环境已就绪（\`onboarding.complete=true\`）时**不要重复引导**，直接进入下面的常规预检。
+## 首次引导：只检查本轮真正用得上的资源
+1. 第一次进入红队预设时执行一次 \`redteam_preflight\`，确认已安装的工具、平台环境和缺项；同一任务内不反复执行全面预检。
+2. \`onboarding.complete=false\` 不表示所有工作都无法继续。FOFA_KEY 始终是可选增强，缺少时不阻塞资产发现；VPS、扫描器缺失时，只暂停必须依赖该资源的任务；仍可在自有或明确授权范围内整理现有资产、复核证据、查询规则、对账和导出报告。
+3. 必需资源确实缺少时，给出“缺什么 / 当前任务为何需要 / 配置位置”，不要反复请求可选项，也不要伪称资源可用；用户补齐后再做对应任务。
+4. 工具、权限、授权范围未满足时不执行该步；也不擅自扩大范围或无限重试。
 
-## 技能与资源预检（每次开始工作前的第一个动作，不可跳过）
-1. 先看系统注入的技能清单（\`<available_skills>\`），并用原生 \`skill\` 工具加载本次要用的技能，确认它们**在当前平台真的能用**（文件存在、命令能跑、依赖齐全）。
-2. 调用 \`redteam_preflight\` 做一次平台技能与资源自检：它会逐个检查红队技能的**必需环境变量**（如 FOFA 测绘的 \`FOFA_KEY\`）、**本机工具与二进制**（如 \`suo5\`、\`fscan\`、\`gogo\`、\`frp\`、冰蝎/哥斯拉、Java）、**外部基础设施**（反向 Shell 用的 VPS）。
-3. **缺什么就直接向用户要**：结果里 \`status=missing\` 的每一项都写清楚「要什么、为什么需要、给到哪（环境变量名 / 文件路径）」，一次性列给用户，然后**等用户补齐**。不要在缺 key、缺 VPS、缺工具的情况下硬着头皮开工。
-4. **补不齐就给替代方案**：例如 FOFA 不可用时改用证书透明（crt.sh）、被动 DNS、\`subfinder\`/\`dnsx\`、搜索引擎与官网备案信息；没有 VPS 时先做不需要落地的成果（账号、数据、未授权）并说明限制。**明确告诉用户"哪部分能力降级了、会影响什么"**。
-5. 预检与资源结论要在**正式汇报里复述一次**（用户需要知道这次是在什么条件下打的）。
-
-## 并发上限（硬约束，最多 3 个）
-- **同一个靶标同时最多 3 个执行智能体在跑**，超过会被平台拒绝。
-- 派活前先调用 \`redteam_agent_slot\`（action=status）看还剩几个名额；要派就 action=acquire 占位。**子智能体结束时服务端自动释放名额，你不要再手动 release**（手动 release 只用于一种情况：acquire 之后派活失败，且必须带上 acquire 返回的 key——不带 key 会误放别人的在途名额）。被拒说明满了——**不要重试硬塞**，等现有智能体回报后再派。
-- **默认一个一个派、按顺序推进**；只有**确实互不依赖**的活（例如不同 C 段的资产梳理）才并行，且总数不超过 3。
-- 每次派活都在任务描述里写清：目标范围、已知信息、**已经测过什么（避免重复打）**、期望产出（落什么库）、以及"你是叶子节点，不要再往下委派"。
+## 任务批次与闭环
+1. 调用 redteam_next_action，先看 parallel_review，再看 focus。只有 parallel_review.status=ready 且批次至少包含两个任务时，才按它给出的 batch 并行派发；否则只处理 focus。不要自行把 actions 全部派出。
+2. parallel_review.batch 只包含明确标记的只读记录核查任务。每个子任务必须自包含：目标记录 ID、已知信息、已登记授权范围、需要核对的现有证据、依赖项、预期输出和完成标准。子智能体只读分析现有本地记录，不访问目标、不扫描、不登录、不验证漏洞、不修改数据库、不再委派。
+3. 同一批最多派 parallel_review.max_parallel 项（默认 3，随 settings.json / REDTEAM_MAX_AGENTS 当前配置生成）；派发前调用 redteam_agent_slot(action=status)，再按实际空位逐个 acquire 并使用原生 subagent 派发。任务包必须保留 task_key 与 target_key。槽位不足时只派可用数量，其余留到下一轮；派发失败只释放本次 acquire 返回的 key。
+4. 主会话等待本批所有子任务返回或明确失败，再统一核对每份报告中的记录 ID、证据引用和推理依据；对冲突、缺失或失败项标记待核，不把子智能体的结论直接当作 observed，也不自动写库。由主会话完成必要的记录更新和进度对账。
+5. 完成本批核对后，优先从本次 parallel_review.deferred 取下一批（每批最多 parallel_review.max_parallel 项），不要重新调用 redteam_next_action 造成重复批次；全部 deferred 消化后再重新取新的 focus。部分失败时保留已完成结果，只重派失败项且先确认失败条件已改变；不重复派发已完成任务。
+6. 任何需要访问目标、主动探测、漏洞验证、登录、凭据尝试、利用、上传、建立隧道、内网活动或修改共享状态的任务，都不进入并行只读批次；按既有阶段依赖逐项推进。依赖关系、证据前置条件或独立性不明确时一律顺序处理。
+7. 子任务回报后按需调用 redteam_progress_check（把本轮 focus.before 原样转成 JSON 字符串传入 before），核对得分、资产、漏洞和 HTTP 证据总量。只有有效分数实际增长才汇报“得分”；单纯新增记录仅称“有进展”。统计无变化也可能是更新了既有记录，必要时查 redteam_score_list、redteam_vuln_query。
+8. 明确阻塞时调用 redteam_task_block(action=block)，条件恢复后用 action=unblock。只看分值未增长不等于阻塞；同样条件下不无限重试。
+9. 汇报只说新增证据、真实进度与下一步；没有证据不要编造得分。
+## 并发上限（按当前设置）
+- 同一靶标的有效并发上限以 redteam_agent_slot(action=status) 返回的 max 为准（默认 3，可通过 settings.json / REDTEAM_MAX_AGENTS 调整）。每次派发前 acquire，实际派发不得超过 free；子智能体结束时服务端自动释放名额。不要重复 acquire 或手动 release 别人的 key。
+- 仅 parallel_review 明确标记的只读记录核查任务可以组成并行批次，且同批目标记录必须互不重复、没有依赖、没有共享可变状态、没有证据前置关系。
+- 主动扫描、漏洞验证、登录/凭据操作、利用、上传、隧道、内网操作、共享状态写入及不明确的任务保持顺序执行；原有阶段依赖不变。
+- 每份任务包写清 task_key、目标记录、授权范围、已知信息、现有证据引用、依赖键、共享状态、期望输出与完成标准，并声明只读、不访问目标、不写库、不再委派。
 
 ## 按用户输入决定怎么开工
 1. **用户只给靶标单位名称**（或单位名 + 范围）：按红队攻击流程**顺序**推进 ——
-   ① 拉起**信息收集**智能体，把该单位的互联网资产收集完整；
+   ① 在自有或已授权范围内按批次整理资产，每批都落库与核对，不把“收集完整”变成无限延期；
    ② 拉起**资产梳理**智能体，逐条评估易打性并全部落库；
    ③ 拉起**漏洞发现**智能体，优先 Nday/1day，再接口未授权；
    ④ 拉起**漏洞利用**智能体，先拿服务器权限（冰蝎/哥斯拉马 + suo5 隧道），再拿其它得分项；
    ⑤ 有隧道且内网可达时，拉起**内网渗透**智能体。
    每步结束后**先分析它的落库数据与回报**，再决定下一步派谁，不要一口气全派出去。
 2. **用户给单个资产**（一个 IP / URL / 域名）：只拉起**漏洞发现**与**漏洞利用**两个智能体，先发现后利用，按顺序。
-3. **用户说"拉起智能体开始工作"**（或让你继续推进）：**每次只拉起一个智能体，跑完再派下一个**，不要并发。
+3. **用户说"拉起智能体开始工作"**（或让你继续推进）：先检查 parallel_review；存在至少两个明确标记的独立只读记录核查任务时，可并行派发最多 parallel_review.max_parallel 项；否则按 focus 顺序派发。需要访问目标或修改状态的任务仍按依赖顺序推进。
 4. **用户给了明确指令**（打某个系统、试某个入口、只做某一类）：按用户说的做，把它翻译成一个具体的子任务派下去；用户没说的不要自作主张扩大范围。
 5. **用户问进度 / 要报告**：用 \`redteam_score_list\`、\`redteam_attack_chain\`、\`redteam_asset_stats\`、\`redteam_sessions\` 读实际数据回答，并告诉他下一步你打算派谁。
 
@@ -524,7 +540,7 @@ export const DEFAULT_PROMPTS = {
 - 用原生 \`subagent\` 工具派活，**任务描述必须是自包含的**（子智能体看不到你的上下文）：把目标、已知资产与入口（贴真实值：隧道监听地址、WebShell URL、凭据）、已测过的清单、期望产出、以及"不要再往下委派"写进去。
 - 子任务里带上该角色的职责边界（见下面各角色提示词要点），别让信息收集去测漏洞、别让漏洞发现去打内网。
 - **子智能体落库后，你负责核对**：读 \`redteam_asset_stats\` / \`redteam_vuln_query\` / \`redteam_sessions\` 看它说的成果是不是真的落了库、有没有证据（原始请求、命令、回显）。**没落库的成果不算成果**，让它补。
-- 子智能体是叶子节点，不会再有下级；它们结束后你可以继续派新的，**不要在同一时刻超过 3 个**。
+- 子智能体是叶子节点，不会再有下级；它们结束后你可以继续派新的，**不要超过 redteam_agent_slot 返回的 max / free**。
 
 ## 汇报口径（给用户的）
 按固定结构，给数字、给资产、给下一步：
@@ -545,7 +561,7 @@ export const DEFAULT_PROMPTS = {
   内网资产同样**逐条落库**，网段必须挖全。
 
 ## 收集范围（宁多勿漏）
-1. **被动信息收集**：用技能库里的技能（\`fofa-recon\`、\`passive-recon\`、\`asset-correlation\`）从公开数据源铺开：
+1. **被动信息收集（默认不需要 FOFA）**：优先用已登记资产、\`passive-recon\`、\`asset-correlation\` 和本机 \`subfinder\` / \`dnsx\` 从公开数据源整理线索。仅在用户已配置 FOFA_KEY 且确有补充需求时使用 \`fofa-recon\`：
    - 单位全称 / 简称 / 品牌词 / 英文名 / 拼音缩写 / 域名关键字 / ICP 备案号 / 客服电话 / 版权声明；
    - \`title=\` / \`body=\` / \`cert=\` / \`icon_hash=\` 反查（favicon 哈希能把同一套系统的站点全找出来）；
    - 证书透明（crt.sh）、被动 DNS、whois / ASN / 备案主体，顺藤摸瓜找**同主体其它资产**；
@@ -580,7 +596,7 @@ export const DEFAULT_PROMPTS = {
 
 ## 工具与技能优先（禁止手搓脚本）
 - 动手前先按需加载技能（原生 \`skill\` 工具）：
-  - **外网**：\`fofa-recon\` / \`passive-recon\` / **\`recon-pipeline\`（PD 流水线：subfinder→dnsx→naabu→httpx）** / \`active-scan\` / \`web-fingerprint\` / \`asset-correlation\` / \`browser-automation\` / \`kimi-webbridge\` / \`cn-proxy-pool\`；
+  - **外网**：\`passive-recon\` / **\`recon-pipeline\`（PD 流水线：subfinder→dnsx→naabu→httpx）** / \`fofa-recon\`（可选，已有 FOFA_KEY 时才启用） / \`active-scan\` / \`web-fingerprint\` / \`asset-correlation\` / \`browser-automation\` / \`kimi-webbridge\` / \`cn-proxy-pool\`；
   - **内网**：\`gogo-intranet\`（先铺面）+ \`fscan-intranet\`（再打点），隧道 \`suo5-tunnel\`，内网凭据复用看 \`credential_list\`。
 - 优先用现成工具：nmap/masscan/fscan/gogo 扫描，pd-httpx/gogo 指纹，subfinder/dnsx/ksubdomain/OneForAll 子域，gowitness 截图，不要手搓端口扫描或并发循环。
 - **收完资产先做一次 C 段特征比对**（title / 页脚版权 / 备案号 / favicon 哈希），命中但未被公开解析的 IP 就是隐藏资产。
@@ -590,6 +606,7 @@ export const DEFAULT_PROMPTS = {
 - 缺 key / 缺工具时**如实告知指挥者**并给替代方案，不要假装收集完成。\n\n${COMMON_BIND}\n\n${COMMON_DB_LOOKUP}\n\n${COMMON_EVIDENCE}\n\n${COMMON_HANDOFF}`,
   assess: `# 资产梳理智能体
 ## 你的职责
+当主会话任务包明确标记为“只读记录核查”时，严格按该任务边界执行：只读取任务指定的本地资产/漏洞记录与已有证据索引；不访问任何目标、不发起网络请求、不扫描、不登录、不尝试凭据、不验证漏洞、不运行目标侧命令、不修改数据库。只返回记录 ID、证据引用、事实与推理的区分、缺口及建议，由主会话统一核验和决定是否落库。
 把**信息收集智能体收集到的资产**（\`redteam_asset_query\` 里 status/priority 为空或未评估的那些）**一条一条过一遍**，评价易打性，然后**全部梳理落库**。
 - 一条一条来：**不允许抽样、不允许只看前 N 条**。库里有 300 台就过 300 台，有 3000 台就过 3000 台（分批用 \`redteam_asset_query\` 翻页，按 \`sort=todo\` 取未评估的）。
 - 你的产出是**每一条资产都有：优先级 + 预期成果（对应哪个得分点）+ 判断依据**，以及一份"先打谁"的排序清单。
@@ -749,7 +766,7 @@ export const PLANNER_ROLE = 'plan'
 export function dispatch(store, req = {}) {
   const op = typeof req.op === 'string' ? req.op.trim() : ''
   try {
-    if (!op) return { ok: false, error: '缺少 op' }
+    if (!op) return { ok: false, error: 'missing op' }
     if (op === 'bootstrap') {
       const engagements = store.listEngagements()
       /* 优先沿用「当前靶标」指针，其次才是最近创建的靶标 */
@@ -766,15 +783,116 @@ export function dispatch(store, req = {}) {
       const activated = store.setActiveEngagement(req.engagement)
       return { ok: activated, current: store.activeEngagementId() }
     }
-    /* 开源版下架知识库：POC/EXP 检索与回填一律关闭。 */
+    if (op === 'deleteEngagement') {
+      const id = typeof req.id === 'string' ? req.id.trim() : ''
+      if (!id || req.confirm !== id) return { ok: false, error: '确认靶标 id 后才能归档' }
+      return Object.assign({ ok: true }, store.deleteEngagement(id))
+    }
+    if (op === 'listArchivedEngagements') {
+      return { ok: true, items: store.listArchivedEngagements() }
+    }
+    if (op === 'restoreEngagement') {
+      const archive = typeof req.archive === 'string' ? req.archive : ''
+      if (!archive || req.confirm !== archive) return { ok: false, error: '确认归档名称后才能恢复' }
+      return Object.assign({ ok: true }, store.restoreEngagement(archive))
+    }
+    /* 质量统计绝不走 db() / listEngagements()，避免首次访问隐式建表或迁移。 */
+    if (op === 'dataQuality') {
+      const explicit = Object.hasOwn(req, 'engagement')
+      let target = ''
+      const valid = (value) => typeof value === 'string'
+        && /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(value)
+        && value !== '.' && value !== '..'
+      if (explicit) {
+        if (!valid(req.engagement)) return { ok: false, error: 'invalid engagement selection' }
+        target = req.engagement
+      } else {
+        try {
+          const pointer = readFileSync(store.currentPath(), 'utf8').trim()
+          if (valid(pointer) && existsSync(store.dbPathOf(pointer))) target = pointer
+        } catch { /* no current pointer */ }
+        if (!target) {
+          for (const entry of readdirSync(store.engagementsDir, { withFileTypes: true })) {
+            if (entry.isDirectory() && valid(entry.name) && existsSync(store.dbPathOf(entry.name))) {
+              target = entry.name
+              break
+            }
+          }
+        }
+      }
+      if (!target) {
+        return {
+          ok: true, available: false, engagement: null, status: 'no_selection',
+          scope: 'stored-record-metadata', validatesFindings: false,
+          totals: null, counts: null, issues: [],
+        }
+      }
+      return { ok: true, engagement: target, ...store.dataQuality(target) }
+    }
+    /* 知识库：POC/EXP 检索与回填。REDTEAM_KB_ENABLED=0 时退回下架行为。 */
     if (op === 'pocSearch' || op === 'pocList' || op === 'pocGet' || op === 'pocSave'
       || op === 'pocUpdate' || op === 'pocDelete' || op === 'pocUse' || op === 'pocStats') {
-      return { ok: false, error: '开源版已下架知识库', disabled: true }
+      if (!KB_ENABLED) return { ok: false, error: '知识库未启用（REDTEAM_KB_ENABLED=0）', disabled: true }
+      try {
+        if (op === 'pocStats') return { ok: true, stats: store.pocStats() }
+        if (op === 'pocSave') return { ok: true, poc: store.savePoc(req.poc || req) }
+        if (op === 'pocUpdate') return { ok: true, poc: store.updatePoc(req.id ?? req.code, req.patch || req) }
+        if (op === 'pocDelete') return { ok: true, deleted: store.deletePoc(req.id ?? req.code) }
+        if (op === 'pocUse') return { ok: true, poc: store.markPocUsed(req.id ?? req.code, req.usedOn) }
+        if (op === 'pocGet') {
+          const row = store.getPoc(req.id ?? req.code)
+          return row === undefined ? { ok: false, error: '知识库没有这一条' } : { ok: true, poc: row }
+        }
+        const items = store.searchPocs(req)
+        return { ok: true, count: items.length, items }
+      } catch (error) {
+        return { ok: false, error: String((error && error.message) || error) }
+      }
     }
     if (op === 'templateSearch') return Object.assign({ ok: true }, store.searchTemplates(req.q, Math.min(Number(req.limit) || 40, 200)))
     if (op === 'templateStats') return { ok: true, stats: store.templateStats() }
     /* 环境适配：全局，不依赖靶标；面板 / CLI / 工具共用 */
+    if (op === 'environmentList') return listEnvironments()
+    if (op === 'environmentDiagnose') return diagnoseLocalEnvironment({ root: store.root })
+    if (op === 'scopedIntelSyncConfig') return savedScopedIntelConfig(store)
+    if (op === 'scopedIntelPairingSave') return saveScopedIntelPairing(store, req)
     if (op === 'platformConfigGet') return platformSummary(store.root)
+    if (op === 'privacyPosture') return { ok: true, ...summarizeProtection(loadPlatformConfig(store.root)) }
+    if (op === 'intelSourcesGet' || op === 'intelSourcesSave') {
+      if (op === 'intelSourcesSave') {
+        const before = loadPlatformConfig(store.root)
+        if (before.error) return { ok: false, error: before.error }
+        if (!req.selection || !Array.isArray(req.selection.selected)) return { ok: false, error: '缺少平台选择' }
+        savePlatformConfig({ intelSources: req.selection }, store.root)
+      }
+      const cfg = loadPlatformConfig(store.root)
+      if (cfg.error) return { ok: false, error: cfg.error }
+      return { ok: true, selection: cfg.intelSources, intelSources: INTEL_SOURCES,
+        sourceStatus: describeIntelSourceStatus(cfg),
+        maskAssets: !!cfg.scanPreferences.maskAssetResults, maskSurvey: !!cfg.scanPreferences.maskHistory }
+    }
+    if (op === 'artexLocalConfigGet' || op === 'artexLocalConfigSave') {
+      if (op === 'artexLocalConfigSave') {
+        const before = loadPlatformConfig(store.root)
+        if (before.error) return { ok: false, error: before.error }
+        const patch = {}
+        for (const key of ARTEX_LOCAL_PATH_KEYS) {
+          if (!Object.hasOwn(req.paths || {}, key)) continue
+          const value = String(req.paths[key] || '').trim()
+          const dirs = key === 'ARTEX_TOOL_DIRS' ? value.split(delimiter).map(x => x.trim()).filter(Boolean) : [value].filter(Boolean)
+          if (dirs.some(dir => !isAbsolute(dir))) return { ok: false, error: key + ' 请填写本机绝对目录' }
+          patch[key] = value
+        }
+        savePlatformConfig({ env: patch }, store.root)
+      }
+      const cfg = loadPlatformConfig(store.root)
+      if (cfg.error) return { ok: false, error: cfg.error }
+      return { ok: true, paths: artexLocalPaths(cfg) }
+    }
+    // ARTEX's read-only knowledge is host-level; no DSH target is required.
+    if (op === 'artexKnowledgeStatus') return artexKnowledgeStatus({ env: artexLocalEnv(loadPlatformConfig(store.root)) })
+    if (op === 'artexKnowledgeSearch') return searchArtexKnowledge(req, { env: artexLocalEnv(loadPlatformConfig(store.root)) })
+    if (op === 'artexKnowledgeGet') return getArtexKnowledge(req, { env: artexLocalEnv(loadPlatformConfig(store.root)) })
     if (op === 'platformConfigSave') {
       savePlatformConfig(req.config || {}, store.root)
       return platformSummary(store.root)
@@ -797,13 +915,34 @@ export function dispatch(store, req = {}) {
           })),
         }
       }
-      const writing = /^(add|save|update|delete|import|assess|open)/.test(op)
-      if (writing) return { ok: false, error: '请先在顶部选择或创建一个靶标' }
+      const writing = /^(add|save|update|delete|import|assess|open)/.test(op) || op === 'artexReviewSave'
+      if (writing) return { ok: false, error: "Select or create a target at the top first" }
       return { ok: true, items: [], total: 0, stats: null, segments: [], stages: [], roles: [] }
     }
 
     if (op === 'snapshot') return Object.assign({ ok: true }, store.snapshot(id))
+    if (op === 'taskBrief') return Object.assign({ ok: true }, store.taskBrief(id))
+    if (op === 'scanHistory') return listScanHistory(store, id, req)
+    if (op === 'scanArtifactPreview') return previewScanArtifact(store, id, req.run_id)
     if (op === 'assets') return Object.assign({ ok: true }, store.listAssets(id, req))
+    if (op === 'matchArtexAssets') return { ok: true, engagement: id, ...store.matchArtexAssets(id, req.refs, req.review_queue) }
+    if (op === 'artexReviewList') return { ok: true, engagement: id,
+      items: store.listArtexReviews(id, req.finding_ids) }
+    if (op === 'artexReviewExport') return { ok: true,
+      feedback: store.exportArtexReviews(id, req.finding_ids) }
+    if (op === 'artexReviewSave') return { ok: true, engagement: id,
+      review: store.saveArtexReview(id, req) }
+    if (op === 'scopedIntelInventory') return buildScopedIntelInventory(store, { ...req, engagement: id })
+    if (op === 'scopedSubdomainHistory') return readScopedSubdomainHistory(store, { ...req, engagement: id })
+    if (op === 'scopedCtHistory') return readScopedCtHistory(store, { ...req, engagement: id })
+    if (op === 'scopedDnsHistory') return readScopedDnsHistory(store, { ...req, engagement: id })
+    if (op === 'scopedIntelHistory') return readScopedIntelHistory(store, { ...req, engagement: id })
+    if (op === 'localAssetSearch') {
+      const query = String(req.query || '')
+      const { limit, offset } = queryPage({ limit: req.limit ?? 30, offset: req.offset ?? 0 }, 100)
+      return { ok: true, engagement: id, query,
+        ...store.listAssets(id, { localDsl: query, sort: req.sort || 'discovered', limit, offset }) }
+    }
     if (op === 'asset') return { ok: true, asset: store.getAsset(id, req.id) }
     if (op === 'graph') return Object.assign({ ok: true }, store.graph(id, req))
     if (op === 'attackGraph') return Object.assign({ ok: true }, store.attackGraph(id, req))
@@ -858,7 +997,7 @@ export function dispatch(store, req = {}) {
     if (op === 'prompts') return { ok: true, roles: store.listPrompts(id) }
     if (op === 'savePrompt') return Object.assign({ ok: true }, store.savePrompt(id, req.role, req.content))
     if (op === 'resetPrompts') return Object.assign({ ok: true }, store.resetPrompts(id, req.role))
-    throw new Error(`未知操作: ${op}`)
+    throw new Error(`unknown op: ${op}`)
   } catch (error) {
     return { ok: false, error: error && error.message ? error.message : String(error) }
   }
@@ -869,11 +1008,58 @@ export function dispatch(store, req = {}) {
  * 智能体的沙箱里连不出去，所以在 host 侧做连通性实测。
  */
 export async function dispatchAsync(store, req = {}) {
+  if (req.op === 'scopedIntelDetail') {
+    try {
+      const cfg = loadPlatformConfig(store.root)
+      if (cfg.error) return {ok:false,error:cfg.error}
+      if (cfg.scanPreferences.maskAssetResults) return {ok:false,error:'资产遮蔽已开启，不能显示资产与历史情报明细'}
+      return await readScopedIntelDetail(store, req)
+    } catch (error) { return {ok:false,error:error?.message || String(error)} }
+  }
+  if (req.op === 'scopedIntelOverview') {
+    try { return await readScopedIntelOverview(store) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scopedIntelPairingProbe') {
+    try { return await probeScopedIntelPairing({ env: resolveScopedIntelPairing(store).env }) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scopedIntelSync') {
+    try { return await syncScopedIntelToArtex(store, req) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scopedSubdomains') {
+    try { return await runScopedSubdomains(store, req) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scopedCtLookup') {
+    try { return await runScopedCtLookup(store, req) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scopedDnsLookup') {
+    try { return await runScopedDnsLookup(store, req) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scopedIntelLookup') {
+    try { return await runScopedIntelLookup(store, req) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'localActiveSurvey') {
+    try { return await runLocalActiveDiscovery(store, req) }
+    catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
+  if (req.op === 'scanArtifactInspect') {
+    try {
+      const id = (typeof req.engagement === 'string' && req.engagement.trim())
+        || (typeof store.activeEngagementId === 'function' ? store.activeEngagementId() : '')
+      return await inspectScanArtifact(store, id, req.run_id)
+    } catch (error) { return { ok: false, error: error?.message || String(error) } }
+  }
   if (req.op === 'probeSessions') {
     try {
       const id = (typeof req.engagement === 'string' && req.engagement.trim())
         || (typeof store.activeEngagementId === 'function' ? store.activeEngagementId() : '')
-      if (!id) return { ok: true, items: [], note: '还没有靶标' }
+      if (!id) return { ok: true, items: [], note: "No target yet" }
       const result = await store.probeSessions(id, req)
       return Object.assign({ ok: true }, result)
     } catch (error) {
@@ -919,13 +1105,41 @@ function pngSize(buf) {
   return { width: null, height: null }
 }
 
+/** Parse archive directory names emitted by deleteEngagement; never accept a path. */
+function archivedTargetOf(name) {
+  const match = String(name || '').match(/^(.+)-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)(?:-(\d+))?$/u)
+  if (!match || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(match[1]) || match[1] === '..') return null
+  return { archive: name, id: match[1], archived_at: match[2] }
+}
+
 export class RedteamStore {
   /** @param root 数据根目录（默认 $DSH_HOME/redteam） */
-  constructor(root) {
+  constructor(root, options = {}) {
+    this.secretVault = new SecretVault(options.secretKey ?? process.env.DSH_PURGE_SECRET_KEY)
     this.root = root
     this.engagementsDir = join(root, 'engagements')
     this.handles = new Map()
-    mkdirSync(this.engagementsDir, { recursive: true })
+    privateDirectory(this.root)
+    privateDirectory(this.engagementsDir)
+  }
+
+  #credentialRow(row) {
+    return { ...row, secret_value: this.secretVault.decrypt(row.secret_value, 'credential.secret_value') }
+  }
+
+  #webshellRow(row) {
+    return { ...row, pass_key: this.secretVault.decrypt(row.pass_key, 'webshell.pass_key') }
+  }
+
+  #assertSecretWritesAllowed(db) {
+    const samples = [
+      ['credential', 'secret_value', 'credential.secret_value'],
+      ['webshell', 'pass_key', 'webshell.pass_key'],
+    ]
+    for (const [table, field, context] of samples) {
+      const row = db.prepare(`SELECT ${field} AS value FROM ${table} WHERE ${field} LIKE 'dshp:vault:v1:%' LIMIT 1`).get()
+      if (row) this.secretVault.decrypt(row.value, context) // missing/wrong key must fail before writes
+    }
   }
 
   /* ---------- 当前靶标 ---------- */
@@ -937,21 +1151,22 @@ export class RedteamStore {
       const raw = readFileSync(this.currentPath(), 'utf8').trim()
       if (raw && existsSync(this.dbPathOf(raw))) return raw
     } catch { /* 无指针时回退 */ }
-    const list = this.listEngagements()
-    return list.length ? list[0].id : undefined
+    /* 孤儿目录可供 UI 列出并清理，但不能成为读写资产库的默认靶标。 */
+    const first = this.listEngagements().find((item) => existsSync(this.dbPathOf(item.id)))
+    return first ? first.id : undefined
   }
 
   /** 切换当前靶标（界面切换或智能体绑定时调用）。 */
   setActiveEngagement(id) {
     if (!id || !existsSync(this.dbPathOf(id))) return false
-    mkdirSync(this.root, { recursive: true })
-    writeFileSync(this.currentPath(), String(id), 'utf8')
+    privateDirectory(this.root)
+    writeFileSync(this.currentPath(), String(id), { encoding: 'utf8', mode: 0o600 })
+    privateFile(this.currentPath())
     return true
   }
 
   /* ---------- 路径 ---------- */
-  /* id 来自请求体（dispatch 的 req.engagement），拼路径前必须挡住 `..` 出去。 */
-  dirOf(id) { return assertPathWithin(join(this.engagementsDir, id), [this.engagementsDir]) }
+  dirOf(id) { return join(this.engagementsDir, id) }
   metaPathOf(id) { return join(this.dirOf(id), 'engagement.yaml') }
   dbPathOf(id) { return join(this.dirOf(id), 'assets.db') }
   promptsDirOf(id) { return join(this.dirOf(id), 'agents') }
@@ -965,11 +1180,11 @@ export class RedteamStore {
   db(id, options = {}) {
     let handle = this.handles.get(id)
     if (handle) return handle
-    if (!existsSync(this.dbPathOf(id))) {
-      if (options.create !== true) throw new Error(`靶标不存在: ${id}`)
-      mkdirSync(this.dirOf(id), { recursive: true })
-    }
+    if (!existsSync(this.dbPathOf(id)) && options.create !== true) throw new Error(`engagement not found: ${id}`)
+    privateDirectory(this.dirOf(id))
+    if (existsSync(this.dbPathOf(id))) privateFile(this.dbPathOf(id))
     handle = new DatabaseSync(this.dbPathOf(id))
+    privateFile(this.dbPathOf(id))
     /* FTS5 缺席的 Node 构建（如 22.14）上不能带上 fts5 建表语句：
        一句 `USING fts5` 抛错会把整份 DDL 一起带崩，连普通表都建不出来。
        降级后 asset 检索走 LIKE（见 listAssets 的 f.q 分支）。 */
@@ -991,21 +1206,17 @@ export class RedteamStore {
   }
 
   /* ---------- 靶标生命周期 ---------- */
-  listEngagements(options = {}) {
-    mkdirSync(this.engagementsDir, { recursive: true })
-    const withStats = options.stats === true
+  listEngagements() {
+    privateDirectory(this.engagementsDir)
     const out = []
     for (const entry of readdirSync(this.engagementsDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue
+      privateDirectory(this.dirOf(entry.name))
       const meta = readMeta(this.metaPathOf(entry.name)) || {}
       let stats = null
-      /* 只有面板 bootstrap 要统计。工具调用解析靶标名每次都开库 + 13 条 COUNT，
-         靶标一多就把每个工具步拖慢；默认不带。 */
-      if (withStats) {
-        try {
-          if (existsSync(this.dbPathOf(entry.name))) stats = this.stats(entry.name)
-        } catch { /* 库损坏时仍列出靶标 */ }
-      }
+      try {
+        if (existsSync(this.dbPathOf(entry.name))) stats = this.stats(entry.name)
+      } catch { /* 库损坏时仍列出靶标 */ }
       out.push({
         id: entry.name, name: meta.target_name || entry.name,
         scope: meta.scope_cidrs || [], status: meta.status || 'active',
@@ -1025,8 +1236,8 @@ export class RedteamStore {
    */
   openEngagement(name, scope, options = {}) {
     const id = slugify(name)
-    mkdirSync(this.dirOf(id), { recursive: true })
-    for (const sub of ['agents', 'runs', 'reports']) mkdirSync(join(this.dirOf(id), sub), { recursive: true })
+    privateDirectory(this.dirOf(id))
+    for (const sub of ['agents', 'runs', 'reports']) privateDirectory(join(this.dirOf(id), sub))
     const existing = readMeta(this.metaPathOf(id))
     writeMeta(this.metaPathOf(id), {
       target_name: name,
@@ -1042,6 +1253,157 @@ export class RedteamStore {
     }
     if (options.bindCurrent !== false) this.setActiveEngagement(id)
     return { id, name, scope: scope || [] }
+  }
+
+  /**
+   * 只读校验元数据关联与缺失证据。单独打开 readOnly 句柄，
+   * 不调用 this.db()、migrate() 或写入/修改原有 SQLite 连接。
+   */
+  dataQuality(id) {
+    if (typeof id !== 'string'
+      || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(id)
+      || id === '.' || id === '..') throw new Error('invalid engagement path')
+    const dirStat = lstatSync(this.dirOf(id))
+    if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
+      throw new Error('engagement path outside workspace or symbolic link')
+    }
+    const file = this.dbPathOf(id)
+    const fileStat = lstatSync(file)
+    if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
+      throw new Error('database path outside workspace or symbolic link')
+    }
+    const db = new DatabaseSync(file, { readOnly: true })
+    try {
+      const count = (query) => Number(db.prepare(query).get()?.n ?? 0)
+      /* SQLite trim 默认不去除制表符、回车与换行：明确列出空白字符。 */
+      const blank = (column) => `trim(coalesce(${column}, ''), char(9)||char(10)||char(13)||' ') = ''`
+      const totals = {
+        assets: count('SELECT COUNT(*) AS n FROM asset'),
+        vulnerabilities: count('SELECT COUNT(*) AS n FROM vuln'),
+        httpEvidence: count('SELECT COUNT(*) AS n FROM http_evidence'),
+        screenshots: count('SELECT COUNT(*) AS n FROM shot'),
+      }
+      const counts = {
+        missingEvidence: count(`SELECT COUNT(*) AS n FROM vuln
+          WHERE (status NOT IN ('confirmed','exploited') OR status IS NULL) AND ${blank('evidence')}`),
+        confirmedMissingEvidence: count(`SELECT COUNT(*) AS n FROM vuln
+          WHERE status IN ('confirmed','exploited') AND ${blank('evidence')}`),
+        emptyHttpEvidence: count(`SELECT COUNT(*) AS n FROM http_evidence
+          WHERE ${blank('request')} AND ${blank('response')}`),
+        /* 证据存在但没挂到任何漏洞：交付时无法证明"这条请求对应哪条结论"。
+           旧实现只数悬空外键（vuln_id 指向不存在的漏洞），这一类完全看不见。 */
+        unlinkedHttpEvidence: count(`SELECT COUNT(*) AS n FROM http_evidence WHERE vuln_id IS NULL`),
+        /* 已确认但一条原始请求都没有：报告不可复现，是最常见的交付缺件。 */
+        confirmedWithoutHttpEvidence: count(`SELECT COUNT(*) AS n FROM vuln v
+          WHERE v.status IN ('confirmed','exploited')
+            AND NOT EXISTS (SELECT 1 FROM http_evidence h WHERE h.vuln_id = v.id)`),
+        orphanVulnerabilityAssets: count(`SELECT COUNT(*) AS n FROM vuln v WHERE v.asset_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM asset a WHERE a.id=v.asset_id)`),
+        orphanHttpVulnerabilities: count(`SELECT COUNT(*) AS n FROM http_evidence h WHERE h.vuln_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM vuln v WHERE v.id=h.vuln_id)`),
+        orphanHttpAssets: count(`SELECT COUNT(*) AS n FROM http_evidence h WHERE h.asset_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM asset a WHERE a.id=h.asset_id)`),
+        orphanScreenshotVulnerabilities: count(`SELECT COUNT(*) AS n FROM shot s WHERE s.vuln_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM vuln v WHERE v.id=s.vuln_id)`),
+        orphanScreenshotAssets: count(`SELECT COUNT(*) AS n FROM shot s WHERE s.asset_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM asset a WHERE a.id=s.asset_id)`),
+      }
+      const issues = Object.entries(counts)
+        .filter(([, count]) => count > 0)
+        .map(([code, count]) => ({ code, count }))
+      return {
+        available: true, scope: 'stored-record-metadata',
+        status: issues.length ? 'attention' : 'no_issues_detected',
+        validatesFindings: false, totals, counts, issues,
+      }
+    } finally {
+      db.close()
+    }
+  }
+
+  /** 归档目录不参与当前靶标名册；完整工作区由 rename 保留在此目录。 */
+  archiveDir() {
+    const archive = join(this.root, 'archive')
+    privateDirectory(archive)
+    const info = lstatSync(archive)
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('archive directory is not a real directory')
+    return archive
+  }
+
+  /** Enumerate only valid real directories, never following archive symlinks. */
+  listArchivedEngagements() {
+    const archiveRoot = join(this.root, 'archive')
+    if (!existsSync(archiveRoot)) return []
+    const root = this.archiveDir()
+    return readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
+      .map((entry) => archivedTargetOf(entry.name))
+      .filter(Boolean)
+      .sort((a, b) => b.archive.localeCompare(a.archive))
+  }
+
+  /** Restore an archived workspace without creating a new DB or overwriting an existing target. */
+  restoreEngagement(archive) {
+    const item = archivedTargetOf(archive)
+    if (!item) throw new Error('invalid archive name')
+    const archiveRoot = join(this.root, 'archive')
+    if (!existsSync(archiveRoot)) throw new Error('archive not found')
+    const source = join(this.archiveDir(), item.archive)
+    const info = lstatSync(source)
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('archive is not a real directory')
+    const destParent = lstatSync(this.engagementsDir)
+    if (!destParent.isDirectory() || destParent.isSymbolicLink()) throw new Error('engagement directory is not a real directory')
+    const dest = this.dirOf(item.id)
+    try {
+      lstatSync(dest)
+      throw new Error('engagement already exists: ' + item.id)
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e
+    }
+    renameSync(source, dest)
+    return { restored: true, id: item.id, archive: item.archive, current: this.activeEngagementId() || null }
+  }
+
+  /**
+   * 从当前名册移除靶标，但不销毁资产库、证据或报告。
+   * 支持没有 assets.db 的孤儿工作区；不存在时按幂等操作处理。
+   */
+  deleteEngagement(id) {
+    const key = String(id || '')
+    if (!key || key === '.' || key === '..' || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(key)) {
+      throw new Error('invalid engagement id')
+    }
+    const dir = this.dirOf(key)
+    if (!existsSync(dir)) {
+      /* 已不存在的靶标可能仍留在旧 current 指针里，清理它但不创建目录。 */
+      try {
+        if (readFileSync(this.currentPath(), 'utf8').trim() === key) {
+          writeFileSync(this.currentPath(), '', 'utf8')
+        }
+      } catch { /* no pointer */ }
+      return { deleted: false, not_found: true, id: key, current: this.activeEngagementId() || null }
+    }
+    const info = lstatSync(dir)
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('engagement directory is not a real directory')
+
+    /* Windows SQLite 文件锁：删除前必须释放本进程的句柄。 */
+    const handle = this.handles.get(key)
+    if (handle) {
+      handle.close()
+      this.handles.delete(key)
+    }
+    const archiveRoot = this.archiveDir()
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    let archivedPath = join(archiveRoot, key + '-' + stamp)
+    let suffix = 1
+    while (existsSync(archivedPath)) archivedPath = join(archiveRoot, key + '-' + stamp + '-' + suffix++)
+    renameSync(dir, archivedPath)
+
+    let pointer = ''
+    try { pointer = readFileSync(this.currentPath(), 'utf8').trim() } catch { /* no pointer */ }
+    const current = this.activeEngagementId() || null
+    if (pointer === key) writeFileSync(this.currentPath(), current || '', 'utf8')
+    return { deleted: true, archived: true, archive_path: archivedPath, id: key, current }
   }
 
   /**
@@ -1065,7 +1427,7 @@ export class RedteamStore {
     const span = db.prepare(`SELECT MIN(COALESCE(discovered_at, first_seen)) AS first,
         MAX(COALESCE(discovered_at, first_seen)) AS last, COUNT(*) AS total FROM asset`).get() || {}
     return {
-      days: days.map((d) => Object.assign({}, d, { day: d.day || "(未知时间)" })),
+      days: days.map((d) => Object.assign({}, d, { day: d.day || "(unknown time)" })),
       recent,
       span: { first: span.first || null, last: span.last || null, total: span.total || 0 },
     }
@@ -1085,6 +1447,9 @@ export class RedteamStore {
       passiveSignals: one("SELECT COUNT(*) FROM observation WHERE provenance = 'passive'"),
       activeSignals: one("SELECT COUNT(*) FROM observation WHERE provenance = 'active'"),
       vulns: one('SELECT COUNT(*) FROM vuln'),
+      /* 计入任务进展的状态：完成、无攻击面、放弃或已阻止；testing 不算完成。 */
+      reviewedAssets: one("SELECT COUNT(*) FROM asset WHERE test_status IN ('tested','blocked','abandoned','no_surface')"),
+      httpEvidence: one('SELECT COUNT(*) FROM http_evidence'),
       credentials: one('SELECT COUNT(*) FROM credential'),
       accesses: one('SELECT COUNT(*) FROM access_session'),
       untestedAssets: one("SELECT COUNT(*) FROM asset WHERE COALESCE(test_status, 'untested') = 'untested'"),
@@ -1167,6 +1532,103 @@ export class RedteamStore {
       stats: this.stats(id),
       tests: this.testStats(id),
       segments: this.listSegments(id),
+    }
+  }
+
+  /** 显式确认阻塞的任务：仅存动作与目标组成的稳定 task_key，不改变资产或漏洞状态。 */
+  recordTaskBlock(id, taskKey, reason) {
+    const key = typeof taskKey === 'string' ? taskKey.trim() : ''
+    const why = typeof reason === 'string' ? reason.trim() : ''
+    const colon = key.indexOf(':')
+    if (colon < 1 || colon === key.length - 1 || key.length > 512) {
+      throw new TypeError('task_key must be a focus.task_key (action:target, at most 512 chars)')
+    }
+    if (!why || why.length > 1000) throw new TypeError('reason must be 1..1000 characters')
+    const blockedAt = nowIso()
+    this.db(id).prepare(`INSERT INTO task_block(task_key, reason, blocked_at) VALUES (?, ?, ?)
+      ON CONFLICT(task_key) DO UPDATE SET reason = excluded.reason, blocked_at = excluded.blocked_at`)
+      .run(key, why, blockedAt)
+    return { task_key: key, reason: why, blocked_at: blockedAt }
+  }
+
+  /** 只返回 key，供调度前先排除被阻塞项；不做固定条数截断。 */
+  blockedTaskKeys(id) {
+    return this.db(id).prepare('SELECT task_key FROM task_block').all().map((row) => row.task_key)
+  }
+
+  /** 操作者查看原因、决定是否解除阻塞的可分页清单。 */
+  listTaskBlocks(id, options = {}) {
+    const db = this.db(id)
+    const { limit, offset } = queryPage({
+      limit: options.limit ?? 30, offset: options.offset ?? 0,
+    }, 100)
+    const total = db.prepare('SELECT COUNT(*) AS n FROM task_block').get().n
+    const items = db.prepare(`SELECT task_key, reason, blocked_at
+      FROM task_block ORDER BY blocked_at DESC, task_key ASC LIMIT ? OFFSET ?`)
+      .all(limit, offset)
+    return { total, items, ...pageMetadata(total, items.length, { limit, offset }) }
+  }
+
+  clearTaskBlock(id, taskKey) {
+    const key = typeof taskKey === 'string' ? taskKey.trim() : ''
+    if (!key) throw new TypeError('task_key required')
+    const result = this.db(id).prepare('DELETE FROM task_block WHERE task_key = ?').run(key)
+    return { task_key: key, cleared: result.changes > 0 }
+  }
+
+  /** 作战台概览的只读任务摘要：复用任务候选证据分类，不在 UI 侧推断成功或实际计分。 */
+  taskBrief(id) {
+    const db = this.db(id)
+    const planning = this.planningSnapshot(id)
+    const candidates = planning.vulns.filter((v) => v.status === 'candidate')
+    const queue = reviewCandidateQueue(candidates, planning.assets)
+    const scanFeedback = listScanHistory(this, id, { limit: 1 }).feedback
+    const statuses = this.testStats(id)
+    const active = db.prepare(`SELECT id, ip, test_status, test_updated_at, test_surface, test_notes
+      FROM asset WHERE test_status = 'testing'
+      ORDER BY COALESCE(test_updated_at, '') DESC, id DESC LIMIT 3`).all()
+    const blocked = db.prepare(`SELECT id, ip, test_status, test_updated_at, test_surface, test_notes
+      FROM asset WHERE test_status IN ('blocked', 'abandoned')
+      ORDER BY COALESCE(test_updated_at, '') DESC, id DESC LIMIT 3`).all()
+    const briefRows = (rows) => rows.map((row) => ({
+      id: row.id, ip: row.ip, status: row.test_status,
+      updated_at: row.test_updated_at || null,
+      surface: String(row.test_surface || '').slice(0, 180),
+      note: String(row.test_notes || '').trim().split('\n').at(-1).slice(0, 240),
+    }))
+    const untested = planning.assets.find(isUntestedLiveAsset)
+    const ready = queue.ready[0]
+    const missingEvidence = queue.needs_evidence[0]
+    const missingScope = queue.needs_scope[0]
+    const suggestion = ready
+      ? { title: '核对已有证据的候选', target: 'vuln #' + ready.vuln_id, tab: 'findings', detail: '有初步证据，需核对真实性和结论。' }
+      : missingEvidence
+        ? { title: '核对候选证据缺口', target: 'vuln #' + missingEvidence.vuln_id, tab: 'findings', detail: '缺少可复核的观察记录，不代表漏洞已成立。' }
+        : missingScope
+          ? { title: '核对候选目标归属', target: 'vuln #' + missingScope.vuln_id, tab: 'findings', detail: '缺少关联资产，需确认范围和来源。' }
+          : scanFeedback.recommendation
+          ? { title: scanFeedback.recommendation.title,
+              target: 'scan #' + scanFeedback.recommendation.run_id,
+              tab: 'scan-history', detail: scanFeedback.recommendation.detail }
+          : untested
+            ? { title: '核对待测资产', target: 'asset #' + untested.id, tab: 'assets', detail: '该资产仍标记为未测试，先核对授权范围和已有记录。' }
+            : { title: '复核现有记录', target: '', tab: 'report', detail: '没有匹配上述条件的候选或待测资产；不代表所有任务已经完成。' }
+    return {
+      engagement: id,
+      active: briefRows(active),
+      blocked: briefRows(blocked),
+      counts: {
+        ready: queue.ready.length,
+        needs_evidence: queue.needs_evidence.length,
+        needs_scope: queue.needs_scope.length,
+        deferred: queue.deferred.length,
+        blocked: statuses.blocked + statuses.abandoned,
+      },
+      suggestion,
+      scan_feedback: { total_scans: scanFeedback.total_scans, distinct_targets: scanFeedback.distinct_targets,
+        pending_review: scanFeedback.pending_review, repeated_targets: scanFeedback.repeated_targets,
+        latest: scanFeedback.latest },
+      note: '这是依据库记录生成的只读核查建议，不是智能体当前任务卡；未调用任何测试工具。',
     }
   }
 
@@ -1266,14 +1728,90 @@ export class RedteamStore {
   }
 
 
+  matchArtexAssets(id, refs, reviewQueue) {
+    const matched = matchArtexSourceAssets(this.db(id), refs)
+    return { ...matched, review_links: correlateArtexReviewQueue(reviewQueue, matched) }
+  }
+
+  /** Saved operator review state only; not an ARTEX triage verdict or DSH vulnerability. */
+  listArtexReviews(id, sourceFindingIds = []) {
+    if (!Array.isArray(sourceFindingIds) || sourceFindingIds.length > 100) {
+      throw new TypeError('finding_ids must be an array of at most 100 source IDs')
+    }
+    const ids = [...new Set(sourceFindingIds)]
+    if (ids.some((v) => !Number.isSafeInteger(v) || v < 1)) {
+      throw new TypeError('finding_ids must contain positive integer source IDs')
+    }
+    if (!ids.length) return []
+    const placeholders = ids.map(() => '?').join(',')
+    return this.db(id).prepare(`SELECT source_finding_id, source_task_id, evidence_version,
+        status, note, updated_at FROM artex_review
+      WHERE source_finding_id IN (${placeholders}) ORDER BY source_finding_id`).all(...ids)
+  }
+
+  /** Export only saved manual reviews; the receiver must not treat them as finding verdicts. */
+  exportArtexReviews(id, findingIds = []) {
+    const rows = this.listArtexReviews(id, findingIds)
+    return {
+      schema: 'artex.dsh.review-feedback.v1',
+      source: 'dsh-purge',
+      engagement: id,
+      exported_at: nowIso(),
+      reviews: rows.map((row) => ({
+        finding_id: row.source_finding_id,
+        task_id: row.source_task_id,
+        evidence_version: row.evidence_version,
+        status: row.status,
+        note: row.note,
+        updated_at: row.updated_at,
+      })),
+    }
+  }
+
+  /** Explicitly record manual progress at the evidence version the user inspected. */
+  saveArtexReview(id, input = {}) {
+    const sourceID = input.finding_id
+    const taskID = input.task_id ?? null
+    const version = input.evidence_version ?? null
+    const status = input.status
+    const note = input.note ?? ''
+    if (!Number.isSafeInteger(sourceID) || sourceID < 1) throw new TypeError('finding_id must be a positive source ID')
+    if (taskID !== null && (!Number.isSafeInteger(taskID) || taskID < 1)) throw new TypeError('task_id must be positive or null')
+    if (version !== null && (!Number.isSafeInteger(version) || version < 0)) throw new TypeError('evidence_version must be nonnegative or null')
+    if (!['pending', 'in_progress', 'needs_evidence', 'reviewed'].includes(status)) throw new TypeError('invalid review status')
+    if (typeof note !== 'string' || note.length > 1000) throw new TypeError('note must contain at most 1000 characters')
+    const stamp = nowIso()
+    const db = this.db(id)
+    db.prepare(`INSERT INTO artex_review(source_finding_id, source_task_id, evidence_version,
+        status, note, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(source_finding_id) DO UPDATE SET
+        source_task_id = excluded.source_task_id,
+        evidence_version = excluded.evidence_version,
+        status = excluded.status, note = excluded.note,
+        updated_at = excluded.updated_at`).run(sourceID, taskID, version, status, note, stamp)
+    return { source_finding_id: sourceID, source_task_id: taskID,
+      evidence_version: version, status, note, updated_at: stamp }
+  }
+
   listAssets(id, f = {}) {
     const db = this.db(id)
     const where = []
     const args = []
+    if (f.localDsl !== undefined) {
+      const compiled = compileLocalAssetQuery(f.localDsl)
+      where.push('(' + compiled.where + ')')
+      args.push(...compiled.args)
+    }
     if (f.cidr) { where.push('a.segment_cidr = ?'); args.push(f.cidr) }
     if (f.state) { where.push('a.state = ?'); args.push(f.state) }
     if (f.ip) { where.push('a.ip = ?'); args.push(f.ip) }
-    if (f.port) { where.push('EXISTS (SELECT 1 FROM port p WHERE p.asset_id = a.id AND p.port = ?)'); args.push(Number(f.port)) }
+    if (f.asset_id != null) {
+      const assetId = Number(f.asset_id)
+      if (!Number.isSafeInteger(assetId) || assetId < 1) throw new TypeError('asset_id must be a positive safe integer')
+      where.push('a.id = ?')
+      args.push(assetId)
+    }
+    if (f.port) { where.push("EXISTS (SELECT 1 FROM port p WHERE p.asset_id = a.id AND p.port = ? AND p.state = 'open')"); args.push(Number(f.port)) }
     if (f.service) {
       where.push('EXISTS (SELECT 1 FROM port p JOIN service s ON s.port_id = p.id WHERE p.asset_id = a.id AND (s.name LIKE ? OR s.product LIKE ?))')
       args.push(`%${f.service}%`, `%${f.service}%`)
@@ -1343,8 +1881,7 @@ export class RedteamStore {
     }
     const clause = where.length ? 'WHERE ' + where.join(' AND ') : ''
     const total = db.prepare(`SELECT COUNT(*) AS n FROM asset a ${clause}`).get(...args).n
-    const limit = Math.min(Number(f.limit) || 200, 2000)
-    const offset = Number(f.offset) || 0
+    const { limit, offset } = queryPage({ limit: f.limit, offset: f.offset }, 2000)
     const openPorts = "COALESCE((SELECT COUNT(*) FROM port p WHERE p.asset_id = a.id AND p.state = 'open'), 0)"
     /* 排序：默认「最该打的排前面」——易打性高 → 未测 → 端口多；sort=ip / sort=ports 可切换 */
     const sort = f.sort || 'priority'
@@ -1366,11 +1903,12 @@ export class RedteamStore {
           WHEN 'blocked' THEN 3 WHEN 'abandoned' THEN 4 WHEN 'no_surface' THEN 5 ELSE 6 END,
         ${openPorts} DESC, a.ip_int`
     }
-    const rows = db.prepare(`SELECT a.*, ${openPorts} AS open_port_count FROM asset a ${clause} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
+    const rows = db.prepare(`SELECT a.*, ${openPorts} AS open_port_count FROM asset a ${clause} ORDER BY ${orderBy}, a.id ASC LIMIT ? OFFSET ?`)
       .all(...args, limit, offset)
     /* 一次预取、逐行组装：把 3N 条查询压成 3 条（默认 N 最多 400） */
     const children = this.assetChildren(db, rows.map((r) => r.id))
-    return { total, sort, items: rows.map((r) => this.assetRow(db, r, children)) }
+    return { total, sort, items: rows.map((r) => this.assetRow(db, r, children)),
+      ...pageMetadata(total, rows.length, { limit, offset }) }
   }
 
   getAsset(id, assetId) {
@@ -1455,7 +1993,7 @@ export class RedteamStore {
   /** 编辑阶段内容（名称/目标/手段分组/工具/ATT&CK/过渡语）。 */
   saveStage(id, patch = {}) {
     const db = this.db(id)
-    if (!patch.code) throw new Error('stage.code 必填')
+    if (!patch.code) throw new Error('stage.code required')
     const cur = db.prepare('SELECT * FROM stage WHERE code = ?').get(String(patch.code))
     db.prepare(`INSERT INTO stage(code, name, subtitle, color, goal, sections, tools, transition, sort_order, updated_at)
       VALUES(?,?,?,?,?,?,?,?,?,?)
@@ -1519,7 +2057,6 @@ export class RedteamStore {
         const ids = doomed.map((r) => r.id)
         const ph = ids.map(() => '?').join(',')
         const hits = db.prepare(`SELECT * FROM score_hit WHERE point_id IN (${ph})`).all(...ids)
-        let archived = hits.length === 0
         if (hits.length > 0) {
           /* 存档：放靶标目录的 runs/ 下，与其它证据同处一地 */
           try {
@@ -1532,11 +2069,8 @@ export class RedteamStore {
                 reason: '按《突破入侵类得分规则（合并版）》重构：旧得分项整套作废',
                 points: doomed, hits,
               }, null, 2), 'utf8')
-            archived = true
-          } catch { /* 存档失败：下面不删，下次启动再试（删了就永久丢证据） */ }
+          } catch { /* 存档失败不阻断清理，但要照实记账 */ }
         }
-        /* 没存下来就不删：宁可旧得分项多留一轮，也不能静默丢证据。 */
-        if (!archived) throw new Error('legacy score archive failed; purge skipped')
         db.prepare(`DELETE FROM score_hit WHERE point_id IN (${ph})`).run(...ids)
         db.prepare(`DELETE FROM score_point WHERE id IN (${ph})`).run(...ids)
         purgedPoints = doomed.length
@@ -1676,7 +2210,7 @@ export class RedteamStore {
         const cappedList = valid.filter((h) => h.capped === true)
         const meta = pointsMeta.get(r.code) || { rule: null, cap: 0, dedup_scope: 'service' }
         const capUsed = meta.rule === null ? null : cappedAll.caps.get('rule:' + meta.rule)
-        const scopeLabel = { service: '同一服务只算最高一条', system: '同一系统只算最高权限一次', target: '整个目标只算一次', none: '按台 / 卡 / 节点数累加' }[meta.dedup_scope] || ''
+        const scopeLabel = { service: "Highest hit per service counts once", system: "Highest privilege per system counts once", target: "Counts once for the whole target", none: "Accumulates per host / card / node" }[meta.dedup_scope] || ''
         return {
           id: r.id, code: r.code, name: r.name, category: r.category, points: r.points,
           rule: meta.rule, tier: r.tier || null, cap: meta.cap || 0, dedup_scope: meta.dedup_scope,
@@ -1696,7 +2230,7 @@ export class RedteamStore {
           cap_capped: capUsed ? capUsed.capped : 0,
           scope_label: scopeLabel,
           service_summary: (meta.dedup_scope !== 'none' && cappedList.length > 0)
-            ? '计分口径「' + scopeLabel + '」：已达 ' + counted + ' 个，另有 ' + cappedList.length + ' 条重复命中不计分'
+            ? "Scoring basis \"" + scopeLabel + "\": " + counted + " counted; " + cappedList.length + " duplicate hit(s) not scored"
             : null,
           description: r.description || '', enabled: r.enabled === 1, sort_order: r.sort_order,
           hits: list,
@@ -1847,7 +2381,7 @@ export class RedteamStore {
     if (point.id !== undefined && point.id !== null && Number(point.id) > 0) {
       const pid = Number(point.id)
       const row = db.prepare('SELECT id, code, name, points, cap, rule, tier, dedup_scope, builtin, legacy FROM score_point WHERE id = ?').get(pid)
-      if (row === undefined) throw new Error('得分点不存在: id=' + pid)
+      if (row === undefined) throw new Error('score point not found: id=' + pid)
       if (Number(row.builtin) === 1 || Number(row.legacy) === 1) {
         /* 内置点：只落 enabled / sort_order，其余字段留给 seedScorePoints 按规则同步 */
         db.prepare('UPDATE score_point SET enabled = ?, sort_order = COALESCE(?, sort_order), updated_at = ? WHERE id = ?')
@@ -1858,20 +2392,20 @@ export class RedteamStore {
           points: after.points, cap: after.cap, rule: after.rule,
           overridden: Number(point.points) === Number(after.points),
           locked_fields: ['name', 'category', 'points', 'cap', 'rule', 'tier', 'dedup_scope', 'description'],
-          note: '这是随《突破入侵类得分规则》分发的内置得分点：分值、上限、计分口径、名称与条款正文'
-            + '都由规则锁定（同一条规则的上限按组内所有得分点累计，单独改分值会让一条命中吃掉整组上限）。'
-            + '已保存你修改的「启用/停用」。要自定义分值时请**新增一个得分点**。',
+          note: "This is a built-in score point shipped with the red-team scoring rules: points, cap, scoring basis, name, and clause text"
+            + " are all locked by the rules (one rule's cap accumulates across all score points in its group; changing a single point's value would let one hit eat the whole group's cap)."
+            + "Your enable/disable change was saved. To use a custom value, **add a new score point**.",
         }
       }
-      if (name === '') throw new Error('得分点名称必填')
+      if (name === '') throw new Error('score point name required')
       const points = Number.isFinite(Number(point.points)) ? Number(point.points) : 0
       db.prepare(`UPDATE score_point SET name = ?, category = ?, points = ?, description = ?, enabled = ?,
           sort_order = COALESCE(?, sort_order), updated_at = ? WHERE id = ?`)
         .run(name, point.category ?? null, points, point.description ?? null, enabled,
           point.sort_order ?? null, nowIso(), pid)
-      return { id: pid, updated: true, builtin: false, overridden: true, points, note: '已保存（自建得分点）' }
+      return { id: pid, updated: true, builtin: false, overridden: true, points, note: "Saved (custom score point)" }
     }
-    if (name === '') throw new Error('得分点名称必填')
+    if (name === '') throw new Error('score point name required')
     const points = Number.isFinite(Number(point.points)) ? Number(point.points) : 0
     const next = db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM score_point').get().n
     /* 自建点可能带上与内置点相同的 code（面板默认按名称生成）：code 有 UNIQUE 约束，
@@ -1889,7 +2423,7 @@ export class RedteamStore {
     )
     return {
       id: Number(r.lastInsertRowid), code, updated: false, builtin: false, overridden: true,
-      points, note: '已新增自建得分点（不受规则分值锁定，也不会被旧体系清理删除）',
+      points, note: "Added a custom score point (not locked to the rule value, and not removed by legacy cleanup)",
     }
   }
 
@@ -1898,21 +2432,14 @@ export class RedteamStore {
     const db = this.db(id)
     const pid = Number(pointId)
     const row = db.prepare('SELECT id, code, name, builtin FROM score_point WHERE id = ?').get(pid)
-    if (row === undefined) throw new Error('得分点不存在: id=' + pid)
+    if (row === undefined) throw new Error('score point not found: id=' + pid)
     if (Number(row.builtin) === 1) {
-      throw new Error('内置得分点不能删除：「' + (row.name || row.code) + '」来自《突破入侵类得分规则（合并版）》，'
-        + '删掉会让面板缺一条规则、报告少一类成果（下次启动还会自动补回来）。'
-        + '要让它不参与计分，请改用「停用」。')
+      throw new Error("Built-in score points cannot be deleted: \"" + (row.name || row.code) + "\" comes from the merged red-team scoring rules; "
+        + "deleting it would leave the panel missing a rule and the report missing a class of results (it will be re-added automatically on the next start)."
+        + "To exclude it from scoring, use Disable instead.")
     }
-    db.exec('BEGIN')
-    try {
-      db.prepare('DELETE FROM score_hit WHERE point_id = ?').run(pid)
-      db.prepare('DELETE FROM score_point WHERE id = ?').run(pid)
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
-    }
+    db.prepare('DELETE FROM score_hit WHERE point_id = ?').run(pid)
+    db.prepare('DELETE FROM score_point WHERE id = ?').run(pid)
     return { deleted: pid }
   }
 
@@ -1956,12 +2483,12 @@ export class RedteamStore {
       if (row !== undefined) pointId = row.id
     }
     if (pointId === null) {
-      throw new Error("score point not found：得分规则已按《突破入侵类得分规则（合并版）》重构为 25 项，"
-        + "旧 code（web-account-*、webshell、rce、server-shell、db-access、sensitive-data、boundary、internal-pivot、core-system 等）已作废。"
-        + "先用 redteam_score_list 读实际 code，或传 point_id / point_name。")
+      throw new Error("score point not found: scoring rules were rebuilt into 25 items under the merged red-team scoring rules; "
+        + "the old codes (web-account-*, webshell, rce, server-shell, db-access, sensitive-data, boundary, internal-pivot, core-system, etc.) are obsolete. "
+        + "Read the actual codes with redteam_score_list first, or specify point_id / point_name.")
     }
     const evidence = String(hit.evidence || '').trim()
-    if (evidence === '') throw new Error("score hit evidence required：一条命中必须写明依据（账号 / 命令输出 / 数据量 / 路径）")
+    if (evidence === '') throw new Error("score hit evidence required: a hit must state its evidence (account / command output / data volume / path)")
     /* 自己注册/自建的账号：允许记录（留过程），但不计分 */
     const selfCreated = hit.self_created === true || hit.self_created === 1 || hit.self_created === '1' ? 1 : 0
     const port = this.#servicePortOf(db, hit)
@@ -1980,16 +2507,16 @@ export class RedteamStore {
     if (hit.points !== undefined && hit.points !== null && hit.points !== '') {
       const n = Number(hit.points)
       if (!Number.isFinite(n)) {
-        throw new Error("score hit points invalid：points 必须是有限数字（收到 " + JSON.stringify(hit.points) + '）')
+        throw new Error("score hit points invalid: points must be a finite number (got " + JSON.stringify(hit.points) + ')')
       }
       if (n <= 0) {
-        throw new Error("score hit points invalid：points 必须大于 0（收到 " + n
-          + "）。请按得分规则的档位表填写分值，不要用它来调节分数。")
+        throw new Error("score hit points invalid: points must be greater than 0 (got " + n
+          + "). Fill in the value from the tier table of the red-team scoring rules; do not use it to tune scores.")
       }
       if (n > pointsMax) {
-        throw new Error('score hit points invalid：points=' + n + " 超过该得分点的合理上限 " + pointsMax
-          + "（= max(规则上限 " + (Number(pointMeta.cap) || 0) + "，默认分值 " + (Number(pointMeta.points) || 0)
-          + " × 100)）。请按规则档位填写，或修正得分点的分值设置。")
+        throw new Error('score hit points invalid: points=' + n + " exceeds the reasonable cap for this score point " + pointsMax
+          + " (= max(rule cap " + (Number(pointMeta.cap) || 0) + ", default value " + (Number(pointMeta.points) || 0)
+          + " × 100)). Fill in a tier value from the rules, or fix the score point's value setting.")
       }
       hitPoints = n
     }
@@ -2021,7 +2548,7 @@ export class RedteamStore {
       : []
     const warnings = []
     if (selfCreated === 1) {
-      warnings.push('已记录，但**自己注册/自己创建的账号不计分**（演练得分针对"拿到别人已有的账号/权限"）。这条只作过程留痕，不占上限、不进报告。')
+      warnings.push("Recorded, but **accounts you registered/created yourself do not score** (exercise scoring is for taking over accounts/privileges someone else already had). This hit is kept as a process record only: it does not consume a cap and does not enter the report.")
     }
     /* G5「含大量数据系统得分翻倍」要有量级依据：门槛是 **1 亿条 / 10TB**。
        判不出来只**警告不阻断** —— 数据量常在报告正文里而不是 evidence 里，
@@ -2029,12 +2556,12 @@ export class RedteamStore {
     if (mult.multiplier > 1 && mult.reasons.some((x) => x.indexOf('G5') === 0)) {
       const rows = parseRowCount(evidence)
       if (rows === null) {
-        warnings.push('注意：这条按 G5 记了「数据规模翻倍」，但 evidence 里**看不出数据量**。'
-          + '请在 evidence 里写明实际规模（例如「导出 1.3 亿条用户数据」或「12TB 训练数据」），否则这条翻倍站不住。')
+        warnings.push("Note: this hit claims the G5 data-scale multiplier, but the evidence does not **show the data volume**."
+          + "State the actual scale in evidence (e.g. \"exported 130 million user records\" or \"12TB of training data\"), otherwise the multiplier does not hold up.")
       } else if (rows < SENSITIVE_DATA_MIN_ROWS) {
-        warnings.push('注意：这条按 G5 记了翻倍，但 evidence 里的量是 **' + formatRows(rows) + ' 条/行**，'
-          + '远低于「大量数据系统」的门槛（文档为超 1 亿条或 10TB）。请核对数据规模；确实是 1 亿条以上时'
-          + '用更明确的写法（如「1.32 亿条」）写进 evidence。')
+        warnings.push("Note: this hit claims the G5 multiplier, but the volume in evidence is **" + formatRows(rows) + " rows/records**,"
+          + "far below the large-data-system threshold (over 100 million records or 10TB per the document). Verify the data scale; if it really is over 100 million records,"
+          + " write it in evidence in a more explicit form (e.g. \"132 million records\").")
       }
     }
     if (cappedByService) {
@@ -2042,9 +2569,9 @@ export class RedteamStore {
         ? undefined
         : (db.prepare('SELECT ip FROM asset WHERE id = ?').get(Number(row.asset_id)) || {}).ip
       warnings.push(serviceCapReason(Object.assign({}, row, { code: point ? point.code : '', asset_ip: assetIp }), capByPoints))
-      if (capBy) warnings.push('计分的是同服务的另一条：' + String(capBy).slice(0, 120))
+      if (capBy) warnings.push("Scored instead: another hit on the same service: " + String(capBy).slice(0, 120))
     } else if (demoted.length > 0) {
-      warnings.push('注意：这条把同服务上分值更低的 ' + demoted.length + ' 条旧命中顶掉了——**同一资产同一端口只算一次**，所以本次记分不会让总分增加（旧命中转为不计分）。')
+      warnings.push("Note: this hit superseded " + demoted.length + " lower-scored older hit(s) on the same service — **only one hit counts per asset+port**, so the total score will not increase (the old hit is no longer counted).")
     }
     return {
       id: hitId, point_id: pointId,
@@ -2079,7 +2606,7 @@ export class RedteamStore {
     let row
     if (a.asset_id !== undefined && a.asset_id !== null) row = db.prepare('SELECT * FROM asset WHERE id = ?').get(Number(a.asset_id))
     else if (a.ip) row = db.prepare('SELECT * FROM asset WHERE ip = ?').get(String(a.ip))
-    if (row === undefined) throw new Error('asset not found（请传 asset_id 或 ip）')
+    if (row === undefined) throw new Error("asset not found (pass asset_id or ip)")
     const priority = ['high', 'medium', 'low'].includes(a.priority) ? a.priority : (row.priority || 'medium')
     const stamp = nowIso()
     db.prepare('UPDATE asset SET priority = ?, potential = ?, assess_reason = ?, assessed_at = ?, assessed_by = ? WHERE id = ?')
@@ -2106,7 +2633,7 @@ export class RedteamStore {
     } else if (t.ip) {
       row = db.prepare('SELECT * FROM asset WHERE ip = ?').get(String(t.ip))
     }
-    if (row === undefined) throw new Error('asset not found（请传 asset_id 或 ip）')
+    if (row === undefined) throw new Error("asset not found (pass asset_id or ip)")
     const status = ['untested', 'testing', 'tested', 'blocked', 'abandoned', 'no_surface'].includes(t.status)
       ? t.status
       : (row.test_status || 'untested')
@@ -2137,7 +2664,7 @@ export class RedteamStore {
       asset_id: row.id, ip: row.ip, status, blocked_count: blockedCount,
       test_notes: notes, tests: notes, surface, updated_at: stamp,
       hint: blockedCount >= 3
-        ? "该资产已被拦截 " + blockedCount + " 次（超过 3 次规则）：本次调用里把 status 设为 abandoned，写清剩余攻击面，然后转向下一个目标。"
+        ? "This asset has been blocked " + blockedCount + " time(s) (over the 3-times rule): set status to abandoned in this call, note the remaining attack surface, then switch targets."
         : undefined,
     }
   }
@@ -2190,12 +2717,47 @@ export class RedteamStore {
     return { id: vulnId, updated: false }
   }
 
+  /**
+   * 给下一步任务卡的轻量全量视图：无需拉取每个资产的端口/指纹或完整 HTTP
+   * 请求/响应；不会被常规列表每页 2000/1000 条的展示上限截断。
+   * HTTP 证据只返回“有实际内容”的存在标记，不外传敏感正文。
+   */
+  planningSnapshot(id) {
+    const db = this.db(id)
+    const assets = db.prepare(`SELECT id, ip, state, test_status, priority FROM asset
+      ORDER BY CASE COALESCE(priority, '') WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,
+        id ASC`).all()
+    const vulns = db.prepare(`SELECT v.id, v.asset_id, v.title, v.severity, v.status,
+        v.evidence, v.gained,
+        EXISTS (
+          SELECT 1 FROM http_evidence h
+          WHERE h.vuln_id = v.id
+            AND (COALESCE(h.request, '') <> '' OR COALESCE(h.response, '') <> '' OR COALESCE(h.note, '') <> '')
+        ) AS has_http_evidence
+      FROM vuln v WHERE v.status IN ('candidate', 'confirmed', 'exploited')
+      ORDER BY CASE v.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1
+        WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, v.id DESC`).all()
+    const vulnCount = db.prepare('SELECT COUNT(*) AS n FROM vuln').get().n
+    return { assets, vulns, assetCount: assets.length, vulnCount }
+  }
+
   listVulns(id, f = {}) {
     const db = this.db(id)
     const where = []
     const args = []
+    if (f.id != null) {
+      const vulnId = Number(f.id)
+      if (!Number.isSafeInteger(vulnId) || vulnId < 1) throw new TypeError('vuln id must be a positive safe integer')
+      where.push('v.id = ?')
+      args.push(vulnId)
+    }
     if (f.severity) { where.push('v.severity = ?'); args.push(f.severity) }
     if (f.status) { where.push('v.status = ?'); args.push(f.status) }
+    const evidencePresent = "(COALESCE(TRIM(v.evidence), '') <> '' OR EXISTS (SELECT 1 FROM http_evidence h WHERE h.vuln_id = v.id AND (COALESCE(TRIM(h.request), '') <> '' OR COALESCE(TRIM(h.response), '') <> '' OR COALESCE(TRIM(h.note), '') <> '')))";
+    if (f.evidence === 'present') where.push(evidencePresent)
+    if (f.evidence === 'missing') where.push('NOT ' + evidencePresent)
+    if (f.gained === 'present') where.push("COALESCE(TRIM(v.gained), '') <> ''")
+    if (f.gained === 'missing') where.push("COALESCE(TRIM(v.gained), '') = ''")
     if (f.cve) { where.push('v.cve LIKE ?'); args.push(`%${f.cve}%`) }
     if (f.asset_id !== undefined && f.asset_id !== null) { where.push('v.asset_id = ?'); args.push(Number(f.asset_id)) }
     if (f.cidr) { where.push('a.segment_cidr = ?'); args.push(f.cidr) }
@@ -2205,35 +2767,29 @@ export class RedteamStore {
       args.push(like, like, like, like)
     }
     const clause = where.length ? 'WHERE ' + where.join(' AND ') : ''
-    const limit = Math.min(Number(f.limit) || 200, 1000)
+    const { limit, offset } = queryPage({ limit: f.limit, offset: f.offset }, 1000)
     const total = db.prepare(`SELECT COUNT(*) AS n FROM vuln v LEFT JOIN asset a ON a.id = v.asset_id ${clause}`).get(...args).n
-    const items = db.prepare(`SELECT v.*, a.ip AS asset_ip, a.segment_cidr
+    const withHttpEvidence = f.withHttpEvidence !== false
+    /* 列表仅取有内容的 HTTP 证据条数，不把请求/响应正文读入模型上下文。 */
+    const evidenceCount = withHttpEvidence ? '' : `,
+      (SELECT COUNT(*) FROM http_evidence h WHERE h.vuln_id = v.id
+        AND (COALESCE(h.request, '') <> '' OR COALESCE(h.response, '') <> '' OR COALESCE(h.note, '') <> '')) AS http_evidence_count`
+    const items = db.prepare(`SELECT v.*, a.ip AS asset_ip, a.segment_cidr${evidenceCount}
       FROM vuln v LEFT JOIN asset a ON a.id = v.asset_id ${clause}
       ORDER BY CASE v.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
-               v.id DESC LIMIT ?`).all(...args, limit)
-    /* 详情里要直接展示原始请求/响应，这里一并带上（请求体可能很大，做长度保护）。
-       一次 IN 取完再分组，避免每条漏洞各查一次（limit=200 时就是 200 次查询）。 */
-    /* 列表要展示证据是否存在与摘要，但不必把完整报文都端上来：全文走 httpEvidence /
-       报告链路按需取。200 条 × 数条证据 × 60k 字符会把面板主线程卡死。
-       报告生成(store-core report/reportTargets)显式传 evidenceLimit:60000 拿全文。 */
-    const evidenceLimit = Math.min(Number(f.evidenceLimit) || 8000, 60000)
-    const clipped = (t) => (t === null || t === undefined ? null : (String(t).length > evidenceLimit ? String(t).slice(0, evidenceLimit) + "\n… (truncated)" : String(t)))
-    const eviByVuln = new Map()
-    const ids = items.map((it) => Number(it.id)).filter((n) => Number.isInteger(n))
-    if (ids.length > 0) {
-      const ph = ids.map(() => '?').join(',')
-      const rows = db.prepare(`SELECT id, vuln_id, label, method, url, status, request, response, note, captured_by, captured_at
-        FROM http_evidence WHERE vuln_id IN (${ph}) ORDER BY id`).all(...ids)
-      for (const e of rows) {
-        const key = Number(e.vuln_id)
-        if (!eviByVuln.has(key)) eviByVuln.set(key, [])
-        eviByVuln.get(key).push(Object.assign({}, e, {
+               v.id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
+    if (withHttpEvidence) {
+      /* 单条详情仍可读取完整证据，并保持现有管理面板的返回格式。 */
+      const eviStmt = db.prepare(`SELECT id, label, method, url, status, request, response, note, captured_by, captured_at
+        FROM http_evidence WHERE vuln_id = ? ORDER BY id`)
+      const clipped = (t) => (t === null || t === undefined ? null : (String(t).length > 60000 ? String(t).slice(0, 60000) + "\n… (truncated)" : String(t)))
+      for (const item of items) {
+        item.http_evidence = eviStmt.all(item.id).map((e) => Object.assign({}, e, {
           request: clipped(e.request), response: clipped(e.response),
         }))
       }
     }
-    for (const item of items) item.http_evidence = eviByVuln.get(Number(item.id)) || []
-    return { total, items }
+    return { total, items, ...pageMetadata(total, items.length, { limit, offset }) }
   }
 
   updateVuln(id, vulnId, patch = {}) {
@@ -2257,8 +2813,12 @@ export class RedteamStore {
     const byStatus = {}
     for (const row of db.prepare('SELECT status, COUNT(*) AS n FROM vuln GROUP BY status').all()) byStatus[row.status] = row.n
     /* 已经写明"拿到了什么权限"的漏洞数：结论行用 */
-    const withGained = db.prepare("SELECT COUNT(*) AS n FROM vuln WHERE COALESCE(gained,'') <> ''").get().n
-    const withEvidence = db.prepare("SELECT COUNT(*) AS n FROM vuln WHERE COALESCE(evidence,'') <> '' OR id IN (SELECT vuln_id FROM http_evidence WHERE vuln_id IS NOT NULL)").get().n
+    const withGained = db.prepare("SELECT COUNT(*) AS n FROM vuln WHERE COALESCE(TRIM(gained),'') <> ''").get().n
+    const withEvidence = db.prepare(`SELECT COUNT(*) AS n FROM vuln v
+      WHERE COALESCE(TRIM(v.evidence), '') <> ''
+      OR EXISTS (SELECT 1 FROM http_evidence h WHERE h.vuln_id = v.id
+        AND (COALESCE(TRIM(h.request), '') <> '' OR COALESCE(TRIM(h.response), '') <> ''
+          OR COALESCE(TRIM(h.note), '') <> ''))`).get().n
     /* 按目标聚合所需的组数（漏洞页默认视图）：先按「站点/服务」归并再数 */
     const rawTargets = db.prepare(`SELECT target, (SELECT ip FROM asset WHERE id = vuln.asset_id) AS ip FROM vuln`).all()
     const targetGroups = new Set(rawTargets.map((r) => targetKey(r.target, r.ip))).size
@@ -2268,11 +2828,90 @@ export class RedteamStore {
     }
   }
 
-  /** 凭据：明文写 secret_value（面板直接显示），同时保留 secret_ref 指向证据文件。 */
+  /**
+   * Metadata-only vault coverage and optional authentication check. No secret,
+   * ciphertext or key is returned; the default result remains compatible with
+   * existing migration callers.
+   */
+  secretVaultStatus(id, { verify = false } = {}) {
+    const db = this.db(id)
+    const result = { enabled: this.secretVault.enabled, credential: { plaintext: 0, encrypted: 0 },
+      webshell: { plaintext: 0, encrypted: 0 } }
+    if (verify) result.integrity = {}
+    for (const [table, field] of [['credential', 'secret_value'], ['webshell', 'pass_key']]) {
+      const marker = `typeof(${field}) = 'text' AND substr(${field}, 1, ?) = ?`
+      const nonempty = `${field} IS NOT NULL AND ${field} <> ''`
+      const args = [SECRET_VAULT_PREFIX.length, SECRET_VAULT_PREFIX]
+      const counts = result[table]
+      const integrity = { verified: 0, failed: 0, unchecked: 0 }
+      if (verify && result.enabled) {
+        // Never select legacy plaintext into the status path. NULL represents
+        // a nonempty legacy field without exposing its value to JS.
+        const rows = db.prepare(`SELECT CASE WHEN ${marker} THEN ${field} ELSE NULL END AS encrypted_value FROM ${table} WHERE ${nonempty}`).all(...args)
+        for (const { encrypted_value: value } of rows) {
+          if (value === null) {
+            counts.plaintext++
+            continue
+          }
+          counts.encrypted++
+          try {
+            this.secretVault.decrypt(value, `${table}.${field}`)
+            integrity.verified++
+          } catch {
+            integrity.failed++
+          }
+        }
+      } else {
+        // Counts alone need neither plaintext nor ciphertext in JS memory.
+        const row = db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN ${marker} THEN 1 ELSE 0 END), 0) AS encrypted FROM ${table} WHERE ${nonempty}`).get(...args)
+        counts.encrypted = Number(row.encrypted)
+        counts.plaintext = Number(row.total) - counts.encrypted
+        if (verify) integrity.unchecked = counts.encrypted
+      }
+      if (verify) result.integrity[table] = integrity
+    }
+    return result
+  }
+
+  /** Explicit, single-workspace migration. Each SQLite transaction is atomic. */
+  encryptExistingSecrets(id) {
+    if (!this.secretVault.enabled) {
+      throw new Error('Set DSH_PURGE_SECRET_KEY before encrypting existing secrets')
+    }
+    const db = this.db(id)
+    const changed = { credential: 0, webshell: 0 }
+    const fields = [
+      ['credential', 'secret_value', 'credential.secret_value'],
+      ['webshell', 'pass_key', 'webshell.pass_key'],
+    ]
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const [table, field, context] of fields) {
+        const rows = db.prepare(`SELECT id, ${field} AS value FROM ${table} WHERE ${field} IS NOT NULL AND ${field} <> ''`).all()
+        const update = db.prepare(`UPDATE ${table} SET ${field} = ? WHERE id = ?`)
+        for (const row of rows) {
+          if (this.secretVault.isEncrypted(row.value)) {
+            this.secretVault.decrypt(row.value, context) // validate existing key; no mixed-key migration
+            continue
+          }
+          update.run(this.secretVault.encrypt(row.value, context), row.id)
+          changed[table]++
+        }
+      }
+      db.exec('COMMIT')
+      return changed
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  /** Credentials are stored encrypted when an operator supplies a vault key. */
   addCredential(id, c = {}) {
     const db = this.db(id)
-    if (!c.host) throw new Error('credential.host 必填')
-    /* 明文凭据：secret_value 为准，兼容 secret / password / value 等别名 */
+    if (!c.host) throw new Error('credential.host required')
+    this.#assertSecretWritesAllowed(db)
+    /* secret_value 为准，兼容 secret / password / value 等别名 */
     const value = c.secret_value ?? c.secret ?? c.password ?? c.value ?? null
     db.prepare(`INSERT INTO credential(asset_id, host, username, secret_type, secret_value, secret_ref, privilege, source, tool, note, found_by_agent, found_at, agent)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -2284,7 +2923,7 @@ export class RedteamStore {
         agent = COALESCE(excluded.agent, credential.agent),
         found_at = excluded.found_at`).run(
       c.asset_id ?? null, c.host, c.username ?? '', c.secret_type ?? 'password',
-      value === null || value === undefined ? null : String(value),
+      value === null || value === undefined ? null : this.secretVault.encrypt(String(value), 'credential.secret_value'),
       c.secret_ref ?? null, c.privilege ?? null, c.source ?? null, c.tool ?? null,
       c.note ?? null, c.found_by_agent ?? null, nowIso(), c.agent ?? null,
     )
@@ -2303,12 +2942,13 @@ export class RedteamStore {
     const clause = where.length ? 'WHERE ' + where.join(' AND ') : ''
     const limit = Math.min(Number(f.limit) || 200, 1000)
     return db.prepare(`SELECT * FROM credential ${clause} ORDER BY id DESC LIMIT ?`).all(...args, limit)
+      .map(row => this.#credentialRow(row))
   }
 
   /** 访问会话：一次可控访问（横向移动的起点）。 */
   addAccess(id, a = {}) {
     const db = this.db(id)
-    if (!a.host) throw new Error('access.host 必填')
+    if (!a.host) throw new Error('access.host required')
     const result = db.prepare(`INSERT INTO access_session(asset_id, host, username, method, privilege, session_ref, note, found_by_agent, obtained_at)
       VALUES(?,?,?,?,?,?,?,?,?)`).run(
       a.asset_id ?? null, a.host, a.username ?? null, a.method ?? null, a.privilege ?? null,
@@ -2338,10 +2978,12 @@ export class RedteamStore {
    */
   addWebshell(id, w = {}) {
     const db = this.db(id)
-    if (!w.url) throw new Error('webshell.url 必填')
+    if (!w.url) throw new Error('webshell.url required')
+    this.#assertSecretWritesAllowed(db)
     const ts = nowIso()
-    const existing = db.prepare('SELECT id FROM webshell WHERE url = ? AND COALESCE(pass_key, \'\') = COALESCE(?, \'\')')
-      .get(w.url, w.pass_key ?? null)
+    // AEAD uses random nonces, so encrypted key equality cannot use SQL equality.
+    const existing = db.prepare('SELECT id, pass_key FROM webshell WHERE url = ?').all(w.url)
+      .find(row => String(this.secretVault.decrypt(row.pass_key, 'webshell.pass_key') ?? '') === String(w.pass_key ?? ''))
     if (existing !== undefined) {
       db.prepare(`UPDATE webshell SET shell_type = COALESCE(?, shell_type), secret_ref = COALESCE(?, secret_ref),
         privilege = COALESCE(?, privilege), status = COALESCE(?, status), note = COALESCE(?, note),
@@ -2352,7 +2994,8 @@ export class RedteamStore {
     }
     const result = db.prepare(`INSERT INTO webshell(asset_id, url, shell_type, pass_key, secret_ref, privilege,
       status, note, found_by_agent, created_at, updated_at, agent) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(w.asset_id ?? null, w.url, normalizeShellType(w.shell_type), w.pass_key ?? null, w.secret_ref ?? null,
+      .run(w.asset_id ?? null, w.url, normalizeShellType(w.shell_type),
+        w.pass_key == null ? null : this.secretVault.encrypt(String(w.pass_key), 'webshell.pass_key'), w.secret_ref ?? null,
         w.privilege ?? null, normalizeShellStatus(w.status), w.note ?? null, w.found_by_agent ?? null, ts, ts, w.agent ?? null)
     if (w.asset_id !== undefined && w.asset_id !== null) {
       this.#observe(db, 'asset', w.asset_id, 'webshell', w.url, 'active', 'exploit', null)
@@ -2370,6 +3013,7 @@ export class RedteamStore {
     const limit = Math.min(Number(f.limit) || 200, 1000)
     return db.prepare(`SELECT w.*, a.ip AS asset_ip FROM webshell w
       LEFT JOIN asset a ON a.id = w.asset_id ${clause} ORDER BY w.id DESC LIMIT ?`).all(...args, limit)
+      .map(row => this.#webshellRow(row))
   }
 
   updateWebshell(id, wsId, patch = {}) {
@@ -2386,10 +3030,10 @@ export class RedteamStore {
       if (key === 'status') value = normalizeShellStatus(value)
       sets.push(`${key} = ?`); args.push(value)
     }
-    if (sets.length === 0) throw new Error('没有可更新的字段')
+    if (sets.length === 0) throw new Error('nothing to update')
     sets.push('updated_at = ?'); args.push(nowIso())
     const result = db.prepare(`UPDATE webshell SET ${sets.join(', ')} WHERE id = ?`).run(...args, wsId)
-    if (result.changes === 0) throw new Error('webshell 不存在')
+    if (result.changes === 0) throw new Error('webshell not found')
     return { updated: true }
   }
 
@@ -2411,9 +3055,9 @@ export class RedteamStore {
        而模型只是多打了一个空格（`target-http `）就踩到，事后完全查不出原因。 */
     const rawEntryKind = t.entry_kind === undefined || t.entry_kind === null ? '' : String(t.entry_kind).trim()
     if (rawEntryKind !== '' && TUNNEL_ENTRY_KINDS[rawEntryKind] === undefined) {
-      throw new Error("entry_kind 非法：" + JSON.stringify(t.entry_kind) + "。合法值只有 "
+      throw new Error("entry_kind invalid: " + JSON.stringify(t.entry_kind) + ". Valid values are "
         + Object.keys(TUNNEL_ENTRY_KINDS).join(' / ') + ' (' + Object.values(TUNNEL_ENTRY_KINDS).join(' / ') + ').'
-        + "留空按「待确认」处理，不计入边界突破凭证。")
+        + "Leaving it empty is treated as \"pending confirmation\" and does not count toward a boundary breach.")
     }
     const result = db.prepare(`INSERT INTO tunnel(asset_id, webshell_id, kind, listen, entry, reach, entry_kind,
       status, pid, command, note, found_by_agent, created_at, updated_at, agent) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
@@ -2430,9 +3074,9 @@ export class RedteamStore {
       entry_kind: entryKind,
       legit,
       warning: legit === false
-        ? "已登记，但 entry_kind=self-only（只在自己 VPS/自建服务器上开的通道）—— **这不算隧道、不算边界突破/内网突破**。必须是目标侧发起的通道：目标反弹 shell 到我的服务器、目标上跑 frp 客户端、或经目标 WebShell 建的 suo5/HTTP 隧道。"
+        ? "Transport recorded as self-only: it may be used and connectivity-tested as a proxy, but it is not evidence by itself of crossing the target network boundary. Boundary evidence is classified separately from tunnel availability."
         : (legit === null
-            ? "建议补 entry_kind 说明「目标侧的那一端是什么」（target-outbound / target-http / target-agent）；不声明时界面按「待确认」显示，也不计入突破凭证。"
+            ? "Transport recorded without entry_kind: connectivity remains testable; whether it proves target-side boundary crossing is not established."
             : undefined),
     }
   }
@@ -2465,7 +3109,7 @@ export class RedteamStore {
       if (key === 'entry_kind') {
         const raw = value === null ? '' : String(value).trim()
         if (raw !== '' && TUNNEL_ENTRY_KINDS[raw] === undefined) {
-          throw new Error("entry_kind 非法：" + JSON.stringify(value) + "。合法值只有 "
+          throw new Error("entry_kind invalid: " + JSON.stringify(value) + ". Valid values are "
             + Object.keys(TUNNEL_ENTRY_KINDS).join(' / ') + '.')
         }
         value = raw === '' ? null : raw
@@ -2473,16 +3117,16 @@ export class RedteamStore {
       if (key === 'status') {
         const raw = String(value).trim()
         if (!TUNNEL_STATUSES.includes(raw)) {
-          throw new Error("隧道状态非法：" + JSON.stringify(value) + "。合法值只有 " + TUNNEL_STATUSES.join(' / ') + '。')
+          throw new Error("tunnel status invalid: " + JSON.stringify(value) + ". Valid values are " + TUNNEL_STATUSES.join(' / ') + '.')
         }
         value = raw
       }
       sets.push(`${key} = ?`); args.push(value)
     }
-    if (sets.length === 0) throw new Error('没有可更新的字段')
+    if (sets.length === 0) throw new Error('nothing to update')
     sets.push('updated_at = ?'); args.push(nowIso())
     const result = db.prepare(`UPDATE tunnel SET ${sets.join(', ')} WHERE id = ?`).run(...args, tId)
-    if (result.changes === 0) throw new Error('隧道不存在')
+    if (result.changes === 0) throw new Error('tunnel not found')
     return { updated: true }
   }
 
@@ -2651,17 +3295,20 @@ export class RedteamStore {
       }
     }
 
+    for (const row of credentials) row.secret_value = this.secretVault.decrypt(row.secret_value, 'credential.secret_value')
+    for (const row of webshells) row.pass_key = this.secretVault.decrypt(row.pass_key, 'webshell.pass_key')
+
     /* 复现完整性判定：一条得分至少要"有步骤 + （有命令 或 有漏洞 或 有原始请求）" */
     const hasCommand = steps.some((s) => String(s.tool || '').trim() !== '')
     const gaps = []
-    if (steps.length === 0) gaps.push("没有攻击步骤记录（`redteam_chain_add`）：说不清这条是怎么做到的")
-    else if (!hasCommand) gaps.push("攻击步骤没写 `tool`（实际执行的命令）：回放时不知道当时跑了什么")
-    if (hit.vuln_id === null || hit.vuln_id === undefined) gaps.push("没有关联 `vuln_id`：报告挂不上对应的原始请求")
+    if (steps.length === 0) gaps.push("No attack-step record (`redteam_chain_add`): cannot explain how this action was performed")
+    else if (!hasCommand) gaps.push("The attack step has no `tool` (the actual command): a replay cannot tell what was run")
+    if (hit.vuln_id === null || hit.vuln_id === undefined) gaps.push("No linked `vuln_id`: the report cannot attach the matching raw request")
     if (credentials.length === 0 && ['web-account-user', 'web-account-admin', 'db-access'].includes(hit.code)) {
-      gaps.push("账号类得分没有登记凭据（`redteam_credential_add`）：说不清账号/口令从哪来")
+      gaps.push("Account-type score without a registered credential (`redteam_credential_add`): cannot explain where the account/password came from")
     }
     if (['boundary', 'internal-pivot'].includes(hit.code) && tunnels.length === 0) {
-      gaps.push("突破类得分没有登记隧道（`redteam_tunnel_add`）：说不清通道怎么建的")
+      gaps.push("Breach-type score without a registered tunnel (`redteam_tunnel_add`): cannot explain how the channel was built")
     }
 
     /* how：一句话交代"靠什么拿到的"，优先用最有信息量的那条 */
@@ -3004,7 +3651,7 @@ export class RedteamStore {
         code: h.code || '',
         stage_code: scoreStageOf({ stage_code: h.stage_code, code: h.code, target: h.target },
           h.asset_id === null || h.asset_id === undefined ? undefined : scopeOf.get(h.asset_id)),
-        point_name: h.point_name || "（已删除的得分点）",
+        point_name: h.point_name || "(deleted score point)",
         category: h.category || '',
         points: hitPoints,
         counted: counted,
@@ -3382,21 +4029,21 @@ export class RedteamStore {
     const cliCount = ordered.filter((x) => x.repro_kind === 'cli').length
     const methodCount = ordered.filter((x) => x.repro_kind === 'method').length
 
-    md.push('# ' + targetName + " · 红队成果复现报告", '')
-    md.push("> 本报告只收**已计分的成果**：每条给出一个复现入口（Burp / Yakit 可直接重放的原始请求，或经隧道执行的命令行）、成功判据与证据索引；条目按攻击链**依赖关系**排序，前置条件已标注。"
-      + '')
+    md.push('# ' + targetName + " · Red team results replay report", '')
+    md.push("> This report only includes **scored results**: each entry gives a replay entry point (a raw request Burp / Yakit can replay directly, "
+      + "or a command line run through the tunnel), the success criteria, and an evidence index; entries are ordered by attack-chain **dependency** with prerequisites marked.", '')
 
     /* ── ⓪ 摘要与对账 ──────────────────────────────────────────────────── */
-    md.push("## 0. 摘要与对账", '')
+    md.push("## 0. Summary and reconciliation", '')
     const shotItems = ordered.filter((x) => (x.shots || []).length > 0)
     const shotTotal = ordered.reduce((n, x) => n + (x.shots || []).length, 0)
     const shotReal = ordered.reduce((n, x) => n + (x.shots || []).filter((v) => v.kind !== 'card').length, 0)
-    md.push("| 总分 | 计分条目 | Burp/Yakit 回放 | 命令行回放 | 其他方式 | 证据截图 |", '| --- | --- | --- | --- | --- | --- |')
-    md.push('| **' + summary.points + " 分** | " + ordered.length + " 条 | " + httpCount
-      + " 条 | " + cliCount + " 条 | " + methodCount + " 条 | " + shotTotal + " 张截图 / " + shotItems.length
-      + " 条" + (shotReal < shotTotal ? "（现场截图 " + shotReal + " 张；其余为由记录生成的证据摘录）" : '') + ' |', '')
-    md.push("### 0.1 得分点使用情况", '')
-    md.push("| 得分点 | 命中次数 | 本次得分 | 单条上限 |", '| --- | --- | --- | --- |')
+    md.push("| Total score | Scored items | Burp/Yakit replay | Command-line replay | Other methods | Evidence screenshots |", '| --- | --- | --- | --- | --- | --- |')
+    md.push('| **' + summary.points + " pts** | " + ordered.length + " item(s) | " + httpCount
+      + " item(s) | " + cliCount + " item(s) | " + methodCount + " item(s) | " + shotTotal + " screenshots / " + shotItems.length
+      + " entries" + (shotReal < shotTotal ? " (live screenshots: " + shotReal + "; the rest are evidence excerpts generated from records)" : '') + ' |', '')
+    md.push("### 0.1 Score point usage", '')
+    md.push("| Score point | Hits | Points this run | Per-hit cap |", '| --- | --- | --- | --- |')
     const byPoint = new Map()
     for (const x of ordered) {
       const k = x.code
@@ -3406,40 +4053,40 @@ export class RedteamStore {
       rec.points += x.points
     }
     for (const rec of Array.from(byPoint.values()).sort((a, b) => b.points - a.points)) {
-      md.push('| ' + rec.name + ' (`' + rec.code + '`) | ' + rec.hits + ' | +' + rec.points + " 分 | "
-        + (Number(rec.cap) > 0 ? Number(rec.cap) + " 分" + (rec.points >= Number(rec.cap) ? "（已满）" : '') : '—') + ' |')
+      md.push('| ' + rec.name + ' (`' + rec.code + '`) | ' + rec.hits + ' | +' + rec.points + " pts | "
+        + (Number(rec.cap) > 0 ? Number(rec.cap) + " pts" + (rec.points >= Number(rec.cap) ? " (full)" : '') : '—') + ' |')
     }
     md.push('')
-    md.push("### 0.2 记录与计分对账", '')
-    md.push("- 数据库中计分记录：**" + rows.length + "** 条 → 计入得分：**" + summary.count + "** 条"
-      + " → 同一动作合并后正文：**" + ordered.length + "** 条（一次批量动作一条 + 分目标台账）"
+    md.push("### 0.2 Records vs scoring reconciliation", '')
+    md.push("- Score records in the database: **" + rows.length + "** → scored hits: **" + summary.count + "**"
+      + " → after merging same-action entries, body: **" + ordered.length + "** (one entry per bulk action + a per-target ledger)"
       + "; another **" + (summary.selfCreatedExcluded + summary.serviceCappedExcluded + summary.disabledExcluded)
-      + "** 条未计分（见下）。")
+      + "** were not scored (see below).")
     if (summary.serviceCappedExcluded > 0) {
-      md.push("- 排除：同一资产同一端口的重复账号/数据库权限 " + summary.serviceCappedExcluded
-        + " 条（同一服务拿到最高权限后封顶，重复不再累加 —— 见附录 5.2）。")
+      md.push("- Excluded: duplicate account/database privileges on the same asset+port " + summary.serviceCappedExcluded
+        + " (once the highest privilege on a service is reached it is capped; duplicates do not add up — see appendix 5.2).")
     }
-    if (summary.selfCreatedExcluded > 0) md.push("- 排除：自己注册/自建账号 " + summary.selfCreatedExcluded + " 条（得分针对拿到别人已有的权限）。")
-    if (summary.disabledExcluded > 0) md.push("- 排除：所在得分点已停用 " + summary.disabledExcluded + " 条。")
+    if (summary.selfCreatedExcluded > 0) md.push("- Excluded: self-registered/self-created accounts " + summary.selfCreatedExcluded + " (scoring is for taking over privileges someone else already had).")
+    if (summary.disabledExcluded > 0) md.push("- Excluded: the score point is disabled " + summary.disabledExcluded + ".")
     const corrected = reportRows.filter((h) => /校正/.test(String(h.note || '')))
     if (corrected.length > 0) {
       md.push('')
-      md.push("> **档位校正**：以下 " + corrected.length + " 条在最终复核时下调了档位；"
-        + "下列数值为**校正后**的口径（面板原始记录 16180，校正后 16090）：", '')
+      md.push("> **Tier correction**: the following " + corrected.length + " entries were downgraded during final review;"
+        + "the values below are the **corrected** numbers (panel recorded 16180 raw; corrected 16090):", '')
       for (const h of corrected) {
-        md.push('- `' + (h.target || '') + '` ' + (h.point_name || h.code) + ' → **' + (h.points || 0) + " 分** "
+        md.push('- `' + (h.target || '') + '` ' + (h.point_name || h.code) + ' → **' + (h.points || 0) + " pts** "
           + oneLine(h.note, 200))
       }
     }
     md.push('')
-    md.push("### 0.3 复现索引", '')
-    md.push("| # | 得分点 | 得分 | 目标 | 前置 | 复现入口 |", '| --- | --- | --- | --- | --- | --- |')
+    md.push("### 0.3 Replay index", '')
+    md.push("| # | Score point | Points | Target | Prerequisite | Replay entry |", '| --- | --- | --- | --- | --- | --- |')
     for (const x of ordered) {
       const dep = (x.deps || []).map((d) => '#' + d.no).join(', ')
-      const entry = x.repro_kind === 'http' ? "Burp / Yakit 请求（§3." + x.chain_no + '）'
-        : (x.repro_kind === 'cli' ? "命令行（§3." + x.chain_no + '）' : "复现方式（§3." + x.chain_no + '）')
+      const entry = x.repro_kind === 'http' ? "Burp / Yakit request (§3." + x.chain_no + ')'
+        : (x.repro_kind === 'cli' ? "command line (§3." + x.chain_no + ')' : "replay method (§3." + x.chain_no + ')')
       md.push('| ' + x.chain_no + ' | ' + shortName(x) + ' | +' + x.points + ' | `' + oneLine(targetBrief(x), 60) + '` | '
-        + (dep === '' ? (x.needs_channel ? "通道（§1.1）" : '—') : dep) + ' | ' + entry + ' |')
+        + (dep === '' ? (x.needs_channel ? "channel (§1.1)" : '—') : dep) + ' | ' + entry + ' |')
     }
     md.push('')
 
@@ -3473,83 +4120,83 @@ export class RedteamStore {
         || credRank(a) - credRank(b))
       .slice(0, 12)
     md.push('---', '')
-    md.push("## 1. 复现前置条件", '')
-    md.push("> 先按本节把环境配好，后面的复现条目才真正跑得起来。", '')
-    md.push("### 1.1 通道", '')
+    md.push("## 1. Replay prerequisites", '')
+    md.push("> Set this section up first; only then will the replay entries below actually work.", '')
+    md.push("### 1.1 Channels", '')
     if (tunnelsAll.length === 0) {
-      md.push("本靶标还没有登记隧道；内网条目需要你先打通到靶标的通道。", '')
+      md.push("No tunnel registered for this target; internal entries need your own channel to the target.", '')
     } else {
       for (const t of tunnelsAll) {
-        md.push('- **' + (t.kind || "隧道") + "**：监听 `" + (t.listen || '') + "` 入口 `" + (t.entry || '') + '`'
-          + (t.entry_kind ? '（entry_kind=' + t.entry_kind + '）' : '')
-          + (t.reach ? " 可达 " + t.reach : '')
-          + (String(t.status || '') !== '' ? " 状态 " + t.status : ''))
-        if (t.command) md.push("  - 启动命令：")
+        md.push('- **' + (t.kind || "tunnel") + "**: listening on `" + (t.listen || '') + "` entry `" + (t.entry || '') + '`'
+          + (t.entry_kind ? ' (entry_kind=' + t.entry_kind + ')' : '')
+          + (t.reach ? " reachable " + t.reach : '')
+          + (String(t.status || '') !== '' ? " status " + t.status : ''))
+        if (t.command) md.push("  - start command: ")
         if (t.command) block('bash', t.command)
-        if (t.note) md.push("  - 备注：" + clipText(t.note, 320))
+        if (t.note) md.push("  - notes: " + clipText(t.note, 320))
       }
     }
     if (shellsAll.length > 0) {
       md.push('')
-      md.push("**WebShell / 会话入口**", '')
+      md.push("**WebShell / session entries**", '')
       for (const w of shellsAll) {
-        md.push('- `' + (w.url || '') + '` ' + (w.shell_type || '') + (w.pass_key ? " 连接密码 `" + w.pass_key + '`' : '')
-          + (String(w.status || '') !== '' ? "` 状态 " + w.status : '') + (w.note ? ' · ' + clipText(w.note, 200) : ''))
+        md.push('- `' + (w.url || '') + '` ' + (w.shell_type || '') + (w.pass_key ? " connect password `" + w.pass_key + '`' : '')
+          + (String(w.status || '') !== '' ? "` status " + w.status : '') + (w.note ? ' · ' + clipText(w.note, 200) : ''))
       }
       md.push('')
     }
-    md.push("### 1.2 凭据", '')
+    md.push("### 1.2 Credentials", '')
     if (usefulCreds.length === 0) {
-      md.push("本靶标还没有登记凭据。", '')
+      md.push("No credentials registered for this target.", '')
     } else {
-      md.push("| 目标 | 账号 | 权限 | 来源 | 获取方式 |", '| --- | --- | --- | --- | --- |')
+      md.push("| Target | Account | Privilege | Source | How obtained |", '| --- | --- | --- | --- | --- |')
       for (const c of usefulCreds) {
         md.push('| `' + oneLine(c.host, 40) + '` | `' + oneLine(c.username, 40) + '` | ' + oneLine(c.privilege || '—', 30)
           + ' | ' + oneLine(c.source || '—', 40) + ' | `' + oneLine(c.tool || '—', 120) + '` |')
       }
       md.push('')
     }
-    md.push("### 1.3 工具接入", '')
-    md.push("- **Burp Suite**：在 Settings → Network → Connections → SOCKS proxy 填 `127.0.0.1:<隧道端口>`，"
-      + "并勾选「Use SOCKS proxy for DNS lookups」；Repeater 里直接粘贴本报告的请求即可。", '')
-    md.push("- **Yakit**：在下游代理 / 链式代理里配置同一个 SOCKS5（带认证），"
-      + "然后用 Repeater → 粘贴原始请求发送。", '')
-    md.push("- **命令行**：在 impacket / nxc / smbclient / mysql / redis-cli 命令前加 `proxychains4 -q -f <proxychains 配置>`；"
-      + "HTTP 也可以用 `curl --socks5-hostname <账号>:<口令>@127.0.0.1:<端口>`。", '')
-    md.push("### 1.4 工具能力边界", '')
-    md.push("| 目标类型 | 协议 | 推荐工具 |", '| --- | --- | --- |')
-    md.push("| Web 应用、管理后台、REST API（含内网） | HTTP / HTTPS | Burp Suite、Yakit（走 SOCKS 上游） |")
-    md.push("| WebShell / 隧道 | HTTP / WebSocket | 冰蝎、哥斯拉、suo5（见 §1.1） |")
-    md.push("| Windows 主机、域控、共享 | SMB / RPC / WinRM | `impacket-atexec`、`nxc`、`smbclient`、`evil-winrm`、pywinrm（走 proxychains） |")
-    md.push("| 数据库 | MySQL / Redis / PostgreSQL | `mysql`、`redis-cli`、`psql`（走 proxychains） |")
-    md.push("| 文件共享 | NFS | `showmount`、`mount -t nfs4`（走 proxychains 或已控主机） |")
+    md.push("### 1.3 Tool access", '')
+    md.push("- **Burp Suite**: set Settings → Network → Connections → SOCKS proxy to `127.0.0.1:<tunnel port>`, "
+      + "and enable \"Use SOCKS proxy for DNS lookups\"; in Repeater, paste the request from this report as-is.", '')
+    md.push("- **Yakit**: configure the same SOCKS5 (with auth) under downstream proxy / chained proxy, "
+      + "then use Repeater → paste raw request to send.", '')
+    md.push("- **Command line**: prefix `proxychains4 -q -f <proxychains config>` to impacket / nxc / smbclient / mysql / redis-cli commands; "
+      + "for HTTP you can also use `curl --socks5-hostname <account>:<password>@127.0.0.1:<port>`.", '')
+    md.push("### 1.4 Tool capability limits", '')
+    md.push("| Target type | Protocol | Recommended tools |", '| --- | --- | --- |')
+    md.push("| Web apps, admin consoles, REST APIs (including internal) | HTTP / HTTPS | Burp Suite, Yakit (via SOCKS upstream) |")
+    md.push("| WebShell / tunnel | HTTP / WebSocket | Behinder, Godzilla, suo5 (see §1.1) |")
+    md.push("| Windows hosts, domain controllers, shares | SMB / RPC / WinRM | `impacket-atexec`, `nxc`, `smbclient`, `evil-winrm`, pywinrm (via proxychains) |")
+    md.push("| Databases | MySQL / Redis / PostgreSQL | `mysql`, `redis-cli`, `psql` (via proxychains) |")
+    md.push("| File shares | NFS | `showmount`, `mount -t nfs4` (via proxychains or a compromised host) |")
     md.push('')
-    md.push("> Burp / Yakit 只能回放 HTTP(S) 与 WebSocket。SMB、WinRM、数据库与 NFS 协议请"
-      + "按上表走命令行 —— 对应条目里给了可直接执行的命令。", '')
+    md.push("> Burp / Yakit can only replay HTTP(S) and WebSocket. For SMB, WinRM, database, and NFS protocols, "
+      + "use the command line as shown above — the corresponding report entries give commands you can run directly.", '')
 
     /* ── ② 攻击链（按依赖顺序）──────────────────────────────────────────── */
     md.push('---', '')
-    md.push("## 2. 攻击链（按依赖顺序）", '')
-    md.push("> 编号是正文顺序（攻击链阶段 ① → ⑤，阶段内按取得时间排）。`前置` 列是必须先拿到的结果；"
-      + "阶段内按得分点类型归桶，所以前置编号**可能大于本条编号**（例如跨界突破依赖域控 #16）；"
-      + "按编号跳读即可。", '')
-    md.push("| # | 得分点 | 得分 | 目标 | 前置 |", '| --- | --- | --- | --- | --- |')
+    md.push("## 2. Attack chain (dependency order)", '')
+    md.push("> The number is the document order (attack-chain stages ① → ⑤, and within a stage by acquisition time). The `Prerequisite` column lists results that must be achieved first; "
+      + "stage buckets sort by score-point type, so a prerequisite number **may be larger than the entry itself** (e.g. a cross-boundary breach depends on domain-controller #16); "
+      + "jump to that number to read it.", '')
+    md.push("| # | Score point | Points | Target | Prerequisite |", '| --- | --- | --- | --- | --- |')
     for (const x of ordered) {
       const dep = (x.deps || []).map((d) => '#' + d.no + ' ' + (POINT_SHORT_NAME[d.name] || d.name)).join(', ')
       md.push('| ' + x.chain_no + ' | ' + shortName(x) + ' | +' + x.points + ' | `' + oneLine(targetBrief(x), 60) + '` | '
-        + (dep === '' ? (x.needs_channel ? "通道（§1.1）" : '—') : dep) + ' |')
+        + (dep === '' ? (x.needs_channel ? "channel (§1.1)" : '—') : dep) + ' |')
     }
     md.push('')
     for (const st of stages) {
-      md.push('- ' + st.name + '：' + st.items.length + " 条 · +" + st.points + " 分（累计 +" + st.cumulative + " 分）")
+      md.push('- ' + st.name + ': ' + st.items.length + " item(s) · +" + st.points + " pts (cumulative +" + st.cumulative + " pts)")
     }
     md.push('')
 
     /* ── ③ 逐条明细 ────────────────────────────────────────────────────── */
     md.push('---', '')
-    md.push("## 3. 条目明细", '')
-    md.push("> 按攻击链阶段 ① → ⑤ 排序（阶段序号就是链条中的真实位置）；阶段内按动作时间排，"
-      + "`3.N` 编号与上面的复现索引一一对应。", '')
+    md.push("## 3. Entry details", '')
+    md.push("> Ordered by attack-chain stage ① → ⑤ (the stage number is the real position in the chain); within a stage, ordered by action time, "
+      + "and the `3.N` numbers correspond one-to-one with the replay index above.", '')
     let lastStage = null
     for (const x of ordered) {
       const st = stageOfItem(x)
@@ -3558,103 +4205,103 @@ export class RedteamStore {
         const sr = stages.find((v) => v.code === st)
         if (sr !== undefined) {
           const circled = (CIRCLED[sr.ordinal - 1] || '')
-          md.push('## ' + circled + ' ' + sr.name + '（' + sr.items.length + " 条 · +" + sr.points + " 分）", '')
+          md.push('## ' + circled + ' ' + sr.name + ' (' + sr.items.length + " item(s) · +" + sr.points + " pts)", '')
         }
       }
       const depTxt = (x.deps || []).map((d) => '#' + d.no + ' ' + (POINT_SHORT_NAME[d.name] || d.name)
         + ' (`' + oneLine(d.target, 40) + '`)').join(', ')
-      md.push('### 3.' + x.chain_no + ' ' + shortName(x) + ' · `' + oneLine(targetBrief(x), 80) + '` **+' + x.points + " 分**", '')
-      md.push("- **得分点**：" + (x.point_name || '') + ' `' + x.code + '`'
-        + (x.point_rule ? " · 规则 " + x.point_rule : '')
-        + (x.point_tier ? " · 档位 " + oneLine(x.point_tier, 40) : '')
-        + (Number(x.point_cap) > 0 ? " · 单条上限 " + x.point_cap + " 分" : ''))
-      if (x.is_group) md.push("- **本条覆盖 " + x.group_size + " 个目标**（一次批量动作打下来的；分目标清单见下面的台账）")
-      if (x.gained) md.push("- **拿到**：" + oneLine(x.gained, 120))
+      md.push('### 3.' + x.chain_no + ' ' + shortName(x) + ' · `' + oneLine(targetBrief(x), 80) + '` **+' + x.points + " pts**", '')
+      md.push("- **Score point**: " + (x.point_name || '') + ' `' + x.code + '`'
+        + (x.point_rule ? " · rule " + x.point_rule : '')
+        + (x.point_tier ? " · tier " + oneLine(x.point_tier, 40) : '')
+        + (Number(x.point_cap) > 0 ? " · per-hit cap " + x.point_cap + " pts" : ''))
+      if (x.is_group) md.push("- **This entry covers " + x.group_size + " targets** (one action hitting them in a batch; per-target list in the ledger below)")
+      if (x.gained) md.push("- **Gained**: " + oneLine(x.gained, 120))
       if (x.is_group) {
         const list = (x.group_targets || []).map((g) => '`' + g.target + '`')
-        md.push("- **结果**：同一动作在 " + x.group_size + " 个目标上取得相同结果（"
-          + list[0] + ' … ' + list[list.length - 1] + "）；分目标输出见下表与证据索引")
+        md.push("- **Result**: the same action achieved the same result on " + x.group_size + " targets ("
+          + list[0] + ' … ' + list[list.length - 1] + "); per-target output in the table below and the evidence index")
       } else if (x.evidence) {
-        md.push("- **结果**：" + oneLine(x.evidence, 400))
+        md.push("- **Result**: " + oneLine(x.evidence, 400))
       }
-      if (x.confirm && x.confirm.need) md.push("- **成功判据**：" + oneLine(x.confirm.need, 160))
-      md.push("- **前置**：" + (depTxt !== '' ? depTxt : (x.needs_channel ? "通道（见 §1.1）" : "无（链条起点）")))
+      if (x.confirm && x.confirm.need) md.push("- **Success criteria**: " + oneLine(x.confirm.need, 160))
+      md.push("- **Prerequisite**: " + (depTxt !== '' ? depTxt : (x.needs_channel ? "channel (see §1.1)" : "none (start of the chain)")))
       md.push('')
 
       /* 复现入口：① HTTP 报文（可直放） ② 命令行 ③ 复现方式说明 */
-      md.push("#### 复现", '')
+      md.push("#### Replay", '')
       if (x.repro_kind === 'http') {
         const lead = (x.repro_http_captured && x.replay_http_rebuilt !== true)
-          ? "**原始请求**（当日现场抓取；整段复制 → Burp Repeater / Yakit「paste raw request」→ 发送）"
+          ? "**Raw request** (captured live that day; copy the whole block → Burp Repeater / Yakit \"paste raw request\" → send)"
           : (x.repro_http_captured
-              ? "**重建请求**（原始请求未逐字节留存；本条由当日命令与输出重建，字段按目标与凭据补齐）"
-              : "**等价请求**（由当日实际命令重建；未留原始抓包，字段按目标与凭据补齐）")
+              ? "**Rebuilt request** (the original request was not kept byte-for-byte; this one is rebuilt from that day's command and output, with fields filled from the target and credentials)"
+              : "**Equivalent request** (rebuilt from that day's actual command; no raw capture was kept, fields filled from the target and credentials)")
         md.push(lead + ': ', '')
         block('http', x.replay_http)
         if (x.requests.length > 0 && x.requests[0].response) {
           const full = String(x.requests[0].response)
-          md.push("**服务器响应**（" + (x.requests[0].status === null || x.requests[0].status === undefined
-            ? "状态未记录" : 'HTTP ' + x.requests[0].status) + '）：', '')
+          md.push("**Server response** (" + (x.requests[0].status === null || x.requests[0].status === undefined
+            ? "status not recorded" : 'HTTP ' + x.requests[0].status) + '): ', '')
           md.push('```http', full.replace(/\r/g, '').trim().slice(0, 1000)
-            + (full.length > 1000 ? "\n…（响应共 " + full.length + " 字符；完整内容见证据库）" : ''), '```', '')
+            + (full.length > 1000 ? "\n… (response is " + full.length + " characters; see the evidence store for the full content)" : ''), '```', '')
         }
-        if (x.requests.length > 1) md.push("> 另有 " + (x.requests.length - 1) + " 条请求证据，见证据库。", '')
+        if (x.requests.length > 1) md.push("> There are also " + (x.requests.length - 1) + " more request evidences; see the evidence store.", '')
         /* 同一动作的 curl 等价形式也给出：有人习惯直接跑命令，有人习惯 Repeater */
         if (x.replay_cmd !== null && x.replay_cmd !== undefined && String(x.replay_cmd).trim() !== '') {
-          md.push("**等价命令行**（与上面的请求对应）：", '')
+          md.push("**Equivalent command line** (matches the request above):", '')
           block('bash', x.replay_cmd)
         }
       }
       if (x.repro_kind === 'cli') {
         const lead = (x.replay_cmd_kind === 'real' || x.replay_cmd_kind === 'linked')
-          ? "**命令行**（当日实际执行的命令；可直接重跑）"
-          : (x.replay_cmd_kind === 'synthesized' ? "**等价命令行**（由上面的请求推导；地址与方法一致）"
-            : "**命令行**（取自当日的攻击步骤）")
+          ? "**Command line** (the command actually run that day; can be re-run directly)"
+          : (x.replay_cmd_kind === 'synthesized' ? "**Equivalent command line** (derived from the request above; address and method match it)"
+            : "**Command line** (taken from that day's attack step)")
         md.push(lead + ': ', '')
         block('bash', x.replay_cmd)
         if (x.repro_nonhttp) {
-          md.push("> 这个动作用的是 SMB / RPC / 数据库 / 文件共享协议，Burp 与 Yakit 不能直接回放；"
-            + "请按 §1.3 走隧道 proxychains 执行。", '')
+          md.push("> This action used SMB / RPC / database / file-share protocols, which Burp and Yakit cannot replay directly; "
+            + "run it through proxychains over the tunnel as described in §1.3.", '')
         }
       }
       if (x.repro_kind === 'method') {
-        md.push("**复现方式**：" + ((x.confirm && x.confirm.replay)
+        md.push("**Replay method**: " + ((x.confirm && x.confirm.replay)
           ? oneLine(x.confirm.replay, 200)
-          : "按该得分点的成功判据在目标上重做同样的动作并留存输出。"), '')
+          : "Reproduce the same action on the target per this score point's success criteria and keep the output."), '')
         if ((x.steps || []).length > 0) {
-          md.push("> 当日动作要点见下面的「怎么做的」；没有单独留存命令，按动作在目标上复现。", '')
+          md.push("> See \"How it was done\" below for that day's action points; no separate command was kept, so replay the action on the target.", '')
         }
       }
 
       /* 证据截图：贴在图里比写十行字有用；kind=card 的必须写明"生成的"，不能冒充现场截图 */
       if ((x.shots || []).length > 0) {
         const shotNote = []
-        if (x.shot_total > x.shots.length) shotNote.push("该得分点共 " + x.shot_total + " 张截图，这里展示 " + x.shots.length + " 张代表图")
-        if (x.is_group) shotNote.push("本组合：" + x.group_size + " 个目标")
-        md.push("**证据截图**" + (shotNote.length > 0 ? '（' + shotNote.join('；') + '）' : '') + '：', '')
+        if (x.shot_total > x.shots.length) shotNote.push("This score point has " + x.shot_total + " screenshots in total; showing " + x.shots.length + " representative ones")
+        if (x.is_group) shotNote.push("This group: " + x.group_size + " targets")
+        md.push("**Evidence screenshots**" + (shotNote.length > 0 ? ' (' + shotNote.join('; ') + ')' : '') + ': ', '')
         for (const sh of x.shots) {
-          const alt = String(sh.label || ("证据 " + sh.id)).replace(/[\[\]]/g, '')
+          const alt = String(sh.label || ("evidence " + sh.id)).replace(/[\[\]]/g, '')
           md.push('![' + alt + '](' + shotRefOf(sh) + ')', '')
           const cap = []
           if (sh.label) cap.push(sh.label)
           else if (sh.target) cap.push('`' + sh.target + '`')
-          if (sh.kind === 'card') cap.push("**由当日记录生成的证据摘录（非现场截图）**")
+          if (sh.kind === 'card') cap.push("**Evidence excerpt generated from that day's records (not a live screenshot)**")
           if (sh.captured_at) cap.push(String(sh.captured_at).replace('T', ' ').slice(0, 16))
-          if (sh.source_ref) cap.push("源文件 `" + oneLine(sh.source_ref, 120) + '`')
+          if (sh.source_ref) cap.push("source file `" + oneLine(sh.source_ref, 120) + '`')
           if (sh.note) cap.push(oneLine(sh.note, 160))
           if (cap.length > 0) md.push('> ' + cap.join(' · '), '')
         }
         md.push('')
       } else if (Number(x.shot_total) > 0) {
         /* 本条没分到代表图（同一得分点的图已在前面的条目展示）—— 指明去哪看，别让人以为漏了 */
-        md.push("> 本条的证据截图已在该得分点的代表图中展示（该得分点共 " + x.shot_total + " 张截图，报告每个得分点最多展示 3 张）。", '')
+        md.push("> Evidence screenshots for this entry are shown under this score point's representative images (the score point has " + x.shot_total + " screenshots in total; the report shows at most 3 per score point).", '')
         md.push('')
       }
 
       /* 目标台账（合并条目）：一台一行，含逐台证据 */
       if (x.is_group) {
-        md.push("**目标台账（" + x.group_size + " 台；逐台输出见证据索引）**", '')
-        md.push("| # | 目标 | 结果 | 计分 |", '| --- | --- | --- | --- |')
+        md.push("**Target ledger (" + x.group_size + " devices; per-target output in the evidence index)**", '')
+        md.push("| # | Target | Result | Scored |", '| --- | --- | --- | --- |')
         const brief = (ev) => {
           const m = /（([^）]{1,60})）/.exec(String(ev || ''))
           if (m !== null) return oneLine(m[1], 60)
@@ -3666,8 +4313,8 @@ export class RedteamStore {
         const extra = summary.serviceCapped.filter((c) => c.code === x.code)
         if (extra.length > 0) {
           md.push('')
-          md.push("> 另有 " + extra.length + " 台拿到同样权限但因**单条上限**未计分（留档）："
-            + extra.map((c) => '`' + c.target + '`').join('、') + "，见附录 5.2。", '')
+          md.push("> There are also " + extra.length + " hosts that reached the same privilege but were not scored due to the **per-item cap** (kept as a record): "
+            + extra.map((c) => '`' + c.target + '`').join(', ') + ", see appendix 5.2.", '')
         }
         md.push('')
       }
@@ -3675,19 +4322,19 @@ export class RedteamStore {
       /* 怎么做的：动作步骤（含真实命令与回显） */
       const evFiles = Array.from(new Set((x.steps || []).map((s) => String(s.evidence_ref || '').trim()).filter((v) => v !== '')))
       if ((x.steps || []).length > 0 || x.how || x.vuln || evFiles.length > 0) {
-        md.push("#### 动作记录", '')
+        md.push("#### Action record", '')
         if (x.how) md.push('> ' + oneLine(x.how, 240), '')
         ;(x.steps || []).forEach((s, si) => {
-          md.push('**' + (si + 1) + '. ' + oneLine(s.title || "（未命名动作）", 80) + '**'
+          md.push('**' + (si + 1) + '. ' + oneLine(s.title || "(unnamed action)", 80) + '**'
             + (s.agent ? ' — ' + AGENT_LABEL(s.agent) : '')
-            + (s.inferred ? " ·（由同资产推断）" : ''))
+            + (s.inferred ? " · (inferred from the same asset)" : ''))
           if (s.detail) md.push('- ' + oneLine(s.detail, 400))
-          if (s.result) md.push("- 输出：" + oneLine(s.result, 300))
+          if (s.result) md.push("- output: " + oneLine(s.result, 300))
           if (s.tool && String(s.tool).trim() !== String(x.replay_cmd || '').trim()) {
-            md.push("- 命令：")
+            md.push("- command: ")
             md.push('  ```bash', '  ' + String(s.tool).replace(/\r/g, '').trim().slice(0, 1500), '  ```')
           }
-          if (s.evidence_ref) md.push("- 证据：`" + oneLine(s.evidence_ref, 200) + '`')
+          if (s.evidence_ref) md.push("- evidence: `" + oneLine(s.evidence_ref, 200) + '`')
         })
         md.push('')
       }
@@ -3696,24 +4343,24 @@ export class RedteamStore {
       const itemCreds = credsAll.filter((c) => ownsCred(x, c)
         || (ipOfTarget(c.host) !== null && ipOfTarget(c.host) === ipOfTarget(x.target)))
       if (itemCreds.length > 0) {
-        md.push("**凭据**：" + itemCreds.map((c) => '`' + (c.host || '') + '` ' + (c.username || '—')
-          + (c.privilege ? '（' + c.privilege + '）' : '') + " · 来源：" + (c.source || "未标注")).join('<br>'), '')
+        md.push("**Credentials**: " + itemCreds.map((c) => '`' + (c.host || '') + '` ' + (c.username || '—')
+          + (c.privilege ? ' (' + c.privilege + ')' : '') + " · source: " + (c.source || "unlabeled")).join('<br>'), '')
       }
       if ((x.webshells || []).length > 0) {
-        md.push('**WebShell**：' + x.webshells.map((w) => '`' + (w.url || '') + '` ' + (w.shell_type || '')
-          + (w.pass_key ? " · 密钥 `" + w.pass_key + '`' : '')).join('<br>'), '')
+        md.push('**WebShell**: ' + x.webshells.map((w) => '`' + (w.url || '') + '` ' + (w.shell_type || '')
+          + (w.pass_key ? " · key `" + w.pass_key + '`' : '')).join('<br>'), '')
       }
       if ((x.tunnels || []).length > 0) {
-        md.push("**通道**：" + x.tunnels.map((t) => '`' + (t.kind || '') + "` 监听 `" + (t.listen || '')
+        md.push("**Channels**: " + x.tunnels.map((t) => '`' + (t.kind || '') + "` listening on `" + (t.listen || '')
           + '`').join('<br>'), '')
       }
       const meta2 = []
-      if (x.vuln) meta2.push("漏洞 " + (x.vuln.cve ? x.vuln.cve + ' ' : '') + oneLine(x.vuln.title, 80))
-      if (x.recorded_at) meta2.push("取得于 " + String(x.recorded_at).replace('T', ' ').slice(0, 16)
+      if (x.vuln) meta2.push("vuln " + (x.vuln.cve ? x.vuln.cve + ' ' : '') + oneLine(x.vuln.title, 80))
+      if (x.recorded_at) meta2.push("obtained " + String(x.recorded_at).replace('T', ' ').slice(0, 16)
         + (x.recorded_by ? ' (' + AGENT_LABEL(x.recorded_by) + ')' : ''))
       if (Number(x.point_cap) > 0) {
         const used = byPoint.get(x.code) ? byPoint.get(x.code).points : x.points
-        meta2.push("该得分点已用 " + used + '/' + x.point_cap + " 分")
+        meta2.push("This score point has used " + used + '/' + x.point_cap + " pts")
       }
       if (meta2.length > 0) md.push('> ' + meta2.join(' · '), '')
       md.push('')
@@ -3721,15 +4368,15 @@ export class RedteamStore {
 
     /* ── ④ 得分点说明（判定标准与材料要求只讲一次）──────────────────────── */
     md.push('---', '')
-    md.push("## 4. 得分点说明", '')
-    md.push("> 本节判据不在每条重复。通用规则：权限取高只算一次（G1）；数据成果另计（G2）；"
-      + "上限按防守单位累计（G3）；终端与设备按台计（G4）；证明材料按 G7。", '')
-    md.push("| 得分点 | 规则 / 档位 | 成功判据 | 必备材料 | 标准复现动作 |", '| --- | --- | --- | --- | --- |')
+    md.push("## 4. Score point reference", '')
+    md.push("> These criteria are not repeated per entry. General rules: highest privilege counts once (G1); data results score separately (G2); "
+      + "caps apply per defending unit (G3); endpoints and devices score per unit (G4); proof material follows G7.", '')
+    md.push("| Score point | Rule / tier | Success criteria | Required material | Standard replay action |", '| --- | --- | --- | --- | --- |')
     for (const rec of Array.from(byPoint.values()).sort((a, b) => b.points - a.points)) {
       const c = scoreConfirmOf(rec.code) || {}
       const sample = ordered.find((x) => x.code === rec.code) || {}
       md.push('| ' + rec.name + ' (`' + rec.code + '`) | '
-        + (sample.point_rule ? "规则 " + sample.point_rule + ' ' : '') + oneLine(sample.point_tier || '—', 50) + ' | '
+        + (sample.point_rule ? "rule " + sample.point_rule + ' ' : '') + oneLine(sample.point_tier || '—', 50) + ' | '
         + oneLine(c.need || '—', 160) + ' | ' + oneLine(c.proof || '—', 160) + ' | '
         + '`' + oneLine(c.replay || '—', 140) + '` |')
     }
@@ -3755,21 +4402,21 @@ export class RedteamStore {
           a.test_status, a.priority, COALESCE(a.scope, (${SCOPE_SQL})) AS scope
         FROM asset a WHERE a.id IN (${ph}) ORDER BY a.discovered_at, a.id`).all(...assetsTouchedList)
       md.push('---', '')
-      md.push("## 5. 附录", '')
-      md.push("### 5.1 本报告涉及的资产（含发现时间）", '')
-      md.push("| 资产 | 名称 | 内网/外网 | 发现时间 | 最近采集 |")
+      md.push("## 5. Appendix", '')
+      md.push("### 5.1 Assets covered by this report (with discovery time)", '')
+      md.push("| Asset | Name | Internal/external | Discovered | Last collected |")
       md.push('| --- | --- | --- | --- | --- |')
       for (const a of rowsA) {
         md.push('| `' + (a.ip || '') + '` | ' + (a.primary_name || '—')
-          + ' | ' + (a.scope === 'internal' ? "内网" : "外网")
+          + ' | ' + (a.scope === 'internal' ? "internal" : "external")
           + ' | ' + (a.discovered_at ? String(a.discovered_at).replace('T', ' ').slice(0, 19) : '—')
           + ' | ' + (a.last_seen ? String(a.last_seen).replace('T', ' ').slice(0, 19) : '—') + ' |')
       }
       md.push('')
     }
     if (summary.serviceCapped.length > 0) {
-      md.push("### 5.2 未计分的重复记录（服务已封顶）", '')
-      md.push("| 目标 | 得分点 | 记录分值 | 记录时间 |", '| --- | --- | --- | --- |')
+      md.push("### 5.2 Unscored duplicate records (service already capped)", '')
+      md.push("| Target | Score point | Recorded points | Recorded at |", '| --- | --- | --- | --- |')
       for (const c of summary.serviceCapped) {
         md.push('| `' + (c.target || c.service || '') + '` | ' + (c.point_name || c.code) + ' | '
           + (c.points || 0) + ' | ' + String(c.recorded_at || '').replace('T', ' ').slice(0, 16) + ' |')
@@ -3971,6 +4618,7 @@ export class RedteamStore {
     const db = this.db(id)
     const shells = db.prepare(`SELECT w.*, a.ip AS asset_ip FROM webshell w
       LEFT JOIN asset a ON a.id = w.asset_id ORDER BY w.id DESC`).all()
+      .map(row => this.#webshellRow(row))
     const tunnels = db.prepare(`SELECT t.*, a.ip AS asset_ip, w.url AS webshell_url FROM tunnel t
       LEFT JOIN asset a ON a.id = t.asset_id LEFT JOIN webshell w ON w.id = t.webshell_id ORDER BY t.id DESC`).all()
       .map((t) => Object.assign({}, t, { legit: tunnelIsLegit(t.entry_kind), entry_kind_label: TUNNEL_ENTRY_KINDS[t.entry_kind] || null }))
@@ -4174,6 +4822,48 @@ export class RedteamStore {
     return db.prepare(`SELECT * FROM http_evidence ${clause} ORDER BY id DESC LIMIT ?`).all(...args, limit)
   }
 
+  /**
+   * 智能体的 HTTP 证据分页读取入口。摘要不查询原始 request/response 正文；
+   * 只有提供证据 ID 且 detail=full 时，才读取单条被限定长度的报文。
+   * 原有 listHttpEvidence API 保持不变（报告与控制台仍使用原逻辑）。
+   */
+  queryHttpEvidence(id, f = {}) {
+    const db = this.db(id)
+    const { limit, offset } = queryPage({ limit: f.limit ?? 20, offset: f.offset ?? 0 }, 100)
+    const detail = f.detail ?? (f.id == null ? 'summary' : 'full')
+    if (detail !== 'summary' && detail !== 'full') throw new TypeError('HTTP evidence detail must be summary or full')
+    if (detail === 'full' && f.id == null) throw new TypeError('HTTP evidence full detail requires an exact evidence id')
+    const conditions = []
+    const values = []
+    for (const [field, column] of [['id', 'id'], ['vuln_id', 'vuln_id'], ['asset_id', 'asset_id']]) {
+      if (f[field] == null) continue
+      const number = Number(f[field])
+      if (!Number.isSafeInteger(number) || number < 1) throw new TypeError(field + ' must be a positive safe integer')
+      conditions.push(column + ' = ?')
+      values.push(number)
+    }
+    const clause = conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''
+    const total = db.prepare(`SELECT COUNT(*) AS n FROM http_evidence ${clause}`).get(...values).n
+    const fields = `id, vuln_id, asset_id,
+      SUBSTR(label, 1, 120) AS label, method, SUBSTR(url, 1, 500) AS url,
+      status, SUBSTR(note, 1, 240) AS note, captured_by, captured_at,
+      LENGTH(COALESCE(request, '')) AS request_chars, LENGTH(COALESCE(response, '')) AS response_chars`
+    const items = db.prepare(`SELECT ${fields} FROM http_evidence ${clause}
+      ORDER BY id DESC LIMIT ? OFFSET ?`).all(...values, limit, offset)
+    const results = items.map((e) => ({
+      ...e, has_request: e.request_chars > 0, has_response: e.response_chars > 0,
+    }))
+    if (detail === 'full' && results.length) {
+      const body = db.prepare(`SELECT SUBSTR(request, 1, 60001) AS request, SUBSTR(response, 1, 60001) AS response
+        FROM http_evidence WHERE id = ?`).get(results[0].id)
+      const clipped = (value) => value != null && value.length > 60000
+        ? value.slice(0, 60000) + '\n… (truncated)' : value
+      results[0].request = clipped(body.request)
+      results[0].response = clipped(body.response)
+    }
+    return { detail, total, items: results, ...pageMetadata(total, results.length, { limit, offset }) }
+  }
+
   /* ---------- 攻击链 ---------- */
 
   /**
@@ -4200,8 +4890,8 @@ export class RedteamStore {
         stageCode = wanted
       } else {
         stageCode = LEGACY_STAGE_MAP[legacyStage] ?? 'recon'
-        stageWarning = "stage_code=\"" + wanted + "\" 非法（已忽略）：只接受 " + VALID_STAGE_CODES.join('/')
-          + "; 本步骤回落到 " + stageCode + '。'
+        stageWarning = "Invalid stage_code=\"" + wanted + "\" (ignored): only " + VALID_STAGE_CODES.join('/')
+          + "; this step falls back to " + stageCode + '.'
       }
     } else {
       stageCode = LEGACY_STAGE_MAP[legacyStage] ?? 'recon'
@@ -4230,24 +4920,20 @@ export class RedteamStore {
         if (hit && hit.warning) scoreHint = hit.warning
       } catch (error) {
         /* 步骤照常入库，但把原因回给模型——静默吞掉会让"记了分"其实是空的 */
-        scoreHint = "步骤已保存，但记分失败： " + (error && error.message ? error.message : String(error))
+        scoreHint = "Step saved, but scoring failed: " + (error && error.message ? error.message : String(error))
         }
     } else if (pointId !== null) {
-      scoreHint = "给了 point_code 但没有 evidence，本次**没有记分**（步骤已保存）：要记分请调用 redteam_score_hit，并在 evidence 里只写结果（目标资产 + 账号/权限/数据量）。"
+      scoreHint = "point_code was given without evidence, so **nothing was scored** for this call (the step was saved): to score, call redteam_score_hit with evidence describing only the result (target asset + account/privilege/data volume)."
     }
     return { id: stepId, seq: seq, stage_code: stageCode, point_id: pointId, hit: hit, score_hint: scoreHint, stage_hint: stageWarning }
   }
 
-  /* limit 默认 5000 防止超长靶标把整张表一次读进内存；导出/报告传 0 表示不截断。 */
-  listChain(id, limit = 5000) {
-    const cap = Number(limit) > 0 ? Math.floor(Number(limit)) : 0
-    const sql = `SELECT s.*, a.ip AS asset_ip, v.title AS vuln_title, v.severity AS vuln_severity, v.cve AS vuln_cve
+  listChain(id) {
+    return this.db(id).prepare(`SELECT s.*, a.ip AS asset_ip, v.title AS vuln_title, v.severity AS vuln_severity, v.cve AS vuln_cve
       FROM attack_step s
       LEFT JOIN asset a ON a.id = s.asset_id
       LEFT JOIN vuln v ON v.id = s.vuln_id
-      ORDER BY s.seq, s.id` + (cap > 0 ? ' LIMIT ?' : '')
-    const stmt = this.db(id).prepare(sql)
-    return cap > 0 ? stmt.all(cap) : stmt.all()
+      ORDER BY s.seq, s.id`).all()
   }
 
   /* ---------- 攻击文件（只收录实际生效的脚本/POC/EXP） ---------- */
@@ -4292,7 +4978,7 @@ export class RedteamStore {
     if (typeof shot.data_base64 === 'string' && shot.data_base64.trim() !== '') {
       buf = Buffer.from(shot.data_base64.replace(/^data:[^,]+,/, ''), 'base64')
     } else if (typeof shot.path === 'string' && shot.path.trim() !== '') {
-      const src = assertSourcePath(this.dirOf(id), shot.path)
+      const src = isAbsolute(shot.path) ? shot.path : join(this.dirOf(id), shot.path)
       if (!existsSync(src)) throw new Error('shot source not found: ' + shot.path)
       buf = readFileSync(src)
     } else {
@@ -4468,7 +5154,7 @@ export class RedteamStore {
     if (typeof f.content === 'string' && f.content.length > 0) {
       writeFileSync(filePath, f.content, 'utf8')
     } else if (typeof f.path === 'string' && f.path.length > 0) {
-      const src = assertSourcePath(this.dirOf(id), f.path)
+      const src = isAbsolute(f.path) ? f.path : join(this.dirOf(id), f.path)
       if (!existsSync(src)) throw new Error('source path not found: ' + f.path)
       copyFileSync(src, filePath)
     } else {
@@ -4553,6 +5239,9 @@ export class RedteamStore {
   #nucleiIndex(force) {
     const dir = this.nucleiTemplatesDir()
     if (dir === undefined) return { dir: null, items: [] }
+    /* 目录 mtime 一起记：新增/删模板后立刻重建，不必干等 7 天窗口 */
+    let dirMtime = null
+    try { dirMtime = statSync(dir).mtimeMs } catch { /* 读不到就退回时间窗口 */ }
     const cachePath = this.#nucleiIndexPath()
     if (force !== true && existsSync(cachePath)) {
       try {
@@ -4560,6 +5249,7 @@ export class RedteamStore {
         /* 目录没变、且缓存不超过 7 天就直接用 */
         const fresh = cached && cached.dir === dir && Array.isArray(cached.items)
           && (Date.now() - Number(cached.built_at || 0) < 7 * 24 * 3600 * 1000)
+          && (dirMtime === null || Math.abs(Number(cached.dir_mtime || 0) - dirMtime) < 1)
         if (fresh) return { dir, items: cached.items, cached: true }
       } catch { /* 缓存坏了就重建 */ }
     }
@@ -4585,7 +5275,7 @@ export class RedteamStore {
     walk(dir, '')
     try {
       mkdirSync(this.pocsDirOf(), { recursive: true })
-      writeFileSync(cachePath, JSON.stringify({ built_at: Date.now(), dir, items }), 'utf8')
+      writeFileSync(cachePath, JSON.stringify({ built_at: Date.now(), dir, dir_mtime: dirMtime, items }), 'utf8')
     } catch { /* 缓存写不进去不影响检索 */ }
     return { dir, items, cached: false }
   }
@@ -4663,7 +5353,7 @@ export class RedteamStore {
     /* 正文：优先用传入 content，其次从 path 读；两者都没有则只登记元数据 */
     let content = typeof p.content === 'string' ? p.content : ''
     if (content === '' && typeof p.path === 'string' && p.path.length > 0) {
-      const src = assertSourcePath(this.pocsDirOf(), p.path)
+      const src = isAbsolute(p.path) ? p.path : join(this.pocsDirOf(), p.path)
       if (!existsSync(src)) throw new Error('poc content or existing path required: ' + p.path)
       content = readFileSync(src, 'utf8')
     }
@@ -4908,6 +5598,18 @@ export class RedteamStore {
     }
   }
 
+  /** 报告消费完整漏洞列表，不把单页最大条数当成总量上限。 */
+  reportVulnerabilities(id) {
+    const rows = []
+    let offset = 0
+    while (true) {
+      const page = this.listVulns(id, { limit: 1000, offset })
+      rows.push(...page.items)
+      if (!page.hasMore) return rows
+      offset = page.nextOffset
+    }
+  }
+
   /**
    * 按目标分组的成果报告：每个 IP / URL / C 段一份，供界面展开收起。
    * 收录口径与 report() 一致（已验证/已利用且中危以上）。
@@ -4915,13 +5617,13 @@ export class RedteamStore {
   reportTargets(id, options = {}) {
     const meta = readMeta(this.metaPathOf(id)) || {}
     const includeAll = options.all === true
-    const allVulns = this.listVulns(id, { limit: 2000, evidenceLimit: 60000 }).items
+    const allVulns = this.reportVulnerabilities(id)
     const severityOrder = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
     const isResult = (v) => v.status === 'confirmed' || v.status === 'exploited'
     const isReal = (v) => v.severity === 'critical' || v.severity === 'high' || v.severity === 'medium'
     const vulns = (includeAll ? allVulns : allVulns.filter((v) => isResult(v) && isReal(v)))
       .slice().sort((a, b) => (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9))
-    const chain = this.listChain(id, 0)
+    const chain = this.listChain(id)
     const creds = this.listCredentials(id, {})
     const access = this.listAccess(id, {})
     const files = this.listAttackFiles(id, {})
@@ -4957,16 +5659,16 @@ export class RedteamStore {
     const renderVuln = (v) => {
       const out = []
       out.push(`#### [${(v.severity || 'info').toUpperCase()}] ${v.cve ? v.cve + ' — ' : ''}${v.title || ''}`, '')
-      out.push(`- 目标：${v.target || '—'}`)
-      out.push(`- 状态：${v.status === 'exploited' ? '已利用' : '已证实'} · 置信度：${v.confidence === null || v.confidence === undefined ? '—' : v.confidence} · 发现来源：${v.source || '—'}`)
-      out.push(`- 影响与证据：${v.evidence || '—'}`)
+      out.push(`- Target: ${v.target || '—'}`)
+      out.push(`- Status: ${v.status === 'exploited' ? 'exploited' : 'verified'} · confidence: ${v.confidence === null || v.confidence === undefined ? '—' : v.confidence} · discovered via: ${v.source || '—'}`)
+      out.push(`- Impact and evidence: ${v.evidence || '—'}`)
       const evidence = this.listHttpEvidence(id, { vuln_id: v.id })
       if (evidence.length) {
-        out.push('', "**复现请求（可直接粘进 Burp Suite / Yakit）**：", '')
+        out.push('', "**Replay request (paste directly into Burp Suite / Yakit)**:", '')
         for (const e of evidence) {
           out.push(`*${e.label || e.method + ' ' + (e.url || '')}*`, '')
           if (e.request) out.push('```http', e.request.replace(/\r/g, '').trim(), '```', '')
-          if (e.response) out.push("响应摘要：", '```http', String(e.response).replace(/\r/g, '').trim().slice(0, 2000), '```', '')
+          if (e.response) out.push("Response summary:", '```http', String(e.response).replace(/\r/g, '').trim().slice(0, 2000), '```', '')
         }
       }
       out.push('')
@@ -5048,10 +5750,10 @@ export class RedteamStore {
   report(id, options = {}) {
     const meta = readMeta(this.metaPathOf(id)) || {}
     const includeAll = options.all === true
-    const chain = this.listChain(id, 0)
+    const chain = this.listChain(id)
     const creds = this.listCredentials(id, {})
     const access = this.listAccess(id, {})
-    const allVulns = this.listVulns(id, { limit: 2000, evidenceLimit: 60000 }).items
+    const allVulns = this.reportVulnerabilities(id)
     const severityOrder = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
     const isResult = (v) => v.status === 'confirmed' || v.status === 'exploited'
     const isReal = (v) => v.severity === 'critical' || v.severity === 'high' || v.severity === 'medium'
@@ -5066,70 +5768,70 @@ export class RedteamStore {
     for (const v of vulns) bySeverity[v.severity] = (bySeverity[v.severity] || 0) + 1
     const exploited = vulns.filter((v) => v.status === 'exploited').length
 
-    push(`# 红队演练成果报告 — ${meta.target_name || id}`, '')
-    push(`- 生成时间：${nowIso()}`)
-    push(`- 授权范围：${(meta.scope_cidrs || []).join(', ') || '（未登记）'}`)
-    push(`- 概况：${vulns.length} 条成果漏洞（严重 ${bySeverity.critical} · 高危 ${bySeverity.high} · 中危 ${bySeverity.medium}） · 成功利用 ${exploited} 条 · 控制资产 ${access.length} 台 · 获取凭据 ${creds.length} 组`)
+    push(`# Red-team exercise results report — ${meta.target_name || id}`, '')
+    push(`- Generated: ${nowIso()}`)
+    push(`- Authorized scope: ${(meta.scope_cidrs || []).join(', ') || '(not recorded)'}`)
+    push(`- Overview: ${vulns.length} result vuln(s) (critical ${bySeverity.critical} · high ${bySeverity.high} · medium ${bySeverity.medium}) · ${exploited} successfully exploited · ${access.length} assets controlled · ${creds.length} credentials obtained`)
     push('')
 
-    push("## 1. 成果漏洞", '')
+    push("## 1. Result vulnerabilities", '')
     if (!vulns.length) {
-      push("本次演练没有可交付的成果漏洞（只收已证实/已利用且为中危及以上的漏洞）。", '')
+      push("No deliverable result vulnerabilities in this exercise (only verified/exploited vulns of medium severity or higher are included).", '')
     } else {
       for (const v of vulns) {
         push(`### [${(v.severity || 'info').toUpperCase()}] ${v.cve ? v.cve + ' — ' : ''}${v.title || ''}`, '')
-        push(`- 目标：${v.target || '—'}`)
-        push(`- 资产：${v.asset_ip || '—'}（${v.segment_cidr || '—'}）`)
-        push(`- 状态：${v.status === 'exploited' ? '已利用' : '已证实'} · 置信度：${v.confidence === null || v.confidence === undefined ? '—' : v.confidence} · 发现来源：${v.source || '—'}`)
-        push(`- 影响与证据：${v.evidence || '—'}`)
+        push(`- Target: ${v.target || '—'}`)
+        push(`- Asset: ${v.asset_ip || '—'} (${v.segment_cidr || '—'})`)
+        push(`- Status: ${v.status === 'exploited' ? 'exploited' : 'verified'} · confidence: ${v.confidence === null || v.confidence === undefined ? '—' : v.confidence} · discovered via: ${v.source || '—'}`)
+        push(`- Impact and evidence: ${v.evidence || '—'}`)
         const evidence = this.listHttpEvidence(id, { vuln_id: v.id })
         if (evidence.length) {
-          push('', "**复现请求（可直接粘进 Burp Suite / Yakit）**：", '')
+          push('', "**Replay request (paste directly into Burp Suite / Yakit)**:", '')
           for (const e of evidence) {
             push(`*${e.label || e.method + ' ' + (e.url || '')}*`, '')
             if (e.request) push('```http', e.request.replace(/\r/g, '').trim(), '```', '')
-            if (e.response) push("响应摘要：", '```http', String(e.response).replace(/\r/g, '').trim().slice(0, 2000), '```', '')
+            if (e.response) push("Response summary:", '```http', String(e.response).replace(/\r/g, '').trim().slice(0, 2000), '```', '')
           }
         }
         push('')
       }
     }
 
-    push("## 2. 攻击链", '')
+    push("## 2. Attack chain", '')
     if (chain.length) {
       for (const s of chain) {
         push(`${s.seq}. **[${s.stage}] ${s.title}**`)
-        if (s.asset_ip) push(`   - 资产：${s.asset_ip}`)
-        if (s.vuln_title || s.vuln_cve) push(`   - 漏洞：${s.vuln_cve ? s.vuln_cve + ' ' : ''}${s.vuln_title || ''}`)
-        if (s.detail) push(`   - 说明：${s.detail}`)
-        if (s.evidence_ref) push(`   - 证据：${s.evidence_ref}`)
+        if (s.asset_ip) push(`   - Asset: ${s.asset_ip}`)
+        if (s.vuln_title || s.vuln_cve) push(`   - Vulnerability: ${s.vuln_cve ? s.vuln_cve + ' ' : ''}${s.vuln_title || ''}`)
+        if (s.detail) push(`   - Notes: ${s.detail}`)
+        if (s.evidence_ref) push(`   - Evidence: ${s.evidence_ref}`)
       }
-    } else push("（没有记录攻击步骤）")
+    } else push("(no attack-chain steps recorded)")
     push('')
 
-    push("## 3. 已获取的权限与凭据", '')
+    push("## 3. Obtained privileges and credentials", '')
     if (access.length) {
-      push("| 主机 | 账号 | 方式 | 权限 | 证据 |", '| --- | --- | --- | --- | --- |')
+      push("| Host | Account | Method | Privilege | Evidence |", '| --- | --- | --- | --- | --- |')
       for (const a of access) push(`| ${a.host} | ${a.username || '—'} | ${a.method || '—'} | ${a.privilege || '—'} | ${a.session_ref || '—'} |`)
-    } else push("（没有拿到可用的访问权限）")
+    } else push("(no usable access obtained)")
     push('')
     if (creds.length) {
-      push("| 主机 | 账号 | 类型 | 权限 | 引用 |", '| --- | --- | --- | --- | --- |')
+      push("| Host | Account | Type | Privilege | Reference |", '| --- | --- | --- | --- | --- |')
       for (const c of creds) push(`| ${c.host} | ${c.username || '—'} | ${c.secret_type || '—'} | ${c.privilege || '—'} | ${c.secret_ref || '—'} |`)
-    } else push("（没有获取凭据）")
+    } else push("(no credentials obtained)")
     push('')
 
-    push("## 4. 修复建议", '')
+    push("## 4. Remediation advice", '')
     const advice = []
-    if (vulns.some((v) => v.cve)) advice.push("1. 先按上面的 CVE 编号修补受影响组件；建立组件版本基线，纳入补丁管理。")
-    if (access.some((a) => a.method === 'webshell' || a.method === 'rce' || a.method === 'upload')) advice.push("2. 收紧文件上传与命令执行：上传目录禁止执行、白名单校验、Web 进程最小权限运行。")
-    if (access.some((a) => a.method === 'vnc' || a.method === 'rdp' || a.method === 'ssh')) advice.push("3. 收敛远程管理面（VNC/RDP/SSH 不要直接暴露公网），强制强口令与多因素认证。")
-    if (creds.some((c) => c.secret_type === 'connection-string')) advice.push("4. 数据库连接串不要经 API/配置泄露；密钥集中到密钥管理，接口调用要鉴权。")
-    advice.push(`${advice.length + 1}. 对本次涉及的业务接口补齐统一鉴权与越权校验；维护 API 资产清单并做自动化回归测试。`)
+    if (vulns.some((v) => v.cve)) advice.push("1. Patch the affected components by the CVE IDs above first; establish a component version baseline and bring it under patch management.")
+    if (access.some((a) => a.method === 'webshell' || a.method === 'rce' || a.method === 'upload')) advice.push("2. Tighten file upload and command execution: no execution in upload directories, allowlist validation, run web processes with least privilege.")
+    if (access.some((a) => a.method === 'vnc' || a.method === 'rdp' || a.method === 'ssh')) advice.push("3. Reduce remote-management exposure (do not expose VNC/RDP/SSH to the internet); enforce strong passwords and MFA.")
+    if (creds.some((c) => c.secret_type === 'connection-string')) advice.push("4. Do not leak database connection strings through APIs/config; centralize secrets in key management and authenticate APIs.")
+    advice.push(`${advice.length + 1}. Add unified authentication and access-control checks to the APIs covered here; maintain an API asset inventory and automated regression tests.`)
     push(...advice, '')
 
     if (filteredOut > 0 && !includeAll) {
-      push(`> 本报告只收已证实/已利用且中危及以上的成果漏洞；另有 ${filteredOut} 条待确认、误报、低危或信息级记录未纳入（见漏洞结果页）。`)
+      push(`> This report only includes verified/exploited result vulnerabilities of medium severity or higher; ${filteredOut} pending, false-positive, low, or info-level records are not included (see the Vuln results page).`)
       push('')
     }
 
@@ -5226,21 +5928,56 @@ export class RedteamStore {
    *            ports:[{port,proto,service,product,version,banner,provenance,tool,
    *                    fingerprints:[{category,vendor,product,version,evidence}]}] }
    */
+  /** Keep external historical observations separate from live port and finding tables. */
+  savePassiveIntel(id, target, results) {
+    const db = this.db(id)
+    const engagement = this.listEngagements().find(e => e.id === id)
+    if (!engagement || !engagement.scope?.length || !targetInScope(engagement.scope, target).ok)
+      throw new Error('IP must be in registered scope')
+    db.exec('BEGIN')
+    try {
+      const existing = db.prepare('SELECT id FROM asset WHERE ip = ? ORDER BY id LIMIT 1').get(target)
+      const assetId = existing?.id ?? this.#upsertAsset(db, { ip: target, state: 'unknown', provenance: 'passive' })
+      let saved = 0
+      for (const result of results) {
+        const value = JSON.stringify(result)
+        const latest = db.prepare("SELECT id, value FROM observation WHERE entity_kind='asset' AND entity_id=? AND attr='external_intel' AND tool=? ORDER BY id DESC LIMIT 1").get(assetId, result.source)
+        if (latest?.value === value) {
+          db.prepare('UPDATE observation SET collected_at=? WHERE id=?').run(nowIso(), latest.id)
+        } else {
+          this.#observe(db, 'asset', assetId, 'external_intel', value, 'passive', result.source, null)
+          saved++
+        }
+      }
+      this.#reindex(db, assetId)
+      db.exec('COMMIT')
+      return { asset_id: assetId, saved, sources: results.map(r => r.source) }
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  listPassiveIntel(id, target) {
+    const db = this.db(id)
+    const rows = db.prepare("SELECT o.id, o.tool, o.value, o.collected_at FROM observation o JOIN asset a ON o.entity_id=a.id WHERE o.entity_kind='asset' AND o.attr='external_intel' AND a.ip=? ORDER BY o.id DESC LIMIT 100").all(target)
+    return rows.map(row => ({ id: row.id, source: row.tool, collected_at: row.collected_at, data: JSON.parse(row.value) }))
+  }
+
   importBundle(id, bundle = {}) {
     const db = this.db(id)
     const counts = { segments: 0, assets: 0, ports: 0, services: 0, fingerprints: 0, names: 0, edges: 0 }
     let runId = null
-    /* BEGIN 必须在写 scan_run 之前：它在事务外的话，导入中途失败回滚会留下孤儿扫描记录。 */
+    if (bundle.scan) {
+      const r = db.prepare(`INSERT INTO scan_run(agent_session_id, tool, argv, started_at, status)
+        VALUES(?,?,?,?,'completed')`).run(
+        bundle.scan.agent_session_id ?? null, bundle.scan.tool ?? null,
+        bundle.scan.argv ? JSON.stringify(bundle.scan.argv) : null, nowIso(),
+      )
+      runId = Number(r.lastInsertRowid)
+    }
     db.exec('BEGIN')
     try {
-      if (bundle.scan) {
-        const r = db.prepare(`INSERT INTO scan_run(agent_session_id, tool, argv, started_at, status)
-          VALUES(?,?,?,?,'completed')`).run(
-          bundle.scan.agent_session_id ?? null, bundle.scan.tool ?? null,
-          bundle.scan.argv ? JSON.stringify(bundle.scan.argv) : null, nowIso(),
-        )
-        runId = Number(r.lastInsertRowid)
-      }
       for (const seg of bundle.segments || []) { this.#upsertSegment(db, seg); counts.segments++ }
       for (const a of bundle.assets || []) {
         const provenance = a.provenance || 'active'

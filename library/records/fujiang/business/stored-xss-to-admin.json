@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/stored-xss-to-admin",
+  "title": "用户内容与后台存储型 XSS",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/stored-xss-to-admin.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 high；对象 客服 / 审核 / 风控页面；按上下文输出编码和富文本净化；配置 CSP 与安全 Cookie，敏感操作二次验证；后台用户内容以安全数据形式渲染。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

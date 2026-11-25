@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/business/client-side-signature-forgery",
+  "title": "客户端签名与信任边界",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/business/client-side-signature-forgery.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-control"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "严重度 high；对象 H5 / App 自研接口；关键业务决策与敏感字段在服务端校验；客户端持有的材料不能成为唯一信任根；短期凭据、一次性请求与服务端事实驱动的风控。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "agent"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}

@@ -8,9 +8,10 @@
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPresetDefinition } from './preset-composition.js'
+import { adaptPresetPlugins, detectPresetCompatibility } from './preset-compat.js'
 import { scheduleClearOwnedSelectedDefault } from '../preset-default.js'
 import { ensureAllProfileBodyInserts } from '../profile-insert.js'
 
@@ -458,6 +459,37 @@ export function installPreset(options = {}) {
 }
 
 /**
+ * 预设里写的是 `name: ./anchor-gate.mjs`，宿主按 profile 目录（baseUrl）解析；
+ * 真身只有一份在 `.agent-presets/redteam/`，所以给声明了该行的 profile 补一份转发文件。
+ * 只动带生成标记的文件，用户自己放的同名文件不碰。
+ * @returns 本次写过的桥接文件路径。
+ */
+function ensureAnchorGateBridge(home, presetDir) {
+  const marker = '[dsh-purge] anchor-gate bridge (generated)'
+  if (!existsSync(join(presetDir, 'anchor-gate.mjs'))) return []
+  const profilesRoot = join(home, 'profiles')
+  if (!existsSync(profilesRoot)) return []
+  const written = []
+  for (const entry of readdirSync(profilesRoot)) {
+    const dir = join(profilesRoot, entry)
+    try {
+      if (!existsSync(join(dir, 'cordis.patch.yml'))) continue
+      const target = join(dir, 'anchor-gate.mjs')
+      if (existsSync(target) && !readFileSync(target, 'utf8').includes(marker)) continue
+      writeFileSync(target, [
+        '// ' + marker,
+        '// presets/redteam/agent.cordis.yml 写的是 name: ./anchor-gate.mjs，宿主按 profile 目录解析。',
+        '// 真身只有一份：$DSH_HOME/.agent-presets/redteam/anchor-gate.mjs，这里只做转发。',
+        'export * from "../../.agent-presets/redteam/anchor-gate.mjs";',
+        '',
+      ].join('\n'), 'utf8')
+      written.push(target)
+    } catch { /* 单个 profile 失败不影响其它 */ }
+  }
+  return written
+}
+
+/**
  * @param ctx - 插件上下文。
  */
 export function apply(ctx) {
@@ -470,6 +502,12 @@ export function apply(ctx) {
       }
     }
   } catch { /* 自愈失败不挡预设落地 */ }
+
+  try {
+    const home = process.env.DSH_HOME || join(homedir(), '.dsh')
+    const bridged = ensureAnchorGateBridge(home, join(userPresetRoot(), REDTEAM_PRESET_ID))
+    for (const p of bridged) ctx.logger?.info?.('redteam-mode: 已补 anchor-gate 桥接 %s', p)
+  } catch { /* 桥接失败不挡预设落地 */ }
 
   const paths = packagePaths()
   let result
@@ -536,7 +574,9 @@ export function apply(ctx) {
     const readyDir = existsSync(join(userPresetRoot(), 'redteam', 'agent.cordis.yml'))
       ? join(userPresetRoot(), 'redteam')
       : paths.presetDir
-    return readPresetDefinition(REDTEAM_PRESET_ID, readyDir)
+    const definition = readPresetDefinition(REDTEAM_PRESET_ID, readyDir)
+    const compatibility = detectPresetCompatibility([process.argv[1], import.meta.url])
+    return { ...definition, plugins: adaptPresetPlugins(definition.plugins, compatibility) }
   }
   const registerOnce = (registry) => {
     let definition
@@ -557,15 +597,7 @@ export function apply(ctx) {
     Promise.resolve()
       .then(async () => {
         await undeclare()
-        const release = await registry.register(definition)
-        /* 注册是异步的：cleanup 已经跑过（closed=true）时，这里再赋值就会把预设
-           永远留在宿主里——没人再来释放它。当场撤掉。 */
-        if (closed) {
-          try { await release() } catch { /* 已随宿主卸载 */ }
-          writeStatus({ ok: false, phase: 'closed-during-register' })
-          return
-        }
-        releaseDeclared = release
+        releaseDeclared = await registry.register(definition)
         let broken = null
         try {
           const row = (await registry.list()).find((p) => p.id === REDTEAM_PRESET_ID)

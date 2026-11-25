@@ -571,7 +571,7 @@ test("合规红线守卫：library schema 全绿、core-set 预算未破、无�
 
   // vendor 只读校验：vendor/dsh-purge/lib/redteam/tools.js 仍保持原始 KB_DISABLED 未被篡改
   const vendorToolsSrc = fs.readFileSync(path.join(ROOT, "vendor/dsh-purge/lib/redteam/tools.js"), "utf8");
-  assert.match(vendorToolsSrc, /const KB_DISABLED = JSON\.stringify\(\{ ok: false, error: '开源版已下架知识库', disabled: true \}/);
+  assert.match(vendorToolsSrc, /const KB_DISABLED = JSON\.stringify\(\{ ok: false, error: '[^']+', disabled: true \}/);
 });
 
 test("UI 端点与导入脚本：/api/rt/kb · /api/rt/trap-check · /api/rt/verify 及无源目录优雅跳过", async () => {

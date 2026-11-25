@@ -1553,3 +1553,21 @@ payload 域是**单个 33 字符标签** = correlationID(20) + nonce(13)，且�
 ### 19.6 遗留
 
 见 `docs/OPEN-ISSUES.md`（阻塞 1 条、限制 4 条、待办 6 条）。
+
+## 二十、知识层吸收与 vendor 快照升级（0.9.3）
+
+两件事同一轮做完，都有可重放的入口：
+
+1. **富江索引 167 条进 library**：`scripts/ingest-fujiang.mjs --src <json> --write`。
+   记录全部 `unverified`（上游自己就未验证），excerpt ≤300 字，commit 逐条记录。
+   断言在 `test/fujiang-records.test.mjs`：条数分组、excerpt 上限、空 evidence、泄漏扫描、schema 全绿。
+2. **vendor 快照 .6 → .9**：`node scripts/vendor-sync.mjs /tmp/dsh-purge-up`（上游要先 clone 到该目录）。
+   PIN 落在 `vendor/dsh-purge/PIN.json`，doctor 用它判漂移。
+
+同步时必须跟着改的两处（下次升级会再遇到）：
+
+- 上游会**重命名/删除**入口模块（这次 `platform-scanner.js` → `capability-service.js`），
+  而 `vendor-sync` 的入口清单是写死的：清单里指向已不存在的文件时，同步会**静默跳过**，
+  直到有人 import 才炸。改清单后先 `npm test`。
+- **运行期 fs 读取的数据文件**不在 ES import 闭包里（`fujiang-reference-data.json`、
+  `cve-catalog/`），必须进 EXTRA 才会被带过去。目录要递归展开。

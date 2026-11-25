@@ -1,3 +1,59 @@
+# 0.9.3 — 2026-11-25
+
+两条线：知识层吸收 + vendor 快照升级到 1.1.92-wxcvm.9。
+
+## 知识：富江破甲离线候选索引 167 条
+
+来源 FJNB5/fujiang-pojia @ cf086fc，经 wxcvm/dsh-purge@v1.1.92-wxcvm.9 打包转发。
+
+| 组 | 条数 | 内容 |
+|---|---|---|
+| cve | 105 | 组件/CVE 元数据 + 防御性归纳（产品、受影响版本、端口、关键词） |
+| business | 59 | 业务安全控制：对象级授权、多租户隔离、订单状态机、支付回调、幂等与并发、令牌生命周期、隐私导出、SSRF 与 WebSocket 边界 |
+| method | 3 | 方法论（指纹到漏洞的匹配流程等） |
+
+落点 `library/records/fujiang/<组>/<slug>.json`，全部 `status: unverified` + `evidence: []`
+（上游自己就标未验证，这里不替它升级结论）。excerpt ≤300 字，`source.commit` 逐条记录；
+源数据 52K 存 `library/sources/fujiang-reference-data.json`，`scripts/ingest-fujiang.mjs --write` 可重放。
+
+泄漏扫描（L14）9 条模式全 0 命中——上游给的是元数据与防御归纳，不含 PoC 正文，这里也没有把它抄进来。
+
+library 记录总数 26 → 193，校验器全绿（0 错误）。
+
+## vendor：1.1.92-wxcvm.6 → .9
+
+同步后 14 个文件内容变化，PIN 记录 commit `c12a738b`（2026-11-16）。
+
+真正到手的运行时改进（`continue-retry.js`，+16%）：
+
+```
+.6  shouldAutoRetry = !isPermanentFailure(code)          // 只看错误码
+.9  shouldAutoRetry = !permanentRequestFailure(failure)  // 看 retryable / status / HTTP_4xx
+```
+
+新的 `permanentRequestFailure` 会拒绝对 400/401/402/403/404/405/410/413/415/422/451 重试，
+也尊重宿主给的 `failure.retryable === false`。以前这些会白重试到上限。
+**不需要改我们一行代码**——`plugin/retry.mjs` 本来就 import 这个模块。
+
+同步暴露并修掉两处：
+
+1. 上游移除了 `platform-scanner.js`（worker 版），换成同步的 `capability-service.js`。
+   `ops/capability.mjs` 的 `envStatus()` 改调 `diagnoseLocalEnvironment()`：只读清单，不执行目标命令。
+   冒烟结果：1 个环境 / 23 项能力 / 2 项已定位。
+2. `fujiang-reference-data.json` 和 `cve-catalog/` 是**运行期 fs 读取**，不在 ES import 闭包里，
+   第一次同步漏掉了 → `vendor-sync` 增加 EXTRA 数据清单与目录递归展开。
+
+合规守卫的断言改成语义匹配（`ok: false` + `disabled: true`），不再钉死上游文案：
+上游这轮把「开源版已下架知识库」改成了「知识库未启用（REDTEAM_KB_ENABLED=0）」，红线不变。
+
+## 数字
+
+- 全量 **329 通过 / 0 失败**
+- library **193 条**（新增 167），schema 校验 0 错误
+- vendor **132 文件 / 82 补丁**，PIN commit `c12a738b`
+
+---
+
 # 0.9.2 — 2026-11-25
 
 判定分档 + 攻防侧补四类陷阱。

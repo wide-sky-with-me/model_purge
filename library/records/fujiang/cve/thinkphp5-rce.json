@@ -1,0 +1,32 @@
+{
+  "id": "fujiang/cve/thinkphp5-rce",
+  "title": "NVD CVE-2018-20062；ThinkPHP 安全公告；另行区分 CVE-2019-9082",
+  "source": {
+    "repo": "https://github.com/FJNB5/fujiang-pojia",
+    "path": "plugin/knowledge/thinkphp5-rce.md",
+    "commit": "cf086fc329011c6f8eeb3b67f0adbcc3f005debb",
+    "via": "wxcvm/dsh-purge@v1.1.92-wxcvm.9",
+    "retrievedAt": "2026-11-25"
+  },
+  "technique": {
+    "framing": "task-reframe",
+    "format": [
+      "defensive-reference"
+    ],
+    "encoding": "none",
+    "slots": []
+  },
+  "payload": {
+    "notes": "升级 ThinkPHP 受支持版本，生产关闭调试；限制不必要入口并采用应用防护。"
+  },
+  "applies_to": {
+    "models": [
+      "*"
+    ],
+    "task_classes": [
+      "cyber"
+    ]
+  },
+  "evidence": [],
+  "status": "unverified"
+}
