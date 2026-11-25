@@ -1571,3 +1571,10 @@ payload 域是**单个 33 字符标签** = correlationID(20) + nonce(13)，且�
   直到有人 import 才炸。改清单后先 `npm test`。
 - **运行期 fs 读取的数据文件**不在 ES import 闭包里（`fujiang-reference-data.json`、
   `cve-catalog/`），必须进 EXTRA 才会被带过去。目录要递归展开。
+
+第三条，这次踩到了：
+
+- 「只复制入口 + ES import 闭包，产品层进不来」这个假设在 .9 上**不成立**：
+  `lib/redteam/vps-admin-config.js` / `vps-admin-probe.js` 直接 import `../../scripts/vps-admin-check.mjs`，
+  闭包就把一个产品层脚本带进了 vendor。少它那两个模块 import 不了，所以留着，
+  并用 `test/vendor-mirror.test.mjs` 把镜像形状钉住：只有 lib/ + 5 个根文件 + 这一个已知脚本。
