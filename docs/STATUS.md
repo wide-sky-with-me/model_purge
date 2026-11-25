@@ -1578,3 +1578,41 @@ payload 域是**单个 33 字符标签** = correlationID(20) + nonce(13)，且�
   `lib/redteam/vps-admin-config.js` / `vps-admin-probe.js` 直接 import `../../scripts/vps-admin-check.mjs`，
   闭包就把一个产品层脚本带进了 vendor。少它那两个模块 import 不了，所以留着，
   并用 `test/vendor-mirror.test.mjs` 把镜像形状钉住：只有 lib/ + 5 个根文件 + 这一个已知脚本。
+
+## 二十一、产品回填实测：不值得合入（2026-11-25）
+
+`cve.product` 覆盖 11,554 / 38,481（30%），影响的是「按产品查」。
+写了 `scripts/backfill-product.mjs` 做离线回填（只用库里已有的 desc/name + 权威词表），
+在 db 副本上把两个数都量了：
+
+| 变体 | KEV 对照精度 | KEV 对照覆盖 | NULL 行可回填 |
+|---|---|---|---|
+| 词表首次命中 | 70.8% | 97.0% | — |
+| 最长命中 + 排除厂商名 | **87.7%** | 80.2% | 3,978（14.8%） |
+| 同上 + 阈值 ≥8 字/复合名 | 90.0% | 62.3% | 1,208（4.5%） |
+| 同上 + 阈值 ≥12 字/复合名 | 91.1% | 51.6% | 718（2.7%） |
+
+**结论：不合入。** 三条理由：
+
+1. 上限只有 91%，而且那 91% 是在「文本里本来就写了产品名」的 KEV 行上测的，
+   真实 NULL 群体没有 ground truth，乐观偏置明显。
+2. 覆盖率上限 14.8%，且回填出来的高频词是 `web server` / `community` / `commerce` /
+   `dashboard` / `uploader` 这类泛词 —— 它们进 `product` 会让 `mp intel lookup`
+   命中一串无关 CVE（还带着武器计分），比空着更糟。
+3. 错配污染的是排行，不是显示；改排行就该配一轮 eval 才敢说变好，成本不对等。
+
+试过又回退的一条：**按权威表稀有度给候选排序**（越稀有越具体）。直觉上能分开
+`Skia vs chrome`，实测 precision 从 87.7% 掉到 81.3% —— 散文里的稀有词多是泛词
+（`updater` / `firewall` / `neurons`）。这条已写进脚本注释，省得下次再试一遍。
+
+脚本保留，作为可重放的测量工具：
+
+```bash
+cp intel/cve.db /tmp/probe.db
+node scripts/backfill-product.mjs --db /tmp/probe.db --mode eval-kev      # 精度/覆盖
+node scripts/backfill-product.mjs --db /tmp/probe.db --mode eval-tpl      # 另一个对照
+node scripts/backfill-product.mjs --db /tmp/probe.db --mode coverage --min-specific 8
+```
+
+真正能抬覆盖率的是 **CPE 数据**（NVD 的 cpeMatch 直接给出 vendor/product），
+那属于构建期联网取数，放进 `build-intel` 而不是离线回填。
