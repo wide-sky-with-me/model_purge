@@ -149,6 +149,8 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null, defaul
           {
             kind: "exact",
             path: pathStr,
+            // 显式 required：DSH 0.2.3 起这是默认值，写出来防将来默认翻转
+            auth: "required",
             handler: async (req, res) => {
               if (!allowSameOriginRequest(req, res)) return;
               return handler(req, res);
@@ -338,6 +340,8 @@ export function installWebBridge(ctx, config = {}, { defenseStats = null, defaul
         {
           kind: "prefix",
           path: "/model-purge/workbench",
+          // 同源工作台：同样显式 required（浏览器同源请求带会话 cookie）
+          auth: "required",
           handler: async (req, res) => {
             if (!allowSameOriginRequest(req, res)) return;
             return workbenchHandler(req, res);
