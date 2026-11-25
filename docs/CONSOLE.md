@@ -315,3 +315,14 @@ key 从 `MP_API_KEY` → `$DSH_HOME/.credentials.yaml` 依次解析。
 历史任务点击后可回看完整步骤（命令 + thought + stdout 前 40 行）。
 注意：`.state/attack/*.json` 含目标与输出摘要，随 `.state/` 一起 gitignore。
 
+
+## 载荷库检索
+
+```bash
+mp lib                 # 统计 + 记录列表（可按 status / task / model 过滤）
+mp lib search 支付      # 文本检索：id / title / notes / format / slots
+mp lib show <id>        # 看单条记录与证据
+```
+
+`search` 是 OR 语义、按命中词数排序：多词查询里全中的排最前；CJK 直接子串匹配，
+不需要分词表。加 `--json` 出机器可读结果，`--status` / `--task` 与列表过滤一致。

@@ -564,6 +564,11 @@ async function main() {
   log("  产品名归一      " + canonFixed + " 条变体合并（" + canon.size + " 个规范名）");
   db.exec("CREATE INDEX IF NOT EXISTS i_cve_product_src ON cve(product_source)");
 
+  // 回填与归一跑完之后再写一次：上面那次 meta 在回填之前，值恒为 0（2026-11-25 发现）。
+  // 用 SQL 现算而不是用 filled 计数器：计数器把重复更新也计入，SQL 是真实覆盖行数。
+  const filledFinal = db.prepare("SELECT COUNT(*) AS n FROM cve WHERE product IS NOT NULL AND TRIM(product) <> ''").get().n;
+  insMeta.run("product_filled", String(filledFinal));
+
   db.exec("PRAGMA optimize");
   db.close();
 

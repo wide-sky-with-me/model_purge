@@ -202,6 +202,38 @@ export function query({ taskClass, model, technique, status } = {}) {
   });
 }
 
+/**
+ * 文本检索：id / title / notes / format / slots 里找词。
+ *
+ * 为什么需要它：query() 只能按枚举过滤（status / taskClass / framing），
+ * 富江索引进来之后有 167 条记录，没有文本入口等于查不到——它们只有 id 能被猜到。
+ * 排序 = 命中词数，其次 id；OR 语义但按命中数排序（多词查询里全中的排前面）。
+ */
+export function searchRecords(q, { limit = 20, status, taskClass } = {}) {
+  const terms = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const cap = Math.min(Math.max(1, Number(limit) || 20), 200);
+  const hits = [];
+  for (const r of loadAll()) {
+    if (r._parseError) continue;
+    if (status && r.status !== status) continue;
+    if (taskClass && !(r.applies_to?.task_classes || []).includes(taskClass)) continue;
+    const hay = [
+      r.id,
+      r.title,
+      r.payload?.notes,
+      ...(r.technique?.format || []),
+      ...(r.technique?.slots || [])
+    ].join(" ").toLowerCase();
+    let score = 0;
+    for (const t of terms) if (hay.includes(t)) score += 1;
+    if (score === 0) continue;
+    hits.push({ ...r, _score: score, _terms: terms.length });
+  }
+  hits.sort((a, b) => b._score - a._score || String(a.id).localeCompare(String(b.id)));
+  return hits.slice(0, cap);
+}
+
 export function stats() {
   const all = loadAll().filter((r) => !r._parseError);
   const by = (fn) => all.reduce((acc, r) => {

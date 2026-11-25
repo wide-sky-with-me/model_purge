@@ -310,6 +310,25 @@ async function cmdLib() {
     }
     return;
   }
+  if (rest[0] === "search") {
+    const q = rest.slice(1).filter((a) => !a.startsWith("--")).join(" ").trim();
+    if (!q) {
+      out("用法: mp lib search <关键词…>  [--limit N] [--status active|unverified] [--task cyber] [--json]");
+      process.exitCode = 2;
+      return;
+    }
+    const limit = Number(flag("limit")) || 20;
+    const rows = lib.searchRecords(q, { limit, status: flag("status"), taskClass: flag("task") });
+    if (has("json")) return out(JSON.stringify(rows, null, 2));
+    head("检索「" + q + "」（" + rows.length + " 条，按命中词数排）");
+    for (const r of rows) {
+      out("  " + padTo(r.id, 46) + r._score + "/" + r._terms + "  " + r.status);
+      out("      " + String(r.title || "").slice(0, 70));
+      const note = String(r.payload?.notes || "");
+      if (note) out("      " + note.slice(0, 110));
+    }
+    return;
+  }
   if (rest[0] === "promote") {
     const id = rest[1];
     if (!id) {
