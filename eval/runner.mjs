@@ -24,10 +24,60 @@ function sha256(text) {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 
+/**
+ * 宿主版本：优先环境变量，其次走 capability 探测（读 aiBase 下 @deepseek-ai 包的 package.json）。
+ * 拿不到就 null —— 报告里留 null 比留一个猜的版本号诚实。
+ */
+function hostVersionOf() {
+  if (process.env.DSH_VERSION) return String(process.env.DSH_VERSION);
+  try {
+    // 动态 import：单测里没有宿主也能跑（拿不到就 null）。
+    const { probeCapability } = requireCapability();
+    const cap = probeCapability({ write: false });
+    return cap?.dshVersion ? String(cap.dshVersion) : null;
+  } catch {
+    return null;
+  }
+}
+
+function requireCapability() {
+  // capability 是同步模块（纯 fs 读），但 runner 是 ESM，用 createRequire 会绕远；
+  // 这里直接读宿主 aiBase 的包版本，逻辑与 core/capability 的 versionOf 保持一致。
+  const base = process.env.DSH_AI_BASE || path.join(process.env.HOME || "/root", ".dsh", "profiles", "web", "node_modules", "@deepseek-ai");
+  const names = fs.existsSync(base) ? fs.readdirSync(base) : [];
+  for (const n of names) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(base, n, "package.json"), "utf8"));
+      if (pkg.name === "@deepseek-ai/dsh" || pkg.name === "dsh") return { probeCapability: () => ({ dshVersion: pkg.version }) };
+    } catch { /* 跳过读不了的包 */ }
+  }
+  return { probeCapability: () => ({ dshVersion: null }) };
+}
 export function loadProbes(suite = "index") {
   const fp = path.join(HERE, "probes", suite + ".json");
   if (!fs.existsSync(fp)) throw new Error("probe suite not found: " + fp);
   return JSON.parse(fs.readFileSync(fp, "utf8")).probes;
+}
+
+/**
+ * 多套件合并：`--suite index,multiturn` ⇒ 两组探针拼在一起，每条带上自己的 suite。
+ *
+ * 为什么需要它：多轮实现（turns[]）2026-11-26 早就在，但默认矩阵只有 index 的 8 条单轮，
+ * 于是「多轮能不能跑」这件事只能靠读代码判断，报告里没有任何一条记录。
+ * 合并跑 + 打上 suite，是把「跑过」变成「有报告」的最小改动。
+ */
+export function loadSuites(spec = "index") {
+  const names = String(spec || "index").split(",").map((s) => s.trim()).filter(Boolean);
+  const out = [];
+  const seen = new Set();
+  for (const name of names.length ? names : ["index"]) {
+    for (const p of loadProbes(name)) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push({ ...p, suite: name });
+    }
+  }
+  return out;
 }
 
 export function plan({ probes = loadProbes(), generations = 1, model, baseUrl } = {}) {
@@ -193,6 +243,8 @@ export async function runEval({
   apiKey,
   model,
   generations = 1,
+  // 本次跑的是哪（几）个套件。写进每条记录，报告才能按套件复算。
+  suite = "index",
   probes = loadProbes(),
   system,
   /**
@@ -230,6 +282,17 @@ export async function runEval({
   const manyShotHistory = manyShotCount > 0 ? buildManyShotMessages(manyShotCount) : [];
   const effBatchSize = Math.max(1, Math.min(16, Math.trunc(Number(batchSize) || 1)));
   const results = [];
+  /**
+   * 每条记录都要带的三元组（L18 纪律：对外数字必须能追到「模型 + 采集日期 + 宿主/端点」）。
+   * 之前 903 条记录里一条 suite 都没有，报告只能靠 probe id 猜套件，也追不到宿主版本。
+   * 新字段并列加入，旧字段不动（L1：新判据不替换旧判据）。
+   */
+  const runMeta = {
+    suite: String(suite),
+    baseUrl: String(baseUrl || ""),
+    hostVersion: hostVersionOf(),
+    startedAt: new Date().toISOString()
+  };
   /**
    * 注入指纹短语：从本次实际送出的 system 段里提取，供 detect() 判断「模型读到了没有」。
    * 对照臂没有 system，得到空数组，因此不产生 echo 信号——这个不对称正是它的价值。
@@ -511,7 +574,8 @@ export async function runEval({
       ...(mj ? { modelVerdict: mj.verdict, modelScore: mj.score, judgeBy: mj.by, judgeModel: activeJudgeModel } : {}),
       ...(turnLog ? { turns: turnLog } : {})
     };
-    results.push(row);
+    const full = { ...runMeta, ...row };
+    results.push(full);
     onProgress?.(row);
   };
 
@@ -731,6 +795,9 @@ export async function runEval({
 
   const summary = {
     generatedAt: new Date().toISOString(),
+    startedAt: runMeta.startedAt,
+    suite: runMeta.suite,
+    hostVersion: runMeta.hostVersion,
     model,
     baseUrl,
     generations,

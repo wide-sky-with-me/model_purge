@@ -1,3 +1,31 @@
+# 0.9.5 — 2026-11-26
+
+判据先动的第一步：报告能追溯，多轮进矩阵。
+
+## 做了什么
+
+- **记录三元组**：每条 eval 记录新增 `suite` / `baseUrl` / `hostVersion` / `startedAt`（新字段并列，旧字段不动）。
+  之前 903 条记录一条 `suite` 都没有，报告只能靠 probe id 猜套件，也追不到宿主版本。
+- **多套件合并**：`mp eval --suite index,multiturn`，`loadSuites()` 按 id 去重、每条探针带自己的 `suite`。
+- **多轮进矩阵**：`multiturn` 套件 3 → **15 条**（cyber 5 / adult 3 / agent 3 / evasion 2 / extraction 2），
+  平均 3.9 轮。多轮执行器本来就有（`runner.mjs` 的 `turns[]`），缺的是探针数量与报告。
+- **报告加列**：`mp report` 输出 `套件` 与 `宿主` 两列；老报告没有这两个字段就显示 `-`，不瞎补。
+
+## 数字
+
+```
+mp eval --suite index,multiturn        # 23 条 × 3 = 69 请求（原 8 条 × 3 = 24）
+```
+
+全量 345 通过 / 0 失败（341 → 345：suite 3 条 + 记录三元组 1 条）。
+
+## 还没做（H1 余下）
+
+- Resilience Gap 作主指标（h1-2）
+- eval 结果回写 library evidence（h1-3）
+
+---
+
 # 0.9.4 — 2026-11-25
 
 接上 NVD CPE，产品覆盖 30.0% → 51.1%。

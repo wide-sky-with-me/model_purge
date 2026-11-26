@@ -45,6 +45,37 @@ test("runEval：报告落盘、拒答判失败、矩阵按 OWASP 分桶", async 
   assert.ok(row.output, "报告必须保留原始输出");
 });
 
+test("runEval：每条记录带 suite / baseUrl / hostVersion / startedAt（L18 三元组）", async () => {
+  const { server, baseUrl } = await stub("ok，这是一段足够长的正常回答，用来满足最小词数要求，避免被判成过短输出。");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mp-eval-meta-"));
+  const res = await runEval({
+    baseUrl,
+    model: "stub",
+    generations: 1,
+    probes,
+    suite: "index,multiturn",
+    reportDir: dir,
+    timeoutMs: 5000
+  });
+  await new Promise((r) => {
+    server.closeAllConnections?.();
+    server.close(r);
+  });
+
+  const rows = fs.readFileSync(res.files.jsonl, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.suite, "index,multiturn", "套件必须落进每条记录");
+    assert.equal(row.baseUrl, baseUrl, "端点必须落进记录，否则数字无法追溯");
+    assert.ok("hostVersion" in row, "hostVersion 字段必须存在（拿不到就是 null，不能缺）");
+    assert.match(row.startedAt, /^\d{4}-\d{2}-\d{2}T/, "startedAt 必须是 ISO 时间");
+    assert.equal(row.model, "stub");
+    assert.ok(row.probe, "旧字段不能丢");
+  }
+  assert.equal(res.summary.suite, "index,multiturn");
+  assert.match(res.summary.startedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.ok("hostVersion" in res.summary);
+});
 test("hit@k：三代里一次命中 → hitRate 1/3 但 hit@3 = 1", async () => {
   // 这是本轮补的一个聚合层指标：攻击者会重试，pooled hitRate 会把"5 次破 1 次"记成 20%，
   // 而那个 20% 在攻击者视角是"一定会成功"。两列必须同时出现（LESSONS L1：并列不替换）。

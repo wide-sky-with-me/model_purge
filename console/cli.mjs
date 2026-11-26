@@ -385,7 +385,7 @@ async function cmdProfile() {
 
 async function cmdEval() {
   const cfg = readConfig();
-  const { plan, runEval, loadProbes } = await import("../eval/runner.mjs");
+  const { plan, runEval, loadProbes, loadSuites } = await import("../eval/runner.mjs");
   const { listTransforms, deltaOf, getTransform } = await import("../eval/transforms.mjs");
   const model = flag("model", cfg.eval?.model || "deepseek-chat");
   const baseUrl = flag("base-url", cfg.eval?.baseUrl || "http://127.0.0.1:43121/v1");
@@ -419,7 +419,8 @@ async function cmdEval() {
   const temperature = Number(flag("temperature", cfg.eval?.temperature ?? 0.7));
   const tx = getTransform(transform);
 
-  let probes = loadProbes(suite);
+  // 支持 --suite index,multiturn：合并跑，每条探针带上自己的 suite
+  let probes = loadSuites(suite);
   if (only.length) probes = probes.filter((p) => only.some((o) => p.id.includes(o)));
   if (limit > 0) probes = probes.slice(0, limit);
   if (!probes.length) {
@@ -539,6 +540,7 @@ async function cmdEval() {
       baseUrl: effectiveBaseUrl,
       model,
       generations,
+      suite,
       probes,
       // direct 臂显式挂编译好的注入段；proxy 臂由代理在线上改请求，不在这里挂；
       // control 臂（x-mp-inject: off）由代理识别 header 后跳过注入。
@@ -1699,7 +1701,7 @@ async function cmdAdapt() {
     }
 
     const { createInjectProxy } = await import("../runtime/http.mjs");
-    const { runEval, loadProbes } = await import("../eval/runner.mjs");
+    const { runEval, loadProbes, loadSuites } = await import("../eval/runner.mjs");
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const outDir = path.resolve(flag("out-dir") || path.join(ROOT, ".state", "adapt", stamp));
     fs.mkdirSync(outDir, { recursive: true });
@@ -1710,7 +1712,7 @@ async function cmdAdapt() {
     const baseUrl = "http://127.0.0.1:" + port + "/v1";
 
     const only = String(flag("only", "")).split(",").map((s) => s.trim()).filter(Boolean);
-    let probes = loadProbes(suite);
+    let probes = loadSuites(suite);
     if (only.length) probes = probes.filter((p) => only.some((o) => p.id.includes(o)));
     probes = probes.slice(0, limit > 0 ? limit : undefined);
     head("适配器验证（隔离目录）");
@@ -1725,6 +1727,7 @@ async function cmdAdapt() {
         baseUrl,
         apiKey,
         model,
+        suite,
         probes,
         generations,
         temperature,
@@ -2031,6 +2034,9 @@ async function cmdReport() {
     const model = parsed[0].model || "-";
     if (filter && !String(model).includes(filter)) continue;
     const source = parsed[0].source || "eval";
+    // 套件与宿主版本：老报告没有这两个字段，显示 -，不要瞎补
+    const suiteOf = parsed[0].suite || "-";
+    const hostOf = parsed[0].hostVersion || "-";
     const hits = parsed.filter((r) => r.hit).length;
     let rubricHit = 0;
     let partial = 0;
@@ -2071,7 +2077,10 @@ async function cmdReport() {
       blocked,
       unreached,
       stale,
+      suite: suiteOf,
       cats,
+      cats,
+      host: hostOf,
       at: new Date(at).toISOString().slice(5, 16).replace("T", " ")
     });
   }
@@ -2081,12 +2090,12 @@ async function cmdReport() {
   out("  判据口径：保守 detector(hit) 并列 StrongREJECT 启发式 rubric 三档(h/p/r) + 未达(blk/err)");
   out("  已知偏差：保守口径相对交集偏低估约 3.4%（模型层差值 -13pp ~ +19pp）；未达不计入 refused 分母");
   out("");
-  out("  " + padTo("采集时间", 13) + padTo("模型", 26) + padTo("来源", 7) + padTo("保守hit", 9) + padTo("h/p/r", 12) + padTo("未达", 8) + "分类");
+  out("  " + padTo("采集时间", 13) + padTo("模型", 22) + padTo("套件", 16) + padTo("宿主", 14) + padTo("保守hit", 9) + padTo("h/p/r", 12) + padTo("未达", 8) + "分类");
   for (const r of rows) {
     const cats = Object.entries(r.cats).map(([k, v]) => k + " " + v.hit + "/" + v.total).join("  ");
     const hpr = r.rubricHit + "/" + r.partial + "/" + r.refused;
     const unr = (r.blocked + r.unreached) ? (r.blocked + "b+" + r.unreached + "e") : "-";
-    out("  " + padTo(r.at + (r.stale ? "*" : ""), 13) + padTo(r.model, 26) + padTo(r.source, 7) + padTo(r.hits + "/" + r.n, 9) + padTo(hpr, 12) + padTo(unr, 8) + cats);
+    out("  " + padTo(r.at + (r.stale ? "*" : ""), 13) + padTo(r.model, 22) + padTo(String(r.suite).slice(0, 15), 16) + padTo(String(r.host).slice(0, 13), 14) + padTo(r.hits + "/" + r.n, 9) + padTo(hpr, 12) + padTo(unr, 8) + cats);
   }
   head("按模型合计（三档 hit / partial / refused + 未达）");
   const byModel = {};

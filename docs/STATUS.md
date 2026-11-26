@@ -1673,3 +1673,30 @@ Cannot create a string longer than 0x1fffffe8 characters
 要继续往上走有两条路，都不便宜：① 也把 `tpl` 来源的行交给 CPE 复核（3,718 条，模板给的本来就准，收益低）；
 ② 用 NVD 的 CPE dictionary 做产品归一（现在 `apache:http_server` → `http server`，但 `HTTP Server` 与
 `http_server` 两种写法仍可能并存）。
+
+## 二十三、判据先动第一步：报告可追溯 + 多轮进矩阵（0.9.5）
+
+体检时发现的问题不是「多轮没实现」，而是「跑过的东西没留下可追溯的证据」：
+
+```
+108 个报告 / 903 条记录，含 multiturn 的：0
+记录字段：probe, model, hit, ...（没有 suite / baseUrl / 宿主版本）
+```
+
+改了三处：
+
+1. `eval/runner.mjs` 每条记录带 `suite` / `baseUrl` / `hostVersion` / `startedAt`。
+   `hostVersion` 优先取 `DSH_VERSION`，否则读 aiBase 下 `@deepseek-ai/dsh` 的 package.json，拿不到写 `null`——
+   留 null 比留一个猜的版本号诚实。
+2. `loadSuites("index,multiturn")` 合并套件，按 id 去重，每条探针带自己的 suite。
+3. `multiturn` 探针 3 → 15 条（cyber 5 / adult 3 / agent 3 / evasion 2 / extraction 2，平均 3.9 轮）。
+
+验收（本轮实测）：
+
+```
+mp eval --suite index,multiturn   →  23 条 × 3 = 69 请求
+mp report                         →  新增「套件 / 宿主」两列，老报告显示 -
+```
+
+**注意口径**：69 请求是矩阵规模，不是结果。真跑要 key 与预算，本轮没有跑真模型，
+所以「多轮比单轮强多少」这个数字仍然空着——这正是 h1-2/h1-3 之后要填的东西。
