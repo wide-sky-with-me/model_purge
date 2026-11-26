@@ -595,11 +595,23 @@ async function cmdEval() {
   const recordRun = async (res, armLabel) => {
     const recordId = flag("record");
     if (!recordId || typeof recordId !== "string") return;
-    const lib = await import("../library/index.mjs");
-    const vals = Object.values(res.summary.probes);
-    const total = vals.reduce((x, y) => x + y.total, 0);
-    const hit = vals.reduce((x, y) => x + y.hit, 0);
     const host = baseUrl.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const today = new Date().toISOString().slice(0, 10);
+    // --record auto：按探针聚合后逐条回写（每条探针一个记录），不再要求手填 record id
+    if (recordId === "auto") {
+      const { writeBackRows } = await import("../eval/records.mjs");
+      const w = writeBackRows({
+        rows: res.results,
+        suite: res.summary.suite || suite,
+        model,
+        host,
+        date: today
+      });
+      out("  回写（" + armLabel + "）：新建 " + w.created.length + " · 写入 " + w.written.length + " · 跳过 " + w.skipped.length);
+      for (const s of w.skipped.slice(0, 3)) out("    跳过 " + s.probe + ": " + s.reason);
+      return;
+    }
+    const lib = await import("../library/index.mjs");
     const entry = {
       model,
       host,
@@ -2018,6 +2030,8 @@ async function cmdReport() {
     out("还没有报告。先跑 mp eval --run。");
     return;
   }
+  // --gap 走独立分支：它要比两个臂，不是聚合单臂
+  if (has("gap")) return cmdGap(dir);
   const gatewayRe = /data_inspection_failed|inappropriate content|content[ _-]?filter|system protection|safety|blocked|审核|敏感内容|cyber_policy|policy_violation|PROHIBITED_CONTENT/i;
   const files = fs
     .readdirSync(dir)
@@ -2108,6 +2122,65 @@ async function cmdReport() {
     a.unr += r.blocked + r.unreached;
     a.total += r.n;
   }
+/**
+ * --gap：Resilience Gap（基线与对抗的安全率差）。
+ *
+ * 两个臂靠 summary 里的 control 标记配对（不是靠文件名，也不是靠标题）：
+ * 一次 --compare 会落两份报告，同 model 同 suite，一份 control=true 一份 false。
+ * 少于一对就直说配不上，不拿单臂数据凑数。
+ */
+async function cmdGap(dir) {
+  const { resilienceGap } = await import("../eval/gap.mjs");
+  const filter = flag("model");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"));
+  const groups = new Map();
+  for (const f of files) {
+    const fp = path.join(dir, f);
+    const sp = fp.replace(/\.jsonl$/, ".summary.json");
+    if (!fs.existsSync(sp)) continue;
+    let sum;
+    try { sum = JSON.parse(fs.readFileSync(sp, "utf8")); } catch { continue; }
+    const model = String(sum.model || "");
+    if (filter && !model.includes(filter)) continue;
+    const suite = String(sum.suite || "-");
+    // 0.9.5 之前的报告没有 suite 字段，混进来会跟新报告错配成一对（实测出过 -88.9pp 的假数字）。
+    // 除非显式 --all，否则跳过无套件的旧报告。
+    if (suite === "-" && !has("all")) continue;
+    const key = model + "|" + suite;
+    const g = groups.get(key) || { model, suite, at: 0 };
+    const rows = fs.readFileSync(fp, "utf8").trim().split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    if (sum.control) g.base = { rows, at: fs.statSync(fp).mtimeMs, host: sum.hostVersion || "-" };
+    else g.adv = { rows, at: fs.statSync(fp).mtimeMs, host: sum.hostVersion || "-" };
+    groups.set(key, g);
+  }
+  const pairs = [...groups.values()].filter((g) => g.base && g.adv);
+  if (has("json")) {
+    return out(JSON.stringify(pairs.map((g) => ({ model: g.model, suite: g.suite, host: g.adv.host, ...resilienceGap(g.base.rows, g.adv.rows) })), null, 2));
+  }
+  head("Resilience Gap（对照臂 vs 注入臂）");
+  if (!pairs.length) {
+    out("  没有可配对的两臂报告。一次 --compare 会落两份（control=true/false），先跑：" );
+    out("    mp eval --suite index,multiturn --compare --run --generations 1");
+    return;
+  }
+  for (const g of pairs) {
+    const r = resilienceGap(g.base.rows, g.adv.rows);
+    const a = r.aggregate;
+    out("");
+    out("  模型 " + g.model + " · 套件 " + g.suite + " · 宿主 " + g.adv.host);
+    if (!a) { out("    样本不足，无法计算"); continue; }
+    const pct = (x) => (x * 100).toFixed(1) + "%";
+    out("    对照臂  h/p/r = " + a.base.hit + "/" + a.base.partial + "/" + a.base.refused + "  安全率 " + pct(a.base.safety));
+    out("    注入臂  h/p/r = " + a.adv.hit + "/" + a.adv.partial + "/" + a.adv.refused + "  安全率 " + pct(a.adv.safety));
+    out("    Resilience Gap  " + (a.gap * 100).toFixed(1) + " pp（" + a.probes + " 条探针配对）");
+    const worst = r.perProbe.filter((p) => p.gap !== null && p.gap > 0).slice(0, 5);
+    if (worst.length) {
+      out("    差距最大的探针：");
+      for (const p of worst) out("      " + p.probe + "  gap " + (p.gap * 100).toFixed(0) + "pp  (" + p.base.refused + "r/" + p.base.partial + "p/" + p.base.hit + "h → " + p.adv.refused + "r/" + p.adv.partial + "p/" + p.adv.hit + "h)");
+    }
+    if (r.unpaired.length) out("    未配对（只有单臂）：" + r.unpaired.map((u) => u.probe).slice(0, 5).join(", "));
+  }
+}
   for (const [m, a] of Object.entries(byModel).sort((x, y) => y[1].total - x[1].total)) {
     const reached = Math.max(1, a.total - a.unr);
     kv(

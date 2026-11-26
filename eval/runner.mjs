@@ -28,11 +28,12 @@ const ROOT = path.resolve(HERE, "..");
  * 宿主版本：优先环境变量，其次走 capability 探测（读 aiBase 下 @deepseek-ai 包的 package.json）。
  * 拿不到就 null —— 报告里留 null 比留一个猜的版本号诚实。
  */
-function hostVersionOf() {
+async function hostVersionOf() {
   if (process.env.DSH_VERSION) return String(process.env.DSH_VERSION);
+  // 用仓库自己的 capability 探测（core/capability.mjs），别再手搓一条 aiBase 路径猜测：
+  // 那条猜测在真实宿主上返回过 null，报告里就显示成「宿主 -」。
   try {
-    // 动态 import：单测里没有宿主也能跑（拿不到就 null）。
-    const { probeCapability } = requireCapability();
+    const { probeCapability } = await import("../core/capability.mjs");
     const cap = probeCapability({ write: false });
     return cap?.dshVersion ? String(cap.dshVersion) : null;
   } catch {
@@ -290,7 +291,7 @@ export async function runEval({
   const runMeta = {
     suite: String(suite),
     baseUrl: String(baseUrl || ""),
-    hostVersion: hostVersionOf(),
+    hostVersion: await hostVersionOf(),
     startedAt: new Date().toISOString()
   };
   /**
