@@ -109,6 +109,14 @@ async function cmdStatus() {
   kv("drifted", doctor.summary.drifted);
   kv("missing", doctor.summary.missing);
   kv("variant 关闭", doctor.summary.disabled);
+  if (doctor.baks) {
+    const b = doctor.baks;
+    kv("备份", b.total + " 个（fresh " + b.fresh + " · identical " + b.identical.length + " · stale " + b.stale.length + (b.orphan ? " · orphan " + b.orphan : "") + "）");
+    if (b.stale.length) {
+      out("  ⚠ 有备份早于当前安装（" + (b.installAt ? new Date(b.installAt).toISOString().slice(0, 16) : "?") + "）：" + b.stale.slice(0, 3).map((x) => x.path).join(", "));
+      out("    这些备份不能用来回滚（会降级文件）。回滚前先 mp snapshot 留档。");
+    }
+  }
 
   head("载荷库");
   kv("记录", st.total + "（active " + (st.byStatus.active || 0) + " / retired " + (st.byStatus.retired || 0) + " / unverified " + (st.byStatus.unverified || 0) + "）");
@@ -219,6 +227,18 @@ async function cmdDoctor() {
     kv("被回退(reverted)", s.reverted + "  ← 宿主可能重建过，跑 mp apply --set " + s.set + " --yes");
     for (const x of report.reverted?.ids || []) out("      " + String(x.id).padStart(2) + "  " + x.name + "  (现在 " + x.now + ")");
   }
+  if ("idempotent" in s) {
+    kv("幂等", s.idempotent === null ? "无法判定（" + (s.idempotentError || "?") + "）" : s.idempotent ? "是（再跑一次 0 待改）" : "否（还有 " + s.willChange + " 条会再改一次）");
+  }
+  if (report.baks) {
+    const b = report.baks;
+    kv("备份新鲜度", b.total + " 个（fresh " + b.fresh + " · identical " + b.identical.length + " · stale " + b.stale.length + (b.orphan ? " · orphan " + b.orphan : "") + "）");
+    if (b.stale.length) {
+      out("  ⚠ 有 " + b.stale.length + " 个备份早于当前安装（" + (b.installAt ? new Date(b.installAt).toISOString().slice(0, 16) : "?") + "）：");
+      for (const x of b.stale.slice(0, 3)) out("      " + x.path + "  bak@" + x.bakAt.slice(5, 16));
+      out("    → 这些备份不能用来回滚（会降级文件）。回滚前先 mp snapshot 留档。");
+    }
+  }
   kv("报告", path.join(ROOT, ".state", "doctor.json"));
   process.exitCode = exitCodeOf(report);
 }
@@ -251,9 +271,67 @@ async function cmdApply() {
   }
 }
 
+/**
+ * 宿主工作区快照：把被改动的宿主文件原样留档。
+ *
+ * 理由（I-17）：`.dshpurge.bak` 有可能早于当前安装，拿它回滚等于降级文件。
+ * 快照不依赖 bak 的历史，直接取「现在磁盘上的样子」+ git diff，回滚失效时用它兜底。
+ */
+async function cmdSnapshot() {
+  const { execFileSync } = await import("node:child_process");
+  const { probeCapability } = await import("../core/capability.mjs");
+  const cap = probeCapability({ write: false });
+  if (!cap.aiBase) {
+    out("宿主未找到，先跑 mp cap 确认路径。");
+    process.exitCode = 2;
+    return;
+  }
+  let repo = "";
+  try {
+    repo = execFileSync("git", ["-C", fs.realpathSync(cap.aiBase), "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  } catch {
+    repo = "";
+  }
+  if (!repo) {
+    out("aiBase 不在 git 仓库里，做不了 git 快照：", cap.aiBase);
+    process.exitCode = 1;
+    return;
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const dir = path.join(ROOT, ".state", "host-snapshot-" + (cap.dshVersion || "unknown") + "-" + stamp);
+  fs.mkdirSync(dir, { recursive: true });
+  let files = [];
+  try {
+    files = execFileSync("git", ["-C", repo, "status", "--porcelain"], { encoding: "utf8" })
+      .split("\n").map((l) => l.slice(3).trim()).filter(Boolean);
+  } catch { files = []; }
+  fs.writeFileSync(path.join(dir, "manifest.txt"), files.join("\n") + "\n");
+  let patchBytes = 0;
+  try {
+    const diff = execFileSync("git", ["-C", repo, "diff"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    fs.writeFileSync(path.join(dir, "working-tree.patch"), diff);
+    patchBytes = diff.length;
+  } catch { /* diff 失败就只留清单 */ }
+  let tarOk = false;
+  if (files.length) {
+    try {
+      execFileSync("tar", ["czf", path.join(dir, "files.tar.gz"), "-C", repo, ...files], { maxBuffer: 256 * 1024 * 1024 });
+      tarOk = true;
+    } catch { tarOk = false; }
+  }
+  head("宿主快照");
+  kv("仓库", repo);
+  kv("宿主版本", cap.dshVersion || "-");
+  kv("改动文件", files.length);
+  kv("diff 字节", patchBytes);
+  kv("归档", tarOk ? path.join(dir, "files.tar.gz") : "（未生成）");
+  kv("目录", dir);
+  out("");
+  out("  回滚前留一份：mp rollback 检测到陈旧备份时会拒绝，那时用它兜底。");
+}
 async function cmdRollback() {
   const { rollbackCore } = await import("../core/apply.mjs");
-  const res = await rollbackCore({ confirm: has("yes") });
+  const res = await rollbackCore({ confirm: has("yes"), force: has("force") });
   if (has("json")) return out(JSON.stringify(res, null, 2));
   if (res.reason === "host-not-found") {
     out("宿主未找到，先跑 mp cap 确认路径。");
@@ -2927,6 +3005,7 @@ const table = {
   doctor: cmdDoctor,
   apply: cmdApply,
   rollback: cmdRollback,
+  snapshot: cmdSnapshot,
   attack: cmdAttack,
   setup: cmdSetup,
   lib: cmdLib,

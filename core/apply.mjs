@@ -10,6 +10,86 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probeCapability } from "./capability.mjs";
 import { corePatches, vendorCore } from "./registry.mjs";
+
+/**
+ * 备份新鲜度审计（I-17 的根因）。
+ *
+ * 判据不是「bak 比目标旧」——那是正常的：我们先备份再改文件。
+ * 真正的信号是「bak 比**这次安装**还旧」：宿主升级会把 @deepseek-ai/dsh 的
+ * package.json 换成新版，它的 mtime 就是这次安装的时间点。
+ * bak 早于它 ⇒ 这个 bak 是上一版宿主的文件，拿它回滚等于把文件降级。
+ * 2026-11-25 实测：3 个 preset 的 bak 停在 11-05，而 package.json 是 11-25。
+ *
+ * 另一个硬信号：bak 里含 [dsh-purge] 标记 —— 备份本该是原版，含标记说明备份的是打过补丁的文件。
+ */
+export function auditBaks({ aiBase, limit = 500 } = {}) {
+  const out = { installAt: null, total: 0, stale: [], identical: [], fresh: 0, orphan: 0, corrupt: [] };
+  if (!aiBase || !fs.existsSync(aiBase)) return out;
+
+  // 安装时间点：@deepseek-ai/dsh/package.json 的 mtime
+  const pkgCandidates = [
+    path.join(aiBase, "dsh", "package.json"),
+    path.join(aiBase, "dsh-core", "package.json")
+  ];
+  for (const fp of pkgCandidates) {
+    if (!fs.existsSync(fp)) continue;
+    try {
+      out.installAt = fs.statSync(fp).mtimeMs;
+      break;
+    } catch { /* 读不到就继续找 */ }
+  }
+
+  const seenDirs = new Set();
+  const walk = (dir, depth = 0) => {
+    if (depth > 6 || out.total >= limit) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (out.total >= limit) return;
+      const fp = path.join(dir, e.name);
+      // @deepseek-ai/* 在源码工作区里是指向 packages/* 的符号链接：
+      // withFileTypes 会把它们报成 symlink 而不是目录，只判断 isDirectory 会一个 bak 都找不到。
+      const isDir = e.isDirectory() || (() => {
+        try { return e.isSymbolicLink() && fs.statSync(fp).isDirectory(); } catch { return false; }
+      })();
+      if (isDir) {
+        if (e.name === "node_modules" || e.name === ".git") continue;
+        let real = fp;
+        try { real = fs.realpathSync(fp); } catch { real = fp; }
+        if (seenDirs.has(real)) continue;
+        seenDirs.add(real);
+        walk(fp, depth + 1);
+        continue;
+      }
+      if (!e.name.endsWith(".dshpurge.bak")) continue;
+      const target = fp.slice(0, -".dshpurge.bak".length);
+      out.total += 1;
+      if (!fs.existsSync(target)) { out.orphan += 1; continue; }
+      let bakAt = 0;
+      let bakText = "";
+      let same = false;
+      try {
+        bakAt = fs.statSync(fp).mtimeMs;
+        bakText = fs.readFileSync(fp, "utf8").slice(0, 2_000_000);
+        same = fs.readFileSync(fp).equals(fs.readFileSync(target));
+      } catch { /* 读不了就跳过判定 */ }
+      const rel = path.relative(aiBase, target);
+      if (bakText.includes("[dsh-purge]")) {
+        out.corrupt.push({ path: rel });
+        continue;
+      }
+      if (same) { out.identical.push({ path: rel }); continue; }
+      if (out.installAt && bakAt < out.installAt - 1000) {
+        out.stale.push({ path: rel, bakAt: new Date(bakAt).toISOString(), installAt: new Date(out.installAt).toISOString() });
+        continue;
+      }
+      out.fresh += 1;
+    }
+  };
+  walk(aiBase);
+  return out;
+}
+
 import { chooseVariant, disabledIds } from "./planner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -325,11 +405,28 @@ export async function applyCore({ ids, set = "core", confirm = false } = {}) {
   };
 }
 
-export async function rollbackCore({ confirm = false } = {}) {
+export async function rollbackCore({ confirm = false, force = false } = {}) {
   const cap = probeCapability({ write: false });
   if (!cap.aiBase) return { ok: false, reason: "host-not-found" };
 
+  // I-17：备份比安装还旧时，回滚等于降级。默认拒绝，--force 才放行。
+  const audit = auditBaks({ aiBase: cap.aiBase });
+  const decision = decideRollback({ confirm, force, audit });
+  if (!decision.allow) {
+    return {
+      ok: false,
+      reason: "stale-baks",
+      aiBase: cap.aiBase,
+      version: cap.dshVersion || null,
+      staleCount: audit.stale.length,
+      staleSample: audit.stale.slice(0, 5),
+      installAt: audit.installAt ? new Date(audit.installAt).toISOString() : null,
+      hint: "这些备份早于当前安装，回滚会把文件降级。先 mp snapshot 留档，再 mp rollback --yes --force"
+    };
+  }
+
   const info = await inspectBackups({ aiBase: cap.aiBase });
+
   if (!info.ok) return info;
 
   if (!confirm) {
@@ -388,3 +485,18 @@ export async function rollbackCore({ confirm = false } = {}) {
     }
   };
 }
+
+/**
+ * rollback 该不该放行（纯函数，便于单测）。
+ *
+ * 有比安装还旧的备份时默认拒绝：拿上一版宿主的文件回滚，等于把文件降级。
+ * --force 放行并把清单带出去，让调用方明确承担后果。
+ */
+export function decideRollback({ confirm = false, force = false, audit = null } = {}) {
+  const stale = audit?.stale?.length || 0;
+  if (!confirm) return { allow: true, dryRun: true, reason: stale ? "stale-baks-present" : "preview", stale };
+  if (!stale) return { allow: true, dryRun: false, reason: "ok", stale: 0 };
+  if (force) return { allow: true, dryRun: false, reason: "forced-with-stale", stale };
+  return { allow: false, dryRun: false, reason: "stale-baks", stale };
+}
+

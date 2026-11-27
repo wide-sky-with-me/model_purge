@@ -1,3 +1,54 @@
+# 0.9.8 — 2026-11-27
+
+H3 收口第一件：把「升级适配」做成可检查的三件事 —— 备份新鲜度、幂等断言、回滚兜底。
+
+## 备份新鲜度（I-17 的根因）
+
+`core/apply.mjs` 新增 `auditBaks({aiBase})`。判据不是「bak 比目标旧」（那本来就正常，
+我们先备份再改文件），而是**「bak 比这次安装还旧」**：
+
+```
+installAt = @deepseek-ai/dsh/package.json 的 mtime   ← 宿主升级会换它
+bak.mtime < installAt  → stale（拿它回滚等于降级文件）
+bak 内容含 [dsh-purge]  → corrupt（备份的是打过补丁的文件）
+bak 与目标一致          → identical（空备份，无害但占位）
+```
+
+`mp doctor` 现在直接报：
+
+```
+  幂等               是（再跑一次 0 待改）
+  备份新鲜度         47 个（fresh 38 · identical 9 · stale 0）
+```
+
+stale > 0 时会列出前三个路径并提示「先 mp snapshot 留档」。
+
+## 回滚兜底
+
+- `rollbackCore` 检测到 stale 备份**默认拒绝**，返回 `stale-baks` + 清单 + installAt；
+  `--yes --force` 才放行（放行会记 `forced-with-stale`）。
+- 新增 `mp snapshot`：把宿主工作区改动（git status 清单 + working-tree.patch + files.tar.gz）
+  存进 `.state/host-snapshot-<版本>-<时间>/`。实测：60 个文件 / 122,550 字节 diff。
+
+这样即使备份不可信，也有「现在的磁盘样子」可回。
+
+## 幂等断言
+
+`runDoctor` 结尾再跑一次 dry-run apply：`willChange === 0` 才算幂等。
+不为 0 说明补丁打不干净——补丁看着 applied，其实每次都在重打，这是升级适配里最难发现的一类。
+
+## 数字
+
+- 全量 **367 通过 / 0 失败**（362 → 367：baks 5 条）
+- 本机现状：applied 19/23、幂等 是、stale 0（3 个 11-05 的旧 preset 备份在早前一次 apply 里已被刷新）
+
+## 没验到的
+
+stale 分支在**本机没有真实样本**（现在 stale 0），只在测试里用合成目录验过：
+陈旧/新鲜/一致/损坏/孤儿五种形态各一条断言。等下一次宿主升级才能看到真样本。
+
+---
+
 # 0.9.7 — 2026-11-27
 
 H2 闭环落地：目标 → 候选 CVE → 验证 → 证据 → 刷新命中索引，外加软 404 压误报。

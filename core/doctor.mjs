@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probeCapability } from "./capability.mjs";
 import { corePatches, vendorCore, vendorPin, readCoreSet } from "./registry.mjs";
+import { auditBaks, applyCore } from "./apply.mjs";
 import { chooseVariant, disabledIds } from "./planner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -123,8 +124,24 @@ export async function runDoctor({ ids, set = "core", write = true } = {}) {
     na: count("not-applicable"),
     set,
     budget: readCoreSet(set).budget,
-    needles: Object.fromEntries(Object.entries(cap.needles).map(([k, v]) => [k, v.length]))
+    needles: Object.fromEntries(Object.entries(cap.needles).map(([k, v]) => [k, v.length])),
+    // I-17：备份新鲜度。stale > 0 表示有备份早于当前安装，回滚会降级文件。
+    staleBaks: (report.baks = auditBaks({ aiBase: cap.aiBase })).stale.length,
+    identicalBaks: report.baks.identical.length,
   };
+  /**
+   * 幂等断言：再跑一次 dry-run apply，应该是 0 待改。
+   * 不为 0 说明补丁打不干净（apply 后仍会产生待改），
+   * 那是升级适配里最难发现的一类问题——补丁看着 applied，其实每次都在重打。
+   */
+  try {
+    const dry = await applyCore({ set, confirm: false });
+    report.summary.willChange = (dry.willChange || []).length;
+    report.summary.idempotent = report.summary.willChange === 0;
+  } catch (e) {
+    report.summary.idempotent = null;
+    report.summary.idempotentError = String((e && e.message) || e);
+  }
   /**
    * 「打过又丢了」检测。
    *
