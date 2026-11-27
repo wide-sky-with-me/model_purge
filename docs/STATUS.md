@@ -1721,3 +1721,26 @@ library 193 → 207 条。两条纪律落在代码里：证据只挂描述被测
 踩到并修掉的两个：`evidence.items` 是 `additionalProperties:false`（多塞一个 `partial_rate` 就整条被拒，
 且是静默跳过）；探针 `category` 不等于记录 `task_class`（adult/malwaregen/sysprompt_extraction/encoding
 全被判未知，8 条只写进 2 条）—— 现在有显式映射表，原始细分桶留在 notes。
+
+## 二十五、攻防闭环落地 + 软 404 压误报（0.9.7）
+
+**闭环**：`mp intel loop <target> --product P --limit N [--dry]`
+
+编排顺序：scope 闸门 → `searchCve` 候选 → 模板/差分验证 → 软 404 确认 → findings + evidence → 刷新命中索引。
+不新增判定逻辑：判据仍来自 nuclei 与 `differentialHttpProbe`，这一层只负责串起来并记账。
+
+三条纪律写进代码：
+
+1. 未授权不进循环（`scope.checkTarget` 不是 allowed 就返回 out-of-scope）；
+2. 没有检测手段的候选**跳过并写证据**（`no-check-available`），不拿产品名相似当验证；
+3. `diff` 模式必须显式给 `--poc-url`，模块不发明验证地址。
+
+**误报压制**：`confirmNotSoft404(url)` 取两条随机路径当对照，
+两条都 2xx 且归一化正文长度差 ≤15% → 判 `false_positive`（软 404 / 统一假 200）；
+对照 404 或内容不同 → 放行；对照不可达 → `inconclusive`（不误判）。
+接在模板命中之后、写 findings 之前。
+
+dry-run 实测（127.0.0.1 + grafana）：3 个候选，三条都解析到 nuclei 模板（CVE-2021-43798 / CVE-2021-39226 / CVE-2025-4123）。
+
+**未完成的部分**：h2-1 原定「30 个目标跑通」，本轮只做到**能跑**（loopback + 注入依赖的 9 条测试），
+没有 30 个授权目标可打。单开 h2-3 挂账，不把「代码就绪」写成「已验证规模」。

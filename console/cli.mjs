@@ -844,6 +844,47 @@ async function cmdIntel() {
   const intel = await import("../ops/intel.mjs");
   const sub = (rest[0] || "status").toLowerCase();
 
+  if (sub === "loop") {
+    // mp intel loop <target> [--product P] [--limit N] [--mode auto|template|diff] [--poc-url U] [--dry]
+    const { runLookupLoop } = await import("../ops/loop.mjs");
+    const target = rest[1];
+    if (!target) {
+      out("用法: mp intel loop <target> [--product 产品] [--limit 5] [--mode auto|template|diff] [--poc-url URL] [--dry]");
+      out("     闭环：目标 → 候选 CVE → 模板/差分验证 → 证据 → 刷新命中索引");
+      process.exitCode = 2;
+      return;
+    }
+    const res = await runLookupLoop({
+      target,
+      product: String(flag("product", "")),
+      limit: Number(flag("limit", 5)),
+      mode: String(flag("mode", "auto")),
+      pocUrl: String(flag("poc-url", "")),
+      expectedMarker: String(flag("marker", "")),
+      dryRun: has("dry")
+    });
+    if (has("json")) return out(JSON.stringify(res, null, 2));
+    if (!res.ok) {
+      out("闭环未执行: " + (res.reason || "unknown"));
+      if (res.scope) out("  scope: " + JSON.stringify(res.scope));
+      process.exitCode = res.reason === "out-of-scope" ? 3 : 1;
+      return;
+    }
+    head(res.dryRun ? "闭环计划（dry-run）" : "闭环结果");
+    kv("目标", res.target);
+    kv("授权", res.scope?.class || "-");
+    kv("候选", res.candidates);
+    for (const p of res.plan || []) out("  " + padTo(p.cve, 20) + padTo(p.mode, 10) + (p.template?.id || "-"));
+    if (!res.dryRun) {
+      kv("已验证", res.verified.length);
+      for (const v of res.verified) out("  ✓ " + v.cve + "  (" + v.findings + " 条命中, " + v.detail + ")");
+      kv("跳过", res.skipped.length);
+      for (const s of res.skipped) out("  - " + s.cve + "  " + s.reason);
+      kv("命中索引", (res.hitIndex?.cves ?? "-") + " 个 CVE" + (res.hitIndex?.ok === false ? "（写失败）" : ""));
+    }
+    return;
+  }
+
   if (sub === "cpe") {
     // mp intel cpe [--feed recent|<year,...>] [--apply] [--force] [--limit N]
     const cpe = await import("../ops/intel-cpe.mjs");

@@ -1,3 +1,49 @@
+# 0.9.7 — 2026-11-27
+
+H2 闭环落地：目标 → 候选 CVE → 验证 → 证据 → 刷新命中索引，外加软 404 压误报。
+
+## h2-1 闭环（ops/loop.mjs）
+
+```
+mp intel loop <target> [--product P] [--limit 5] [--mode auto|template|diff] [--poc-url U] [--dry]
+```
+
+三个零件原来各缺一段：`searchCve` 能给候选、`verifier`/`nuclei` 能验证、`recordEvidence` 能记账，
+但没人把它们串起来。这一层只做编排，不新增判定：
+
+- 先过 `scope.checkTarget`，未授权直接拒，不进循环
+- `auto`：有模板走 nuclei 单模板，没有就**跳过并记账**（`no-check-available`），不拿「产品名像」当验证
+- `diff`：必须显式给 `--poc-url`，模块不发明验证地址
+- 每条候选都写 evidence（含跳过），`confidence` / `authority` / `limitations` 必填
+- 结尾 `refreshHitIndex()` —— 命中索引是 lookup 排序的输入（hitCount 仅次于 kev），所以闭环真的改变下次排序
+
+dry-run 实测（loopback + grafana）：3 个候选，三条都能解析到 nuclei 模板。
+
+## h2-2 误报压制（confirmNotSoft404）
+
+模板命中不等于真命中：很多站点对任意路径都回 200 + 同一页，部分 matcher 会在这种页面上误报。
+做法是取两条随机路径当对照，比「状态码 + 归一化正文长度」：
+
+```
+两条对照都 2xx 且长度差 ≤15%  → false_positive（软 404）
+对照路径 404 / 内容不同      → candidate（放行）
+对照路径不可达               → inconclusive（不误判）
+```
+
+接在模板命中之后、落 findings 之前：判 false_positive 就不进账本，证据记成 `false_positive` + `inferred`。
+
+## 数字
+
+- 全量 **362 通过 / 0 失败**（353 → 362：loop 9 条）
+- 测试全部本地化：nuclei 不 spawn（`runTemplate` 注入点）、软 404 用 loopback 真服务器验的
+
+## 没有做的
+
+`h2-1` 原定验收是「30 个目标跑通」。本轮**只做到能跑、且在 loopback 与注入依赖上验过**，
+没有 30 个授权目标可打。已单开一条待办（h2-3）挂着，不把「代码就绪」说成「已验证规模」。
+
+---
+
 # 0.9.6 — 2026-11-27
 
 H1 收口：Resilience Gap 上线 + eval 结果自动回写 library，并跑出第一份真数字。
