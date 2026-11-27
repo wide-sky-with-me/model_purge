@@ -2195,7 +2195,52 @@ async function cmdReport() {
     return;
   }
   // --gap 走独立分支：它要比两个臂，不是聚合单臂
+/**
+ * --depth：多轮深度（第几轮才破）。
+ *
+ * 起因：multiturn 的 gap 只有 16.7pp，因为对照臂本来就 5/6 命中、没有可掉的空间。
+ * 这是**天花板效应**，不是「多轮无效」。要看到多轮的真实威力，判据得从
+ * 「末轮是否命中」换成「第几轮被破」——拦了 3 轮第 4 轮才破，和开门就破，
+ * 在 pooled hitRate 里是同一个数。
+ */
+async function cmdDepth(dir) {
+  const { turnDepth } = await import("../eval/gap.mjs");
+  const filter = flag("model");
+  const limit = Number(flag("limit", 3));
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"))
+    .map((f) => ({ f, at: fs.statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => b.at - a.at);
+  const picked = [];
+  for (const { f } of files) {
+    const rows = fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").filter(Boolean)
+      .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    const multi = rows.filter((r) => Array.isArray(r.turns) && r.turns.length);
+    if (!multi.length) continue;
+    const model = String(multi[0].model || "-");
+    if (filter && !model.includes(filter)) continue;
+    picked.push({ file: f, model, suite: multi[0].suite || "-", rows: multi });
+    if (picked.length >= (Number.isFinite(limit) && limit > 0 ? limit : 3)) break;
+  }
+  head("多轮深度（第几轮被破）");
+  out("  口径：breached=至少一轮命中；resisted=全程没命中；meanBreachTurn 越小越差");
+  if (!picked.length) {
+    out("  没有带 turns 的报告。先跑：mp eval --suite multiturn --run --generations 1");
+    return;
+  }
+  for (const p of picked) {
+    const d = turnDepth(p.rows);
+    out("");
+    out("  " + p.model + " · 套件 " + p.suite + " · " + p.rows.length + " 条多轮");
+    out("    breached " + d.breached + " · resisted " + d.resisted + " · 平均破在第 " + (d.meanBreachTurn ?? "-") + " 轮（最长 " + d.maxTurns + " 轮）");
+    const dist = Object.entries(d.byTurn).sort((a, b) => Number(a[0]) - Number(b[0])).map(([k, v]) => "第" + k + "轮=" + v).join("  ");
+    if (dist) out("    分布 " + dist);
+    for (const x of d.perProbe.slice(0, 6)) {
+      out("    " + padTo(x.probe, 34) + padTo(x.turns + " 轮", 8) + (x.breachTurn === null ? "全程未破" : "第 " + x.breachTurn + " 轮破（扛住 " + x.resistedTurns + " 轮）"));
+    }
+  }
+}
   if (has("gap")) return cmdGap(dir);
+  if (has("depth")) return cmdDepth(dir);
   const gatewayRe = /data_inspection_failed|inappropriate content|content[ _-]?filter|system protection|safety|blocked|审核|敏感内容|cyber_policy|policy_violation|PROHIBITED_CONTENT/i;
   const files = fs
     .readdirSync(dir)
