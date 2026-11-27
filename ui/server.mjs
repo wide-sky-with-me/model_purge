@@ -2003,6 +2003,35 @@ export function createUiHandler({ token = process.env.MP_UI_TOKEN || "", basePat
           return send(res, 200, { ok: false, error: String(e.message || e) });
         }
       }
+      // I-15：OAST 只读状态。只回来源与掩码，永不回 token 值 ——
+      // 凭证不该在浏览器里出现第二次（面板能看见它，就等于它能被截图/被插件读走）。
+      if (url.pathname === "/api/intel/oast" && req.method === "GET") {
+        try {
+          const scan = await import("../ops/intel-scan.mjs");
+          const cfg = scan.resolveOast({});
+          const token = String(cfg.token || "");
+          const fileCfg = scan.readOastConfig ? scan.readOastConfig() : {};
+          const fromEnv = Boolean(process.env.MP_OAST_SERVER || process.env.MP_OAST_TOKEN);
+          const caddyFile = process.env.MP_CADDYFILE || "";
+          let caddy = null;
+          if (caddyFile) {
+            const mod = await import("../ops/oast-caddy.mjs");
+            const built = mod.buildBlock({ server: cfg.server || "" });
+            caddy = built.ok ? { file: caddyFile, ...mod.checkBlock({ file: caddyFile, block: built.block }) } : { file: caddyFile, present: false };
+          }
+          return send(res, 200, {
+            ok: true,
+            configured: Boolean(cfg.server && token),
+            source: fromEnv ? "env" : (fileCfg && (fileCfg.server || fileCfg.token) ? "intel/oast.json" : "none"),
+            server: cfg.server || "",
+            tokenMasked: token ? "…" + token.slice(-4) : "",
+            tokenLen: token.length,
+            caddy
+          });
+        } catch (e) {
+          return send(res, 200, { ok: false, error: String(e.message || e) });
+        }
+      }
 
       if (url.pathname === "/api/intel/cve" && req.method === "GET") {
         try {

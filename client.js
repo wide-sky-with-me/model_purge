@@ -3668,6 +3668,7 @@
         var m1 = useState(false), offline = m1[0], setOffline = m1[1];
         var m2 = useState(""), maintLog = m2[0], setMaintLog = m2[1];
         var m3 = useState(""), maintBusy = m3[0], setMaintBusy = m3[1];
+        var m4 = useState(null), oast = m4[0], setOast = m4[1];
 
         var esRef = useRef(null);
         var jobIdRef = useRef("");
@@ -3677,6 +3678,8 @@
             if (r && r.ok) { setSt(r); setErr(""); }
             else setErr((r && r.error) || "状态读取失败");
           });
+          // I-15：OAST 只读状态（服务端只回来源与掩码，不回 token 值）
+          mpIntelGet("/api/intel/oast", function (r) { if (r) setOast(r); });
         }
 
         useEffect(function () {
@@ -3984,6 +3987,14 @@
         // ── 维护区块 ──
         var maintSect = h("div", { className: "sect" },
           h("h3", null, "维护 ", h("span", { className: "dim", style: { fontWeight: 400 } }, "构建会覆盖本地库，需二次确认")),
+          h("div", { className: "row", style: { gap: 6, fontSize: 12 } },
+            h("span", { className: "dim" }, "OAST"),
+            h("span", null, oast && oast.configured
+              ? (oast.server || "?") + "  ·  token " + (oast.tokenMasked || "未设置") + (oast.tokenLen ? "（" + oast.tokenLen + " 字符）" : "")
+              : "未配置"),
+            h("span", { className: "dim" }, oast ? "来源 " + (oast.source || "-") + (oast.caddy ? " · 反代块 " + (oast.caddy.present ? (oast.caddy.identical ? "在位" : "需更新") : "缺失") : "") : ""),
+            h("span", { className: "dim" }, "只读：改配置用 mp intel oast set / caddy")
+          ),
           h("div", { className: "row" },
             h("label", { className: "row", style: { gap: 4 } },
               h("input", { type: "checkbox", checked: offline, onChange: function (e) { setOffline(e.target.checked); } }),

@@ -175,3 +175,12 @@ bash scripts/oast-nuclei-smoke.sh  # nuclei 侧闭环
 npm test                           # 全量
 dsh plugin --profile web list      # 安装态
 ```
+
+## 2026-11-27 更新
+
+- **I-6**：已提供幂等钩子 `mp intel oast caddy --file <Caddyfile> [--apply|--check]`（0.9.9）。
+  块用起止标记包起来，追加/更新/一致三态，原地写不改 inode。
+  **仍未自动接进考试网关的部署流程**（在另一个仓库）：那边加一行
+  `mp intel oast caddy --file … --apply || true` 之后才算真闭环。
+- **I-15**：面板维护区已加只读状态行，数据来自 `GET /api/intel/oast` ——
+  只回来源、server 与 token 掩码（`…5200`）和长度，不回 token 值。改配置仍走 CLI。

@@ -1,3 +1,47 @@
+# 0.9.9 — 2026-11-27
+
+H3 收尾：OAST 反代块做成幂等钩子（I-6），面板加只读状态行（I-15）。
+
+## I-6 幂等钩子
+
+```bash
+mp intel oast caddy --file <Caddyfile> --server http://oast.example.com:8080            # dry-run
+mp intel oast caddy --file <Caddyfile> --server http://oast.example.com:8080 --apply    # 写入
+mp intel oast caddy --file <Caddyfile> --check                                         # 只检查（退出码 0/1）
+```
+
+块用起止标记包起来，三种结果：`created`（追加）/ `updated`（内容变了）/ `identical`（一字不差）。
+证据性细节：**原地写**（truncate+write），不 rename —— 文件是 bind mount 给容器的，
+rename 会换 inode，容器继续读旧文件（2026-11-22 踩过）。测试里直接断言 inode 不变。
+
+`--check` 的退出码可以直接接进部署流程：`|| mp intel oast caddy --apply && docker restart caddy`。
+
+## I-15 面板只读状态
+
+新增 `GET /api/intel/oast`：只回**来源与掩码**，永不回 token 值：
+
+```json
+{ ok: true, configured: true, source: "intel/oast.json",
+  server: "http://oast.widesky.top:8080",
+  tokenMasked: "…5200", tokenLen: 48,
+  caddy: { file: "…", present: true, identical: true } }
+```
+
+面板维护区多一行：`OAST http://… · token …5200（48 字符） · 来源 intel/oast.json · 反代块 在位`，
+并明写「只读：改配置用 mp intel oast set / caddy」——按 I-15 的原意，凭证不该在浏览器里出现第二次。
+
+## 数字
+
+- 全量 **372 通过 / 0 失败**（367 → 372：oast-caddy 5 条）
+- 本机 OAST：server `http://oast.widesky.top:8080`、token 48 字符（掩码 …5200）
+
+## 仍未闭合
+
+I-6 只提供了钩子，**没有自动接进考试网关的部署流程**（那是另一个仓库）。
+部署流程里加一行 `mp intel oast caddy --file … --apply || true` 才算真闭环；这一条记在 OPEN-ISSUES。
+
+---
+
 # 0.9.8 — 2026-11-27
 
 H3 收口第一件：把「升级适配」做成可检查的三件事 —— 备份新鲜度、幂等断言、回滚兜底。

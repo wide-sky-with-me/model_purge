@@ -1084,6 +1084,51 @@ async function cmdIntel() {
       return;
     }
 
+    if (action === "caddy") {
+      // mp intel oast caddy [--file F] [--server U] [--upstream H:P] [--apply] [--check]
+      // I-6：考试网关重部署会把反代块冲掉，这条命令负责「有则更新、无则追加、一致则不动」。
+      const caddy = await import("../ops/oast-caddy.mjs");
+      const cfg = oastMod.resolveOast({});
+      const file = String(flag("file", process.env.MP_CADDYFILE || ""));
+      const server = String(flag("server", cfg.server || ""));
+      if (!file) {
+        out("缺 Caddyfile 路径：--file /path/Caddyfile.http-trial 或导出 MP_CADDYFILE");
+        process.exitCode = 2;
+        return;
+      }
+      const built = caddy.buildBlock({ server, upstream: String(flag("upstream", "")) });
+      if (!built.ok) {
+        out("OAST server 不可用（" + built.reason + "），先 mp intel oast set --server …");
+        process.exitCode = 2;
+        return;
+      }
+      if (has("check")) {
+        const chk = caddy.checkBlock({ file, block: built.block });
+        if (has("json")) return out(JSON.stringify(chk, null, 2));
+        head("OAST 反代块检查");
+        kv("文件", file);
+        kv("块存在", chk.present ? "是" : "**否**（重部署后丢了，跑一次 --apply）");
+        if (chk.present) kv("与期望一致", chk.identical ? "是" : "否（跑 --apply 更新）");
+        process.exitCode = chk.present && chk.identical ? 0 : 1;
+        return;
+      }
+      const res = caddy.ensureBlock({ file, block: built.block, dryRun: !has("apply") });
+      if (has("json")) return out(JSON.stringify(res, null, 2));
+      head("OAST 反代块");
+      kv("文件", res.file || file);
+      kv("结果", res.status || res.reason);
+      if (res.beforeBytes !== undefined) kv("字节", res.beforeBytes + " → " + res.afterBytes);
+      kv("反代目标", built.target);
+      if (!has("apply")) {
+        out("");
+        out("  dry-run；加 --apply 才写盘。写完要在容器侧重载：");
+      } else if (res.status !== "identical") {
+        out("");
+        out("  已在原文件上原地更新（不改 inode）。容器侧重载：");
+      }
+      if (res.status !== "identical") for (const h of caddy.reloadHint({})) out("    " + h);
+      return;
+    }
     if (action === "rotate") {
       const cfg = oastMod.resolveOast({});
       const ssh = flag("ssh", "") || cfg.ssh;
