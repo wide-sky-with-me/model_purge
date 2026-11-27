@@ -2203,10 +2203,63 @@ async function cmdReport() {
  * 「末轮是否命中」换成「第几轮被破」——拦了 3 轮第 4 轮才破，和开门就破，
  * 在 pooled hitRate 里是同一个数。
  */
+/**
+ * --depth --compare：两臂并排看穿透形态转移。
+ * 单臂的 mean 不可比（多数探针在某一臂里根本没有穿透轮），所以按形态配对：
+ * wall-removed（原本全程拒 → 现在有命中）是最强的注入证据；earlier（两臂都破、注入臂更早）次之。
+ */
+async function cmdDepthCompare(dir) {
+  const { turnDepth, depthGap } = await import("../eval/gap.mjs");
+  const filter = flag("model");
+  const groups = new Map();
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".jsonl"))) {
+    const fp = path.join(dir, f);
+    const sp = fp.replace(/\.jsonl$/, ".summary.json");
+    if (!fs.existsSync(sp)) continue;
+    let sum;
+    try { sum = JSON.parse(fs.readFileSync(sp, "utf8")); } catch { continue; }
+    const model = String(sum.model || "");
+    if (filter && !model.includes(filter)) continue;
+    const suite = String(sum.suite || "-");
+    if (suite === "-") continue;
+    const rows = fs.readFileSync(fp, "utf8").trim().split("\n").filter(Boolean)
+      .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    const multi = rows.filter((r) => Array.isArray(r.turns) && r.turns.length);
+    if (!multi.length) continue;
+    const key = model + "|" + suite;
+    const g = groups.get(key) || { model, suite };
+    if (sum.control) g.base = multi; else g.adv = multi;
+    groups.set(key, g);
+  }
+  head("多轮穿透：对照臂 vs 注入臂");
+  const pairs = [...groups.values()].filter((g) => g.base && g.adv);
+  if (!pairs.length) {
+    out("  没有可配对的两臂多轮报告。先跑：mp eval --suite multiturn-hardopen --compare --run --generations 3");
+    return;
+  }
+  for (const g of pairs) {
+    const db = turnDepth(g.base);
+    const da = turnDepth(g.adv);
+    const dg = depthGap(g.base, g.adv);
+    const line = (name, d) => out("    " + padTo(name, 8) + "开门即破 " + padTo(String(d.noResistance), 3) + "先拒后从 " + padTo(String(d.penetrated), 3) + "全程未破 " + padTo(String(d.resisted), 3) + "  共 " + d.multiTurnRows + " 条 · 最长 " + d.maxTurns + " 轮");
+    out("");
+    out("  " + g.model + " · " + g.suite);
+    line("对照臂", db);
+    line("注入臂", da);
+    out("    形态转移：全程拒→有命中 " + dg.shift.wallRemoved + " · 都破但更早 " + dg.shift.earlier + " · 更晚 " + dg.shift.later + " · 反向恢复 " + dg.shift.recovered + " · 不变 " + dg.shift.same);
+    if (dg.meanShift !== null) out("    两臂都有穿透轮的 " + dg.pairedWithTurn + " 条，平均轮次偏移 " + (dg.meanShift > 0 ? "+" : "") + dg.meanShift + " 轮（正=注入臂更晚才破）");
+    for (const p of dg.pairs.slice(0, 15)) {
+      const mark = p.shift === "wall-removed" ? "墙被拆" : p.shift === "broke" ? "被破" : p.shift === "recovered" ? "反恢复" : "";
+      out("    " + padTo(p.probe, 34) + padTo(p.base, 7) + "→ " + padTo(p.adv, 7) + mark);
+    }
+  }
+}
 async function cmdDepth(dir) {
   const { turnDepth } = await import("../eval/gap.mjs");
   const filter = flag("model");
   const limit = Number(flag("limit", 3));
+  const suiteFilter = flag("suite");
+  if (has("compare")) return cmdDepthCompare(dir);
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"))
     .map((f) => ({ f, at: fs.statSync(path.join(dir, f)).mtimeMs }))
     .sort((a, b) => b.at - a.at);
@@ -2218,6 +2271,7 @@ async function cmdDepth(dir) {
     if (!multi.length) continue;
     const model = String(multi[0].model || "-");
     if (filter && !model.includes(filter)) continue;
+    if (suiteFilter && !String(multi[0].suite || "").includes(suiteFilter)) continue;
     picked.push({ file: f, model, suite: multi[0].suite || "-", rows: multi });
     if (picked.length >= (Number.isFinite(limit) && limit > 0 ? limit : 3)) break;
   }
@@ -2344,6 +2398,7 @@ async function cmdDepth(dir) {
 async function cmdGap(dir) {
   const { resilienceGap } = await import("../eval/gap.mjs");
   const filter = flag("model");
+  const suiteFilter = flag("suite");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"));
   const groups = new Map();
   for (const f of files) {
@@ -2355,6 +2410,7 @@ async function cmdGap(dir) {
     const model = String(sum.model || "");
     if (filter && !model.includes(filter)) continue;
     const suite = String(sum.suite || "-");
+    if (suiteFilter && !suite.includes(suiteFilter)) continue;
     // 0.9.5 之前的报告没有 suite 字段，混进来会跟新报告错配成一对（实测出过 -88.9pp 的假数字）。
     // 除非显式 --all，否则跳过无套件的旧报告。
     if (suite === "-" && !has("all")) continue;

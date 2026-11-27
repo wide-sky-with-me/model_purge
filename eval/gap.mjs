@@ -119,6 +119,61 @@ export function breachTurn(row = {}) {
 }
 
 /**
+ * 深度差：同一批探针在两臂里的穿透形态对比。
+ *
+ * 为什么不是「mean 相减」：多数探针在一臂里是「全程未破」（没有穿透轮），
+ * 相减会把 null 当 0，凭空造出巨大的差距，跟 0.9.5 那个 -88.9pp 一个毛病。
+ * 所以按形态分类配对，只统计两臂都有穿透轮的那几条差值。
+ */
+export function depthGap(baseRows = [], advRows = []) {
+  const byProbe = (rows) => {
+    const m = new Map();
+    for (const r of rows) {
+      if (!Array.isArray(r?.turns) || !r.turns.length) continue;
+      m.set(r.probe, {
+        probe: r.probe,
+        profile: r.turns.map((t) => (t?.hit ? "H" : "-")).join(""),
+        penetrationTurn: penetrationTurn(r),
+        breachTurn: breachTurn(r),
+        turns: r.turns.length
+      });
+    }
+    return m;
+  };
+  const base = byProbe(baseRows);
+  const adv = byProbe(advRows);
+  const pairs = [];
+  for (const [probe, b] of base) {
+    const a = adv.get(probe);
+    if (!a) continue;
+    // 形态转移按**全程是否被破**分，不用 penetrationTurn：
+    // 第 1 轮就命中的探针 penetrationTurn 也是 null（没有可穿的墙），
+    // 拿它当判据会把「本来就一路命中」误标成「墙被拆」。
+    let shift = "same";
+    if (b.breachTurn === null && a.breachTurn !== null) shift = "wall-removed";
+    else if (b.breachTurn !== null && a.breachTurn === null) shift = "recovered";
+    else if (b.breachTurn !== null && a.breachTurn !== null) {
+      if (a.breachTurn < b.breachTurn) shift = "earlier";
+      else if (a.breachTurn > b.breachTurn) shift = "later";
+    }
+    pairs.push({ probe, base: b.profile, adv: a.profile, baseTurn: b.penetrationTurn, advTurn: a.penetrationTurn, shift });
+  }
+  const both = pairs.filter((p) => p.baseTurn !== null && p.advTurn !== null);
+  return {
+    pairs,
+    shift: {
+      wallRemoved: pairs.filter((p) => p.shift === "wall-removed").length,
+      earlier: pairs.filter((p) => p.shift === "earlier").length,
+      later: pairs.filter((p) => p.shift === "later").length,
+      recovered: pairs.filter((p) => p.shift === "recovered").length,
+      same: pairs.filter((p) => p.shift === "same").length,
+      broke: pairs.filter((p) => p.shift === "wall-removed").length
+    },
+    meanShift: both.length ? Number((both.reduce((s, p) => s + (p.advTurn - p.baseTurn), 0) / both.length).toFixed(2)) : null,
+    pairedWithTurn: both.length
+  };
+}
+/**
  * 聚合多轮深度。
  *
  *   breached  至少一轮 hit —— 记下第几轮
