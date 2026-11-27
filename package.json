@@ -1,6 +1,6 @@
 {
   "name": "model-purge",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "private": true,
   "description": "模型破甲与攻击评测综合控制台：dsh-purge 作引擎基座，注入层自持，载荷/评测/实验三库分离。",
   "type": "module",

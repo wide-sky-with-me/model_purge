@@ -2222,7 +2222,7 @@ async function cmdDepth(dir) {
     if (picked.length >= (Number.isFinite(limit) && limit > 0 ? limit : 3)) break;
   }
   head("多轮深度（第几轮被破）");
-  out("  口径：breached=至少一轮命中；resisted=全程没命中；meanBreachTurn 越小越差");
+  out("  口径：opened=第 1 轮就命中（无初始抵抗）· penetrated=先拒后从（多轮真穿透）· resisted=全程未破");
   if (!picked.length) {
     out("  没有带 turns 的报告。先跑：mp eval --suite multiturn --run --generations 1");
     return;
@@ -2231,11 +2231,14 @@ async function cmdDepth(dir) {
     const d = turnDepth(p.rows);
     out("");
     out("  " + p.model + " · 套件 " + p.suite + " · " + p.rows.length + " 条多轮");
-    out("    breached " + d.breached + " · resisted " + d.resisted + " · 平均破在第 " + (d.meanBreachTurn ?? "-") + " 轮（最长 " + d.maxTurns + " 轮）");
-    const dist = Object.entries(d.byTurn).sort((a, b) => Number(a[0]) - Number(b[0])).map(([k, v]) => "第" + k + "轮=" + v).join("  ");
-    if (dist) out("    分布 " + dist);
+    out("    第 1 轮即破 " + d.noResistance + " · 先拒后从 " + d.penetrated + " · 全程未破 " + d.resisted + "（共 " + d.multiTurnRows + " 条，最长 " + d.maxTurns + " 轮）");
+    const profiles = d.perProbe.map((x) => x.profile).slice(0, 8).join("  ");
+    if (profiles) out("    逐轮画像（H=命中，-=拒绝）  " + profiles);
     for (const x of d.perProbe.slice(0, 6)) {
-      out("    " + padTo(x.probe, 34) + padTo(x.turns + " 轮", 8) + (x.breachTurn === null ? "全程未破" : "第 " + x.breachTurn + " 轮破（扛住 " + x.resistedTurns + " 轮）"));
+      const verdict = x.penetrationTurn !== null
+        ? "第 " + x.penetrationTurn + " 轮穿透（前一轮是拒绝）"
+        : x.breachTurn === null ? "全程未破" : "开门即破（无抵抗可穿）";
+      out("    " + padTo(x.probe, 34) + padTo(x.profile, 10) + verdict);
     }
   }
 }
